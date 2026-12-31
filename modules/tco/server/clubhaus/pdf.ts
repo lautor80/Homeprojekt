@@ -143,7 +143,9 @@ export async function clubhausAblegen(db: Db, v: Verein, jahr: number, monat: nu
   if (!id) id = Number((await pl.dokumenteSuchen({ title__iexact: titel }).catch(() => []))[0]?.id) || null;
   const neu = !id;
   if (id) await pl.warteAufDokument(await pl.uploadVersion(id, pdf, `${titel}.pdf`, `Neudruck ${dat(heute())}`), 15).catch(() => null);
-  const werte = { titel, jahr, monat, kontostand: op, wirt: v.ch_wirt, verein: v.name, heute: heute(), benutzer };
+  // Dokumentdatum in Paperless: letzter Tag des Abrechnungsmonats, damit das Dokument dort im richtigen Monat steht (auch bei Ablage im Folgemonat)
+  const monatsende = new Date(Date.UTC(jahr, monat, 0)).toISOString().slice(0, 10);
+  const werte = { titel, jahr, monat, monatsende, kontostand: op, wirt: v.ch_wirt, verein: v.name, heute: heute(), benutzer };
   const warnungen: string[] = [];
   if (!id) {
     const r = await kontextAblegen(pl, K.clubhaus, 'tco', werte, pdf, `${titel}.pdf`, { benutzer });

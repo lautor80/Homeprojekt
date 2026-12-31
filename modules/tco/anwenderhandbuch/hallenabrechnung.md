@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 20
 apps: /tco/halle, /tco/hallen-lastschrift
 fuer: Kassenwart, Hallenwart
-stand: 2026-12-26
+stand: 2026-12-31
 ---
 Die App **Rechnungen verwalten** hieß bis Dezember 2026 „Hallenabrechnung“. Sie führt alle Rechnungen des Vereins an Mitglieder und Kunden: Hallenstunden, Winterhallenrunde, Sponsoring, Gutscheine, Schlüsselpfand und Bälle. Die Suche im Portal findet sie weiter unter dem alten Namen, Lesezeichen und Rechte gelten unverändert.
 
@@ -35,6 +35,8 @@ Die Kacheln sagen, was zu tun ist. Ein Tipp auf eine Kachel zeigt links die Pers
 | **Wartet auf Zahlung** | versendete oder teilbezahlte Rechnungen |
 | **Mit Problem** | Personen, bei denen Anschrift, Kontakt oder Preis fehlen |
 | **Erledigt** | bezahlte, ausgefallene und zusammengefasste Rechnungen, sie werden erst beim Öffnen geladen |
+
+Die Beträge zählen nur bis heute: Künftige Buchungen zählen in keiner Kachel mit, denn sie lassen sich noch verschieben oder stornieren. In der Zeile der Person steht dahinter zum Beispiel „3 künftige Buchungen“, die Termine selbst findest du rechts unter **Offene Buchungen**. Ein Abo zählt mit seinem ganzen Preis, sobald der erste Termin gespielt ist, weil es dann abgerechnet wird.
 
 Eine Person kann in mehreren Kacheln stehen, zum Beispiel mit neuen Buchungen und einer versendeten Rechnung. Das Feld **Name oder Rechnungsnummer** sucht unabhängig von der gewählten Kachel in allen Status – auch in erledigten, stornierten und per Lastschrift eingezogenen Rechnungen. Solange du suchst, zeigt die Liste die **Suchtreffer** nach Name und keine Kachel ist markiert; ein Tipp auf eine Kachel oder das Leeren des Feldes beendet die Suche.
 
@@ -89,7 +91,9 @@ Welche Knöpfe du siehst, hängt von deinen Rechten ab (Bearbeiten, Versenden) u
 - **Person / Rechnung**: Name oder Rechnungsnummer eintippen.
 - **Zahlweg**: **Vorkasse (offen und bezahlt)** zeigt nur Rechnungen, die per Vorkasse aus „Platz buchen“ bezahlt wurden (auch bei einer Vorkasse wegen Mahnung mitbezahlte), und Buchungen, deren Vorkasse noch läuft oder bestätigt ist. **online bezahlt** zeigt zusätzlich Rechnungen, die über „Jetzt bezahlen“ online beglichen wurden. Beim Wechsel auf einen Zahlweg nimmt das Portal den Status **4 – Bezahlt** in den Filter auf, weil diese Rechnungen meist schon bezahlt sind. Speichere die Auswahl als Ansicht (z. B. „Vorkasse“), dann ist sie mit einem Klick wieder da.
 - **Offene Buchungen**: blendet Personen ein, die nur gespielte, noch nicht abgerechnete Buchungen haben.
-- **Gesamt offen**: Summe aller offenen Beträge in der Auswahl.
+- **Gesamt offen**: Summe aller offenen Beträge in der Auswahl, hier einschließlich der künftigen Buchungen. Die Kachel auf der Startseite zeigt dagegen **offen bis heute**, also offene Rechnungen und gespielte Stunden ohne die künftigen.
+
+![Kachel „Rechnungen verwalten“ auf der Startseite: offener Betrag bis heute, künftige Buchungen zählen nicht mit (Testdaten)](bilder/halle-startkachel.png)
 
 Die Personen sind nach Gruppen geordnet. Jede Zeile zeigt den Namen, den Gesamtbetrag und darunter:
 

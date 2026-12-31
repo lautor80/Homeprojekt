@@ -11,7 +11,8 @@
  * ANFANGSBESTAND (<= Jahr) plus den Bewegungen der Folgejahre fortgeschrieben.
  * Es wird nichts auf die Datenbank geschrieben.
  */
-import type { Db } from '../verein.js';
+import { vereinLesen, type Db } from '../verein.js';
+import { forderungslisteAktuell } from '../clubhaus/logik.js';
 import { heute, runden } from '../format.js';
 import { kontoart } from '../finanz/logik.js';
 import { monatsende, offeneRechnungen, offeneRechnungenJe, type OffeneRechnungen } from '../offeneposten.js';
@@ -146,16 +147,13 @@ export async function monatsverlauf(db: Db, jahre: number[], konten: string[] = 
   return { verlauf, anfangsbestand };
 }
 
-/** Offene Forderungen (Clubhaus, tco.forderungen.offene_posten) zum Monat – es gilt der jüngste Stand <= Jahr/Monat */
+/** Offene Forderungen Clubhaus zum Monat – jüngster Stand der Forderungsliste <= Jahr/Monat, Einzahlungen nach heutigem Stand in FI */
 export async function forderungen(db: Db, jahr: number, monat: number): Promise<{ betrag: number; stand: string | null }> {
-  const op = await db`select jahr, monat, offene_posten::float8 as offene_posten from tco.forderungen
-                       where jahr <= ${jahr} order by jahr desc, monat desc`;
-  for (const o of op) {
-    if (Number(o.jahr) < jahr || Number(o.monat) <= monat) {
-      return { betrag: Number(o.offene_posten ?? 0), stand: `${String(o.monat).padStart(2, '0')}/${o.jahr}` };
-    }
-  }
-  return { betrag: 0, stand: null };
+  const [o] = await db`select jahr::int as jahr, monat::int as monat from tco.forderungen
+                        where jahr < ${jahr} or (jahr = ${jahr} and monat <= ${monat}) order by jahr desc, monat desc limit 1`;
+  if (!o) return { betrag: 0, stand: null };
+  const l = await forderungslisteAktuell(db, (await vereinLesen(db)).ch_konto_einnahmen, o.jahr, o.jahr < jahr ? 12 : monat);
+  return { betrag: l.offen, stand: `${String(Math.min(o.monat, 12)).padStart(2, '0')}/${o.jahr}` };
 }
 
 /** Liquidität = Geldkonten + offene Forderungen Clubhaus + nicht bezahlte Rechnungen (#28) + Kredite (Darlehenskonten, Saldo negativ = Schuld) */

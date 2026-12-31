@@ -3,12 +3,13 @@
  * Der Server liefert nur Zahlenreihen – gezeichnet wird in der Oberfläche (Chart.tsx).
  */
 import type { Db } from '../verein.js';
+import { clubListe, clubRohertrag } from '../clubhaus/logik.js';
 import { heute, nameSchoen, runden } from '../format.js';
 import { freieTage } from '../platz/belegungen.js';
 
 export interface KeyText { key: string; text: string }
 /** Linien-/Punktdiagramm: zwei Reihen je Beschriftung */
-export interface Point { label: string; val1: number; val2: number }
+export interface Point { label: string; val1: number; val2: number; val3?: number }
 /** Kombidiagramm: Linie (Bestand) + Balken nach oben (Eintritte) und unten (Austritte, negativ) */
 export interface Combo { label: string; val_line: number; bar_pos: number; bar_neg: number }
 /** Gruppierte, gestapelte Balken: Gruppe (Monat) → Balken (Jahr) → Segment (Trainer / Buchungsart) */
@@ -149,17 +150,18 @@ export async function chartMtgJahre(db: Db): Promise<Combo[]> {
 
 // ---------------------------------------------------------------- Clubhaus
 
-/** Clubheimerträge je Monat: Umsatz VK brutto und Rohertrag (VK - EK - Reinigung - Provision) */
+export const CLUB_REIHEN = ['Verkaufswert der Einkäufe', 'Rohertrag', 'Einzahlungen'] as const;
+
+/**
+ * Clubhaus je Monat: Verkaufswert der eingekauften Getränke (zählt im Monat des Einkaufs), Rohertrag (VK - EK - Reinigung -
+ * Provision) und Einzahlungen laut FI (zählen im Monat der Buchung). Künftige Monate des laufenden Jahres bleiben 0.
+ */
 export async function chartClubhaus(db: Db, jahr: number): Promise<Point[]> {
-  const mon = await db`select monat, coalesce(sum(vkbrutto), 0)::float8 as vkbrutto, coalesce(sum(ekbrutto), 0)::float8 as ekbrutto,
-                              coalesce(sum(reinigung), 0)::float8 as reinigung, coalesce(sum(provision), 0)::float8 as provision
-                         from tco.forderungen where jahr = ${jahr} group by monat order by monat`;
-  const out: Point[] = [];
-  for (let m = 1; m <= 12; m++) {
-    const r = mon.find((x) => Number(x.monat) === m);
-    out.push({ label: String(m).padStart(2, '0'), val1: r ? runden(r.vkbrutto) : 0, val2: r ? runden(r.vkbrutto - r.ekbrutto - Math.abs(r.reinigung) - Math.abs(r.provision)) : 0 });
-  }
-  return out;
+  const { monate } = await clubListe(db, jahr);
+  return Array.from({ length: 12 }, (_, i) => {
+    const r = monate.find((x) => x.monat === i + 1);
+    return { label: String(i + 1).padStart(2, '0'), val1: r ? runden(r.vkbrutto) : 0, val2: r ? clubRohertrag(r) : 0, val3: r ? runden(-r.einzahlungen) : 0 };
+  });
 }
 
 // ---------------------------------------------------------------- Jugend

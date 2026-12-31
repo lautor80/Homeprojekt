@@ -105,6 +105,9 @@ export interface Person {
   name: string;
   offeneBuchungen: number;
   betragBuchungen: number;
+  /** davon schon gespielt (Termin vorbei, bei Abos der erste offene) – nur das ist abrechenbar, Künftiges ändert sich noch */
+  gespielteBuchungen: number;
+  betragGespielt: number;
   rechnungen: { rgnr_txt: string; status: string; betrag: number; offen: number; versendet: string | null; online: OnlineZahlweg | null }[];
   offenRechnungen: number;
   betrag: number;
@@ -393,7 +396,7 @@ export async function personenLesen(db: Db, v: Verein, sel: Selektion) {
   const get = (kunde: string) => {
     let p = map.get(kunde);
     if (!p) {
-      p = { kunde, name: nameSchoen(kunde), offeneBuchungen: 0, betragBuchungen: 0, rechnungen: [], offenRechnungen: 0, betrag: 0, gruppe: '', probleme: [], vorkasseOffen: 0 };
+      p = { kunde, name: nameSchoen(kunde), offeneBuchungen: 0, betragBuchungen: 0, gespielteBuchungen: 0, betragGespielt: 0, rechnungen: [], offenRechnungen: 0, betrag: 0, gruppe: '', probleme: [], vorkasseOffen: 0 };
       map.set(kunde, p);
     }
     return p;
@@ -402,6 +405,10 @@ export async function personenLesen(db: Db, v: Verein, sel: Selektion) {
     const p = get(b.kunde);
     p.offeneBuchungen++;
     p.betragBuchungen = runden(p.betragBuchungen + b.betrag);
+    if (b.vergangen) {
+      p.gespielteBuchungen++;
+      p.betragGespielt = runden(p.betragGespielt + b.betrag);
+    }
     if (b.vorkasse?.status === 'OFFEN') p.vorkasseOffen++;
   }
   for (const r of rechnungen) {
@@ -430,6 +437,8 @@ export async function personenLesen(db: Db, v: Verein, sel: Selektion) {
   return {
     personen,
     gesamtOffen: runden(personen.reduce((s, p) => s + p.betrag, 0)),
+    /** ohne künftige Buchungen: Kachel der Startseite */
+    gesamtOffenHeute: runden(personen.reduce((s, p) => s + p.betrag - p.betragBuchungen + p.betragGespielt, 0)),
   };
 }
 

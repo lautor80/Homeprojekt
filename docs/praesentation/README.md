@@ -56,7 +56,7 @@ Das Portal tauscht Kategorien und Reihen bzw. die Zeilen aus; Gestaltung, Farben
 | `MTG_JAHRE` | Mitglieder der letzten Jahre |
 | `FIN_MONATE` | Einnahmen und Ausgaben je Monat |
 | `FIN_BESTAND` | Kontostand je Monatsende |
-| `CLUBHAUS` | Clubheimerträge je Monat |
+| `CLUBHAUS` | Clubhaus je Monat: Verkaufswert der Einkäufe, Rohertrag, Einzahlungen |
 | `HAL_JAHRE` | Hallenbuchungen der letzten fünf Jahre (Stunden) |
 | `BENUTZER` | registrierte Portal-Benutzer (24 Monate) |
 

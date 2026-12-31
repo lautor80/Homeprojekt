@@ -22,7 +22,7 @@ export const wartetAufZahlung = (r: Pick<Rg, 'status'>) => r.status === '3' || r
 /** Gehört die Person in diesen Arbeitsvorrat? Eine Person kann in mehreren stehen (z. B. offene Buchungen und eine versendete Rechnung). */
 export function imVorrat(p: Person, v: Vorrat): boolean {
   switch (v) {
-    case 'abrechnen': return p.offeneBuchungen > 0;
+    case 'abrechnen': return p.gespielteBuchungen > 0;
     case 'versenden': return p.rechnungen.some(zuVersenden);
     case 'wartet': return p.rechnungen.some(wartetAufZahlung);
     case 'problem': return (p.probleme ?? []).length > 0;
@@ -31,13 +31,15 @@ export function imVorrat(p: Person, v: Vorrat): boolean {
 }
 
 const summe = (l: Rg[], wert: (r: Rg) => number) => Math.round(l.reduce((s, r) => s + wert(r), 0) * 100) / 100;
+/** Offener Betrag ohne künftige Buchungen: Sie sind noch nicht abrechenbar und können sich ändern (Torsten, 31.12.2026) */
+export const offenBisHeute = (p: Person) => Math.round((p.betrag - p.betragBuchungen + p.betragGespielt) * 100) / 100;
 /** Betrag der Person, um den es in diesem Arbeitsvorrat geht */
 export function vorratBetrag(p: Person, v: Vorrat): number {
   switch (v) {
-    case 'abrechnen': return p.betragBuchungen;
+    case 'abrechnen': return p.betragGespielt;
     case 'versenden': return summe(p.rechnungen.filter(zuVersenden), (r) => r.offen);
     case 'wartet': return summe(p.rechnungen.filter(wartetAufZahlung), (r) => r.offen);
-    case 'problem': return p.betrag;
+    case 'problem': return offenBisHeute(p);
     case 'erledigt': return summe(p.rechnungen, (r) => r.betrag);
   }
 }
@@ -54,7 +56,7 @@ export function vorratKennzahlen(personen: Person[]): Record<Exclude<Vorrat, 'er
 /** Wird gesucht? Dann gilt kein Arbeitsvorrat: Die Suche läuft über alle Status (Torsten, 27.12.2026). */
 export const wirdGesucht = (suche: string) => suche.trim() !== '';
 
-/** Offene Arbeit: gespielte Buchungen ohne Rechnung oder eine Rechnung, die noch nicht erledigt ist – die Auswahl der Kacheln */
+/** Offene Arbeit: Buchungen ohne Rechnung oder eine Rechnung, die noch nicht erledigt ist – die Auswahl der Kacheln */
 export const hatOffenes = (p: Person) => p.offeneBuchungen > 0 || p.rechnungen.some((r) => zuVersenden(r) || wartetAufZahlung(r));
 
 /** Der dringendste Arbeitsvorrat einer Person – bestimmt in den Suchtreffern den angezeigten Betrag */
@@ -81,13 +83,15 @@ export function vorratListe(personen: Person[], v: Vorrat, suche: string): Perso
 /** Unterzeile einer Person in der Liste, in Klartext */
 export function personZeile(p: Person): string {
   const t: string[] = [];
-  if (p.offeneBuchungen) t.push(`${p.offeneBuchungen} gespielte ${p.offeneBuchungen === 1 ? 'Buchung' : 'Buchungen'}`);
+  if (p.gespielteBuchungen) t.push(`${p.gespielteBuchungen} gespielte ${p.gespielteBuchungen === 1 ? 'Buchung' : 'Buchungen'}`);
   const v = p.rechnungen.filter(zuVersenden).length;
   const w = p.rechnungen.filter(wartetAufZahlung).length;
   const e = p.rechnungen.length - v - w;
   if (v) t.push(`${v} zu versenden`);
   if (w) t.push(`${w} wartet auf Zahlung`);
   if (e && !v && !w) t.push(`${e} ${e === 1 ? 'Rechnung' : 'Rechnungen'} erledigt`);
+  const k = p.offeneBuchungen - p.gespielteBuchungen;
+  if (k > 0) t.push(`${k} künftige ${k === 1 ? 'Buchung' : 'Buchungen'}`);
   return t.join(' · ');
 }
 

@@ -15,7 +15,7 @@ import {
   collectClubhaus, collectFinanzen, collectHalle, collectJugend, collectMitglieder,
   detailBeitragswechsel, detailClubhausOp, detailClubhausUmsatz, detailHalleOffen, type Kpi,
 } from '../dashboard/kpi.js';
-import { chartClubhaus, chartHalleJahre, chartMtgJahre, chartMtgMonate } from '../dashboard/charts.js';
+import { chartClubhaus, CLUB_REIHEN, chartHalleJahre, chartMtgJahre, chartMtgMonate } from '../dashboard/charts.js';
 import { liquiditaet, monatsverlauf } from '../dashboard/finanzen.js';
 import { benutzerVerlauf } from '../dashboard/benutzer.js';
 import type { Diagramm, ReihenTyp, Tabelle } from './pptx.js';
@@ -105,8 +105,8 @@ export const DIAGRAMME: Record<string, DiagrammDef> = {
     },
   },
   CLUBHAUS: {
-    titel: 'Clubheimerträge je Monat', bereich: 'Clubhaus', art: 'LINIE',
-    laden: async (db, j) => { const d = await chartClubhaus(db, j); return { kategorien: MON, serien: [{ name: 'Umsatz VK brutto', werte: d.map((x) => x.val1) }, { name: 'Rohertrag', werte: d.map((x) => x.val2) }] }; },
+    titel: 'Clubhaus je Monat', bereich: 'Clubhaus', art: 'LINIE',
+    laden: async (db, j) => { const d = await chartClubhaus(db, j); return { kategorien: MON, serien: [{ name: CLUB_REIHEN[0], werte: d.map((x) => x.val1) }, { name: CLUB_REIHEN[1], werte: d.map((x) => x.val2) }, { name: CLUB_REIHEN[2], werte: d.map((x) => x.val3 ?? 0) }] }; },
   },
   HAL_JAHRE: {
     titel: 'Hallenstunden der letzten fünf Jahre: Abo, Jugendtraining, Einzelbuchungen', bereich: 'Halle', art: 'SAEULEN',

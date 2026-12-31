@@ -6,14 +6,14 @@ import { VORRAT, imVorrat, naechsterSchritt, personZeile, vorratAbfrage, vorratB
 import type { Person } from '../../modules/tco/web/util.js';
 
 const rg = (rgnr_txt: string, status: string, betrag: number, offen = betrag) => ({ rgnr_txt, status, betrag, offen }) as Person['rechnungen'][number];
-const person = (x: Partial<Person>): Person => ({ kunde: '1', name: 'Rudi Hecht', offeneBuchungen: 0, betragBuchungen: 0, betrag: 0, rechnungen: [], probleme: [], ...x }) as Person;
+const person = (x: Partial<Person>): Person => ({ kunde: '1', name: 'Rudi Hecht', offeneBuchungen: 0, betragBuchungen: 0, gespielteBuchungen: 0, betragGespielt: 0, betrag: 0, rechnungen: [], probleme: [], ...x }) as Person;
 
 // erfundene Namen – das Repository ist öffentlich
-const rudi = person({ kunde: '1', name: 'Rudi Hecht', offeneBuchungen: 4, betragBuchungen: 72, betrag: 96, rechnungen: [rg('2026_001', '3', 24)] });
+const rudi = person({ kunde: '1', name: 'Rudi Hecht', offeneBuchungen: 4, betragBuchungen: 72, gespielteBuchungen: 4, betragGespielt: 72, betrag: 96, rechnungen: [rg('2026_001', '3', 24)] });
 const jonas = person({ kunde: '2', name: 'Jonas Fuchs', betrag: 54, rechnungen: [rg('2026_006', '1', 54)] });
 const svenja = person({ kunde: '3', name: 'Svenja Hügel', betrag: 72, rechnungen: [rg('2026_003', '2', 72)] });
 const lotte = person({ kunde: '4', name: 'Lotte Eber', betrag: 66, rechnungen: [rg('2026_004', '5', 96, 66)] });
-const fiona = person({ kunde: '5', name: 'Fiona Igel', offeneBuchungen: 1, betragBuchungen: 12, betrag: 12, probleme: [{ art: 'KONTAKT', schwere: 'Critical', text: 'Weder E-Mail noch Mobilnummer' }] });
+const fiona = person({ kunde: '5', name: 'Fiona Igel', offeneBuchungen: 1, betragBuchungen: 12, gespielteBuchungen: 1, betragGespielt: 12, betrag: 12, probleme: [{ art: 'KONTAKT', schwere: 'Critical', text: 'Weder E-Mail noch Mobilnummer' }] });
 const nora = person({ kunde: '6', name: 'Nora Kiesel', rechnungen: [rg('2026_002', '4', 24, 0)] });
 const alle = [rudi, jonas, svenja, lotte, fiona, nora];
 const namen = (l: Person[]) => l.map((p) => p.name);
@@ -33,6 +33,18 @@ test('Kacheln: Anzahl der Personen und Betrag je Vorrat', () => {
   });
   assert.equal(vorratBetrag(lotte, 'wartet'), 66, 'bei Teilzahlung zählt der offene Rest');
   assert.equal(vorratBetrag(nora, 'erledigt'), 24);
+});
+
+test('Künftige Buchungen zählen nicht: weder in der Kachel noch im Betrag der Person (Torsten, 31.12.2026)', () => {
+  const teils = person({ name: 'Paula Dachs', offeneBuchungen: 5, betragBuchungen: 90, gespielteBuchungen: 2, betragGespielt: 36, betrag: 114, rechnungen: [rg('2026_009', '3', 24)] });
+  const nurKuenftig = person({ name: 'Emil Luchs', offeneBuchungen: 1, betragBuchungen: 300, betrag: 300, probleme: [{ art: 'VERSAND', schwere: 'Critical', text: 'x' }] });
+  assert.deepEqual(vorratKennzahlen([teils, nurKuenftig]).abrechnen, { anzahl: 1, betrag: 36 });
+  assert.equal(vorratBetrag(teils, 'problem'), 60);
+  assert.equal(vorratBetrag(nurKuenftig, 'problem'), 0);
+  assert.ok(!imVorrat(nurKuenftig, 'abrechnen'));
+  assert.equal(personZeile(teils), '2 gespielte Buchungen · 1 wartet auf Zahlung · 3 künftige Buchungen');
+  assert.equal(personZeile(nurKuenftig), '1 künftige Buchung');
+  assert.deepEqual(namen(vorratListe([teils, nurKuenftig], 'abrechnen', 'luchs')), ['Emil Luchs'], 'die Suche findet auch, wer nur künftig gebucht hat');
 });
 
 test('Liste: größter Betrag zuerst, Suche über Name und Rechnungsnummer', () => {

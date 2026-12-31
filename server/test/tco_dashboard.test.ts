@@ -108,11 +108,12 @@ test('Dashboard: Bereiche, Kennzahlen und Diagrammdaten', async () => {
   assert.equal(kpi('MTG_JUBILAEUM').value, '1');
   assert.equal(kpi('MTG_JUBILAEUM').hasDetail, true);
 
-  // Clubhaus: Forderung 380, Einzahlungen 250 (65 %), Rohertrag 800-300-40-80 = 380
+  // Clubhaus: Forderung 380, Rohertrag 800-300-40-80 = 380
   assert.equal(kpi('CLUB_FORD').value, '380,00');
-  assert.equal(kpi('CLUB_FORD').details, '2 Rechnungen');
-  assert.equal(kpi('CLUB_EINZ').details, '65 % der Forderungen');
-  assert.equal(kpi('CLUB_EINZ').value, '250,00', 'eingegangener Betrag ohne Minuszeichen');
+  assert.equal(kpi('CLUB_FORD').details, `2 Monate · dazu Vortrag ${J - 1}: 0,00 EUR`);
+  // Die gespeicherte Liste kennt nur 250 €, in FI stehen 600 € auf dem Konto der Einzahlungen – es zählt FI
+  assert.equal(kpi('CLUB_EINZ').value, '600,00');
+  assert.equal(kpi('CLUB_EINZ').details, 'offen: 220,00 EUR zugunsten der Wirtin');
   assert.match(kpi('CLUB_UMSATZ').details, /Reinigung, Provision 120,00/);
   assert.equal(kpi('JUG_ZUSCHUSS'), undefined, 'Platzhalter „Offene Zuschüsse“ ist entfallen');
   assert.equal(kpi('CLUB_UMSATZ').value, '380,00');
@@ -132,11 +133,11 @@ test('Dashboard: Bereiche, Kennzahlen und Diagrammdaten', async () => {
   assert.equal(fin.verlauf[0].einnahmen, 600);
   assert.equal(fin.verlauf[1].bestand, 1450);
   assert.deepEqual(fin.konten.map((k: any) => k.key), ['1000']);
-  // Liquidität: Geld 1450 + Forderungen 130 (Stand 02/J) + Kredit -5000
+  // Liquidität: Geld 1450 + Forderungen Clubhaus -220 (Einzahlungen laut FI; Stand 02/J) + Kredit -5000
   assert.equal(fin.liquiditaet.geld, 1450);
-  assert.equal(fin.liquiditaet.forderung, 130);
+  assert.equal(fin.liquiditaet.forderung, -220);
   assert.equal(fin.liquiditaet.kredit, -5000);
-  assert.equal(fin.liquiditaet.liquiditaet, -3420);
+  assert.equal(fin.liquiditaet.liquiditaet, -3770);
 
   // Jugend: 3 Std im Januar + 2 im Februar = 5 im Jahr
   assert.equal(kpi('JUG_TRAINING').details, `5 Std im Jahr ${J}`);
@@ -178,7 +179,7 @@ test('Dashboard: Bereiche, Kennzahlen und Diagrammdaten', async () => {
   assert.equal(mm[5].bar_neg, -1);
   assert.equal(mm[11].val_line, 3);
   // Clubhaus-Diagramm: Februar VK 500, Rohertrag 230
-  assert.deepEqual(d.charts.clubhaus.data[1], { label: '02', val1: 500, val2: 230 });
+  assert.deepEqual(d.charts.clubhaus.data[1], { label: '02', val1: 500, val2: 230, val3: 0 });
 
   // Umschalten Jugend-Ansicht „Gesamtstunden“ und ungültige Jahresauswahl fällt auf das Geschäftsjahr zurück
   const g = await alles(`jahr=${J}&jugAnsicht=GESAMT&jugJahre=1999`);
@@ -193,8 +194,8 @@ test('Dashboard: Details und Beitragsstufenwechsel', async () => {
   assert.deepEqual(r.body.zeilen[1].cols, [`02/${J}`, '500,00', '200,00', '70,00', '230,00']);
 
   r = await admin('GET', `${D}/detail/CLUB_OP?jahr=${J}`);
-  assert.equal(r.body.zeilen.length, 1);
-  assert.equal(r.body.info, '1 offene Rechnung(en).');
+  assert.deepEqual(r.body.zeilen.map((z: any) => z.cols[3]), ['0,00', '-450,00', '-220,00'], 'Vortrag und fortlaufender Stand je Monat');
+  assert.equal(r.body.info, 'Aktuell offen: 220,00 EUR zugunsten der Wirtin.');
 
   r = await admin('GET', `${D}/detail/MTG_JUBILAEUM`);
   assert.equal(r.body.mode, 'BSW');
@@ -484,7 +485,7 @@ test('Dashboard/Mitglieder: Jahr der Mitgliederentwicklung wählbar, Folgejahr n
   assert.equal(mm.jahrSel, String(J - 1));
   assert.equal(mm.data[2].bar_pos, 1);
   assert.equal(r.body.jahr, J);
-  assert.equal(r.body.charts.clubhaus.title, `Clubheimerträge ${J} je Monat`);
+  assert.equal(r.body.charts.clubhaus.title, `Clubhaus ${J} je Monat`);
 
   // Eintritt zum 01.03. des Folgejahres: Folgejahr steht oben in der Liste und zeigt den Eintritt
   await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, mitglnrn) values ('9731', 'Nora', 'Neu', ${`${J + 1}-03-01`}, '9731')`;

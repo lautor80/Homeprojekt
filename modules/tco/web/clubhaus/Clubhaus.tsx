@@ -29,7 +29,7 @@ const MON_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep'
 interface Cfg { konto_einnahmen: string; konto_ware: string; reinigung: number; provision: number; wirt: string; feld_json: string }
 export interface RgKopf { rgnr: string; datum: string; brutto: number; positionen: number; belege: string[]; pruefen: boolean }
 interface Ford { jahr: number; monat: number; ekbrutto: number; vkbrutto: number; reinigung: number; provision: number; forderung: number; einzahlungen: number; offene_posten: number; doc_id: number | null }
-interface Init { jahr: number; jahre: number[]; cfg: Cfg; paperless: boolean; rechnungen: RgKopf[]; forderungen: Ford[] }
+interface Init { jahr: number; jahre: number[]; cfg: Cfg; paperless: boolean; rechnungen: RgKopf[]; forderungen: Ford[]; /** Einzahlungen in FI, die in der gespeicherten Liste fehlen */ fehlend: { jahr: number; vorjahr: number } }
 
 const monatText = (f: Ford) => (f.monat === 0 ? `Eingangsübertrag ${f.jahr}` : f.monat === 13 ? `Endübertrag ${f.jahr}` : MONATE[f.monat - 1]);
 
@@ -194,6 +194,12 @@ function Forderungen({ d, edit, onAktion, onError }: { d: Init; edit: boolean; o
       <ResponsiveTable minRows={1} columns={columns} data={zeilen} visibleRows={zeilen.length}
                        onRowClick={(e) => { const m = e.detail.row.original.monat; if (m >= 1 && m <= 12) setMonat(m); }}
                        withRowHighlight highlightField={(x: Record<string, any>) => (x.monat === monat ? 'Information' : 'None')} />
+      {([[d.jahr, d.fehlend.jahr], [d.jahr - 1, d.fehlend.vorjahr]] as const).filter(([, x]) => x !== 0).map(([j, x]) => (
+        <MessageStrip key={j} design="Critical" hideCloseButton style={{ margin: '0.5rem 0' }}>
+          Die Forderungsliste {j} weicht bei den Einzahlungen um {eur(Math.abs(x))} von FI-Konto {d.cfg.konto_einnahmen} ab{j < d.jahr ? `, damit stimmt der Vortrag nach ${d.jahr} nicht` : ''}.
+          Prüfe die Buchungen, wähle {j < d.jahr ? `das Jahr ${j} und ` : ''}den Januar und klicke auf „Ab Januar berechnen“. Der Vortrag der Folgejahre wird mitgezogen.
+        </MessageStrip>
+      ))}
       <MessageStrip hideCloseButton style={{ margin: '0.5rem 0' }}>
         Forderung = VK der eingekauften Getränke − Reinigung ({eur(d.cfg.reinigung)} je Montag) − Provision ({d.cfg.provision} %). Einzahlungen kommen aus FI-Konto {d.cfg.konto_einnahmen}.
         Nach dem Speichern einer Rechnung wird automatisch nachgerechnet; nach neuen Einzahlungen in FI bitte „berechnen“.

@@ -234,6 +234,9 @@ test('Rechnungen verwalten: Import, Zuordnung, Rechnung, Druck, Versand', async 
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const erika = r.body.personen.find((p: any) => p.kunde === 'ERIKA MUSTER');
   assert.deepEqual([erika.offeneBuchungen, erika.betrag, erika.gruppe], [3, 65, '0 – Ohne Rechnung']);
+  // Kachel der Startseite: die Buchung aus 2099 zählt nicht mit
+  assert.deepEqual([erika.gespielteBuchungen, erika.betragGespielt], [2, 50]);
+  assert.equal(r.body.gesamtOffen - r.body.gesamtOffenHeute, 15);
   const max = r.body.personen.find((p: any) => p.kunde === 'MAX MEIER-LÜDENSCHEID');
   assert.equal(max.offeneBuchungen, 2); // Einzel + Abo (eine Serie)
   // Probleme direkt in der Personenliste (#20/#18)
