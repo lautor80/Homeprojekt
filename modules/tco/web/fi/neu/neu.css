@@ -97,7 +97,10 @@
 
 /* Kontoauszüge: je Auszug eine Zeile, darunter was zu prüfen oder noch nicht gebucht ist */
 .fi-n__auszug { padding: 0.5rem 0.75rem; border-top: 1px solid var(--sapList_BorderColor, #e5e5e5); }
-.fi-n__auszug:first-child { border-top: 0; }
+.fi-n__auszug:first-child, .fi-n__auszugkonto > [slot="header"] + .fi-n__auszug { border-top: 0; }
+/* Übersicht je Konto: Kopf mit Kontoname füllt die Zeile */
+.fi-n__auszugkonto { border: 1px solid var(--sapList_BorderColor, #e5e5e5); border-radius: var(--portal-radius, 0.75rem); overflow: hidden; }
+.fi-n__auszugkonto > [slot="header"] { flex: 1; min-width: 0; }
 .fi-n__auszugkopf { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem 1.25rem; min-height: 2.25rem; overflow-wrap: anywhere; }
 .fi-n__auszugkopf > b { min-width: 3.5rem; }
 .fi-n__auszugkopf > :last-child { margin-left: auto; }

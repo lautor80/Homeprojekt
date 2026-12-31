@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { BusyIndicator, Button, CheckBox, Dialog, Label, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, CheckBox, Dialog, Label, MessageStrip, ObjectStatus, Option, Panel, Select, Text, Title } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AblageFlaeche } from '@core/ablage';
 import { FussLeiste } from '@core/components/DialogFuss';
@@ -8,6 +8,7 @@ import { DIALOG_BREITE } from '@core/geraet';
 import { useCan, useFunktion } from '@core/session';
 import { dat, dateiLesen, eur } from '../util';
 import { auszuegeGespeichert, auszugBuchen, auszugNr, auszugPdf, istPdf, useAuszuegeOeffnen } from './auszug';
+import { jeKonto } from './auszuggruppen';
 import { ZuordnenDialog } from './FiDialoge';
 import { F } from './typen';
 import './neu/neu.css';
@@ -19,7 +20,7 @@ interface Geprueft {
   datei: string; erkannt: boolean; /** nicht erkannt: Grund, wenn bekannt */ meldung?: string | null; nummer: number; jahr: number; iban: string; konto: string | null; kontoBekannt: boolean; von: string; bis: string; endsaldo: number;
   fehler: string | null; vorhanden: boolean; zeilen: Zeile[];
 }
-interface Abgelegt { id: number; konto: string | null; nummer: number | null; jahr: number | null; von: string | null; bis: string | null; endsaldo: number | null; doc_id: number | null; zeilen: number; offen: Offen[] }
+interface Abgelegt { id: number; konto: string | null; kontoName?: string; nummer: number | null; jahr: number | null; von: string | null; bis: string | null; endsaldo: number | null; doc_id: number | null; zeilen: number; offen: Offen[] }
 
 /** hineingezogene Datei oder Dokument aus Paperless */
 type Quelle = File | { dok: number };
@@ -120,6 +121,7 @@ export function KontoauszuegeDialog() {
     try { await api.post(`${F}/auszuege/${id}/zuordnen`, { pos: o.pos, internenr: o.treffer!.internenr }); auszuegeGespeichert(); await listeLaden(); } catch (e) { setFehler((e as Error).message); }
   }
 
+  const uebersicht = jeKonto(liste?.auszuege ?? [], liste?.hinweise ?? []);
   /** Zeilen, die nicht schon sicher zu einer Buchung passen */
   const zuBuchen = (l: Offen[]) => l.filter((o) => o.treffer?.stand !== 'sicher').length;
   const zeitraum = (a: { von: string | null; bis: string | null }) => `${dat(a.von)} – ${dat(a.bis)}`;
@@ -156,7 +158,7 @@ export function KontoauszuegeDialog() {
               return (
                 <div key={a.erkannt ? kennung(a) : a.datei} className="fi-n__auszug">
                   {!a.erkannt ? <div className="fi-n__auszugkopf"><b>{a.datei}</b><ObjectStatus state="Critical" showDefaultIcon>{a.meldung ?? 'nicht als Kontoauszug erkannt'}</ObjectStatus></div> : <>
-                    <div className="fi-n__auszugkopf"><b>{auszugNr(a)}</b><span>{zeitraum(a)}</span><span className="fi-n__zahlen">Endsaldo {eur(a.endsaldo)}</span>
+                    <div className="fi-n__auszugkopf"><b>{auszugNr(a)}</b>{a.konto && <span>Konto {a.konto}</span>}<span>{zeitraum(a)}</span><span className="fi-n__zahlen">Endsaldo {eur(a.endsaldo)}</span>
                       {a.vorhanden ? <ObjectStatus state="Information" showDefaultIcon>schon abgelegt</ObjectStatus>
                         : a.fehler ? <ObjectStatus state="Negative" showDefaultIcon>{a.fehler}</ObjectStatus>
                           : !a.konto ? <ObjectStatus state="Critical" showDefaultIcon>Konto wählen</ObjectStatus>
@@ -180,21 +182,26 @@ export function KontoauszuegeDialog() {
         {!geprueft && !busy && <>
           {buchen && <AblageFlaeche ziel={{ titel: 'Kontoauszüge', annehmen }} accept=".pdf,application/pdf" groesse="Dot" titel="Kontoauszüge hier ablegen" text="PDF-Auszüge der Bank hierher ziehen oder klicken, auch mehrere auf einmal" />}
           {buchen && <div><Button icon="documents" onClick={() => setWaehlen(true)}>Aus Paperless wählen</Button></div>}
-          {(liste?.hinweise ?? []).map((h) => <MessageStrip key={h} design="Information" hideCloseButton>{h}</MessageStrip>)}
+          {uebersicht.rest.map((h) => <MessageStrip key={h} design="Information" hideCloseButton>{h}</MessageStrip>)}
           {liste && !liste.auszuege.length && <Text>Noch kein Auszug abgelegt.</Text>}
-          {!!liste?.auszuege.length && <div className="fi-n__karte">
-            {liste.auszuege.map((a) => (
-              <div key={a.id} className="fi-n__auszug">
-                <div className="fi-n__auszugkopf"><b>{auszugNr(a)}</b><span>{zeitraum(a)}</span><span className="fi-n__zahlen">{a.endsaldo === null ? '' : `Endsaldo ${eur(a.endsaldo)}`}</span>
-                  {!a.zeilen ? <span className="fi-n__leise">nicht ausgelesen</span>
-                    : <ObjectStatus state={a.offen.length ? 'Critical' : 'Positive'} showDefaultIcon>{a.offen.length ? `${a.offen.length} von ${a.zeilen} offen` : `alle ${a.zeilen} zugeordnet`}</ObjectStatus>}
-                  {a.doc_id ? <Button design="Transparent" icon="pdf-attachment" onClick={() => window.open(auszugPdf(F, a.doc_id!), '_blank', 'noopener')}>Öffnen</Button> : <span className="fi-n__leise">Paperless verarbeitet noch</span>}
+          {uebersicht.gruppen.map((g) => (
+            <Panel key={g.konto ?? ''} className="fi-n__auszugkonto" accessibleName={g.titel}
+                   header={<div className="fi-n__auszugkopf"><Title level="H5" size="H5">{g.titel}</Title><span className="fi-n__leise">{g.auszuege.length === 1 ? '1 Auszug' : `${g.auszuege.length} Auszüge`}</span>
+                     {g.offen > 0 ? <ObjectStatus state="Critical" showDefaultIcon>{g.offen === 1 ? '1 Zeile offen' : `${g.offen} Zeilen offen`}</ObjectStatus> : <span />}</div>}>
+              {g.hinweise.map((h) => <MessageStrip key={h} design="Information" hideCloseButton>{h}</MessageStrip>)}
+              {g.auszuege.map((a) => (
+                <div key={a.id} className="fi-n__auszug">
+                  <div className="fi-n__auszugkopf"><b>{auszugNr(a)}</b><span>{zeitraum(a)}</span><span className="fi-n__zahlen">{a.endsaldo === null ? '' : `Endsaldo ${eur(a.endsaldo)}`}</span>
+                    {!a.zeilen ? <span className="fi-n__leise">nicht ausgelesen</span>
+                      : <ObjectStatus state={a.offen.length ? 'Critical' : 'Positive'} showDefaultIcon>{a.offen.length ? `${a.offen.length} von ${a.zeilen} offen` : `alle ${a.zeilen} zugeordnet`}</ObjectStatus>}
+                    {a.doc_id ? <Button design="Transparent" icon="pdf-attachment" onClick={() => window.open(auszugPdf(F, a.doc_id!), '_blank', 'noopener')}>Öffnen</Button> : <span className="fi-n__leise">Paperless verarbeitet noch</span>}
+                  </div>
+                  {offeneZeilen(a.offen, a.id)}
+                  {importAn && a.konto && zuBuchen(a.offen) > 0 && <div><Button icon="add-document" onClick={() => { setOffen(false); auszugBuchen(a.konto!); }}>{zuBuchen(a.offen) === 1 ? 'Offene Zeile buchen' : `${zuBuchen(a.offen)} offene Zeilen buchen`}</Button></div>}
                 </div>
-                {offeneZeilen(a.offen, a.id)}
-                {importAn && a.konto && zuBuchen(a.offen) > 0 && <div><Button icon="add-document" onClick={() => { setOffen(false); auszugBuchen(a.konto!); }}>{zuBuchen(a.offen) === 1 ? 'Offene Zeile buchen' : `${zuBuchen(a.offen)} offene Zeilen buchen`}</Button></div>}
-              </div>
-            ))}
-          </div>}
+              ))}
+            </Panel>
+          ))}
           {buchen && !!liste?.auszuege.some((a) => a.offen.length) && <div><Button icon="refresh" onClick={() => void nachziehen()}>Offene Zeilen erneut abgleichen</Button></div>}
         </>}
       </div>

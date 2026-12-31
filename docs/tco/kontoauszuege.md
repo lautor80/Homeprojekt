@@ -22,6 +22,7 @@ Stand 31.12.2026. PDF-Auszüge der Bank werden beim Hineinziehen erkannt, nach P
 - **Nachziehen:** Nach dem Buchen aus dem Bankimport und über „Offene Zeilen erneut abgleichen“ werden offene Zeilen nachträglich zugeordnet. Wird eine Buchung storniert, wird ihr Platz frei.
 - Dieselbe Datei oder Nummer wird nicht zweimal abgelegt; liegt das PDF schon in Paperless, wird dieses Dokument benutzt.
 - IBAN, BIC und Mandatsangaben Dritter werden nicht gespeichert.
+- **Übersicht je Konto:** Die Auszüge stehen nach FI-Konto gruppiert (`modules/tco/web/fi/auszuggruppen.ts`), fehlende Auszüge und offene Zeilen beim jeweiligen Konto.
 
 Per FinTS abgerufene PDF-Auszüge (siehe [Bankabruf](bankabruf.md)) werden wie bisher nur abgelegt. Zum Auslesen dieselbe Datei hineinziehen; sie wird dann nicht doppelt abgelegt.
 

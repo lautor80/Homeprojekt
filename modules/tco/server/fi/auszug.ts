@@ -205,17 +205,17 @@ export async function offeneZeilen(db: Db, konto: string | null = null): Promise
   return out;
 }
 
-export interface AuszugInfo { id: number; konto: string | null; nummer: number | null; jahr: number | null; von: string | null; bis: string | null; endsaldo: number | null; doc_id: number | null; zeilen: number; offen: { pos: number; datum: string; betrag: number; text: string; treffer: Treffer | null }[] }
+export interface AuszugInfo { id: number; konto: string | null; /** Bezeichnung des FI-Kontos */ kontoName: string; nummer: number | null; jahr: number | null; von: string | null; bis: string | null; endsaldo: number | null; doc_id: number | null; zeilen: number; offen: { pos: number; datum: string; betrag: number; text: string; treffer: Treffer | null }[] }
 /** abgelegte Auszüge, neuester oben, mit den Zeilen ohne Buchung */
 export async function auszuegeLesen(db: Db): Promise<{ auszuege: AuszugInfo[]; hinweise: string[] }> {
   const r = await db`
-    select a.id, a.konto, a.nummer, a.jahr, a.von::text as von, a.bis::text as bis, a.anfangssaldo::float8 as anfang, a.endsaldo::float8 as endsaldo, a.doc_id,
+    select a.id, a.konto, coalesce(k.name, '') as konto_name, a.nummer, a.jahr, a.von::text as von, a.bis::text as bis, a.anfangssaldo::float8 as anfang, a.endsaldo::float8 as endsaldo, a.doc_id,
            (select count(*)::int from tco.bank_auszug_zeile z where z.auszug_id = a.id) as zeilen
-      from tco.bank_auszug a order by a.bis desc nulls last, a.id desc limit 240`;
+      from tco.bank_auszug a left join tco.fikonten k on k.konto = a.konto order by a.bis desc nulls last, a.id desc limit 240`;
   const offen = await offeneZeilen(db);
   return {
     auszuege: r.map((x) => ({
-      id: Number(x.id), konto: x.konto ?? null, nummer: x.nummer ?? null, jahr: x.jahr ?? null, von: x.von ?? null, bis: x.bis ?? null, endsaldo: x.endsaldo ?? null,
+      id: Number(x.id), konto: x.konto ?? null, kontoName: x.konto_name, nummer: x.nummer ?? null, jahr: x.jahr ?? null, von: x.von ?? null, bis: x.bis ?? null, endsaldo: x.endsaldo ?? null,
       doc_id: x.doc_id == null ? null : Number(x.doc_id), zeilen: x.zeilen,
       offen: offen.filter((o) => o.z.auszug === Number(x.id)).map(({ z, t }) => ({ pos: z.pos, datum: z.datum, betrag: z.betrag, text: z.text || z.art, treffer: t })),
     })),

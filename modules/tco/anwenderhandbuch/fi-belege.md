@@ -101,7 +101,7 @@ Zeilen ohne Buchung buchst du direkt aus dem Auszug, auch auf Konten ohne Bankda
 
 Die neue Buchung ist sofort mit dem Auszug verknüpft, bei Entgelten ist er auch der Beleg. Steht an einer Zeile **Vielleicht schon gebucht**, buche sie nicht neu: Bestätige die vorhandene Buchung in **Kontoauszüge** mit **Passt**. Bestehende Buchungen werden nur verknüpft und nicht geändert.
 
-In der Übersicht siehst du, welche Auszüge fehlen und welche Zeilen offen sind. Buchst du eine Zahlung später, wird sie dem Auszug von selbst zugeordnet.
+Die Übersicht ist nach Konten unterteilt, z. B. **1200**, **1210** und **654**. Am Konto steht, wie viele Zeilen noch offen sind; mit dem Pfeil klappst du es zu. Dort siehst du auch, welche Auszüge fehlen und welche Zeilen offen sind. Buchst du eine Zahlung später, wird sie dem Auszug von selbst zugeordnet.
 
 #### Fotografierte Auszüge der Sparkasse
 
