@@ -9,7 +9,7 @@ export interface Monat {
   rechnungen: number; montage: number; reinigungJe: number; provisionProz: number;
   vk: number; reinigung: number; provision: number; forderung: number;
   eingang: { gesamt: number; karte: number; bar: number; sonst: number };
-  offenMonat: number; vortrag: number; offen: number; abgelegt: number | null;
+  offenMonat: number; vortrag: number; vorjahrFehlt: number; offen: number; abgelegt: number | null;
   sumup: null | {
     da: boolean; hinweis: string | null; anzahl: number; ausgezahlt: number; gebucht: number; gebuehren: number;
     nurSumup: { anzahl: number; summe: number }; nurPortal: { anzahl: number; summe: number };

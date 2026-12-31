@@ -15,7 +15,7 @@ export interface Kpi {
 export interface Bereich { key: string; title: string; kpis: Kpi[] }
 export interface KeyText { key: string; text: string }
 
-export interface Point { label: string; val1: number; val2: number }
+export interface Point { label: string; val1: number; val2: number; val3?: number }
 export interface Combo { label: string; val_line: number; bar_pos: number; bar_neg: number }
 export interface StackVal { grp: number; bar: string; stack: string; value: number }
 export interface Legend { key: string; text: string; kurz?: string; color?: string; hatch?: boolean }
@@ -38,7 +38,7 @@ export interface Kennzahlen { jahr: number; jahre: number[]; heute: string; bere
 export interface Diagramme {
   mitgliederMonate: { title: string; nameLine: string; namePos: string; nameNeg: string; jahre: KeyText[]; jahrSel: string; data: Combo[] };
   mitgliederJahre: { title: string; nameLine: string; namePos: string; nameNeg: string; data: Combo[] };
-  clubhaus: { title: string; name1: string; name2: string; data: Point[] };
+  clubhaus: { title: string; name1: string; name2: string; name3: string; data: Point[] };
   finanzen: Finanzen;
   jugend: Stacked & { jahre: KeyText[]; jahreSel: string[]; ansicht: 'GESAMT' | 'TRAINER' };
   halle: Stacked & { jahre: KeyText[]; jahreSel: string[]; jahreVerlauf: Stacked };

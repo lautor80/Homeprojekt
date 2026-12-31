@@ -5,7 +5,7 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, heute, runden } from '../format.js';
 import { DB, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
 import {
-  absatzLesen, belegtextUebernehmen, chCfg, forderungBerechnen, forderungenLesen, getraenkeLesen, getraenkSpeichern, infoLesen, infoSichern, kandidatenIds,
+  absatzLesen, belegtextUebernehmen, chCfg, einzahlungenFehlend, forderungBerechnen, forderungenLesen, getraenkeLesen, getraenkSpeichern, infoLesen, infoSichern, kandidatenIds,
   produktlisteExtern, rechnen, rechnungenLesen, rechnungLesen, rechnungLoeschen, rechnungSpeichern, saldoAktuell, treffer, zuordnungenLesen, zuordnungKontext, zuordnungSpeichern,
   NAH_TAGE, type PlDoc, einzahlungenLesen, getraenkAm, monatRechnen, montage, uebertrag,
 } from './logik.js';
@@ -159,6 +159,7 @@ export async function clubhausRoutes(app: FastifyInstance) {
     return {
       jahr: q.jahr, jahre, cfg: chCfg(v), paperless: plAktiv(v),
       rechnungen: await rechnungenLesen(DB, q.jahr), forderungen: await forderungenLesen(DB, q.jahr),
+      fehlend: { jahr: await einzahlungenFehlend(DB, v.ch_konto_einnahmen, q.jahr), vorjahr: await einzahlungenFehlend(DB, v.ch_konto_einnahmen, q.jahr - 1) },
     };
   });
 
@@ -453,7 +454,7 @@ export async function clubhausNeuRoutes(app: FastifyInstance) {
       rechnungen: rg.n, montage: montage(q.jahr, q.monat), reinigungJe: cfg.reinigung, provisionProz: cfg.provision,
       vk: x.vk, reinigung: x.reinigung, provision: x.provision, forderung: x.forderung,
       eingang: { gesamt, karte, bar: barSumme, sonst: runden(gesamt - karte - barSumme) },
-      offenMonat: runden(x.forderung + x.einzahlungen), vortrag: runden(vortrag), offen: op, abgelegt: ablage?.doc_id ?? null,
+      offenMonat: runden(x.forderung + x.einzahlungen), vortrag: runden(vortrag), vorjahrFehlt: await einzahlungenFehlend(DB, cfg.konto_einnahmen, q.jahr - 1), offen: op, abgelegt: ablage?.doc_id ?? null,
       sumup, kasse, aufgaben: { klaeren, pruefen: pruefen.n, abgaben: kasse?.offen ?? null },
     };
   });

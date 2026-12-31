@@ -3,6 +3,7 @@
  * sowie der Beitragsstufenwechsel (bsw_*).
  */
 import type { Db } from '../verein.js';
+import { clubListe, clubRohertrag } from '../clubhaus/logik.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, dat, heute, runden, zahl } from '../format.js';
 import { ergebnis } from './finanzen.js';
@@ -85,35 +86,22 @@ export async function collectMitglieder(db: Db, jahr: number): Promise<Kpi[]> {
 
 // ---------------------------------------------------------------- Clubhaus
 
-/**
- * Rohertrag des Clubhauses: VK abzüglich EK, Reinigung und Provision. Reinigung und Provision stehen in der Forderungsliste
- * als Abzug mit negativem Vorzeichen (`clubhaus/logik.ts`), ältere Jahre teils positiv – gerechnet wird deshalb mit dem Betrag.
- */
-export const clubRohertrag = (x: { vkbrutto: number; ekbrutto: number; reinigung: number; provision: number }) =>
-  runden(x.vkbrutto - x.ekbrutto - Math.abs(x.reinigung) - Math.abs(x.provision));
-
-interface ClubSumme { ekbrutto: number; vkbrutto: number; reinigung: number; provision: number; forderung: number; einzahlungen: number; offene_posten: number; anzahl: number; waers: string }
-
-async function clubhausSumme(db: Db, jahr: number): Promise<ClubSumme> {
-  const [s] = await db`select coalesce(sum(ekbrutto), 0)::float8 as ekbrutto, coalesce(sum(vkbrutto), 0)::float8 as vkbrutto,
-                              coalesce(sum(reinigung), 0)::float8 as reinigung, coalesce(sum(provision), 0)::float8 as provision,
-                              coalesce(sum(forderung), 0)::float8 as forderung, coalesce(sum(einzahlungen), 0)::float8 as einzahlungen,
-                              coalesce(sum(offene_posten), 0)::float8 as offene_posten, count(*)::int as anzahl, max(waers) as waers
-                         from tco.forderungen where jahr = ${jahr}`;
-  return { ...s, waers: s.waers || 'EUR' } as ClubSumme;
-}
+/** Offener Posten mit Richtung: positiv zugunsten des Vereins, negativ zugunsten der Wirtin */
+const clubOffen = (v: number) => (v < 0 ? `${betrag(-v)} EUR zugunsten der Wirtin` : `${betrag(v)} EUR`);
+/** Hinweis, wenn dem Vortrag Einzahlungen des Vorjahres fehlen */
+const clubHinweis = (jahr: number, fehlt: number) => (fehlt ? `Vortrag prüfen: Liste ${jahr - 1} weicht um ${betrag(Math.abs(fehlt))} EUR von FI ab` : '');
 
 export async function collectClubhaus(db: Db, jahr: number): Promise<Kpi[]> {
-  const s = await clubhausSumme(db, jahr);
+  const { monate, vortrag, offen, vorjahrFehlt } = await clubListe(db, jahr);
+  const sum = (f: 'ekbrutto' | 'vkbrutto' | 'reinigung' | 'provision' | 'forderung' | 'einzahlungen') => runden(monate.reduce((s, x) => s + x[f], 0));
+  const s = { ekbrutto: sum('ekbrutto'), vkbrutto: sum('vkbrutto'), reinigung: sum('reinigung'), provision: sum('provision') };
   // Einzahlungen stehen in der Forderungsliste negativ (sie mindern die Forderung) – die Kachel zeigt den eingegangenen Betrag
-  const einz = Math.abs(s.einzahlungen);
-  const quote = s.forderung > 0 ? `${Math.trunc((einz * 100) / s.forderung)} % der Forderungen` : 'keine Forderungen im Zeitraum';
-  const roh = clubRohertrag(s);
+  const einz = runden(-sum('einzahlungen')), n = monate.filter((x) => x.forderung !== 0).length, roh = clubRohertrag(s);
   return [
-    kpi({ key: 'CLUB_FORD', title: 'Forderungen', subtitle: `gestellt ${jahr}`, value: betrag(s.forderung), unit: s.waers, state: 'None', details: `${s.anzahl} Rechnungen`, icon: 'sales-document' }),
-    kpi({ key: 'CLUB_EINZ', title: 'Einzahlungen', subtitle: `eingegangen ${jahr}`, value: betrag(einz), unit: s.waers, state: 'Positive', details: quote, icon: 'payment-approval' }),
+    kpi({ key: 'CLUB_FORD', title: 'Forderungen', subtitle: `gestellt ${jahr}`, value: betrag(sum('forderung')), unit: 'EUR', state: 'None', details: `${n} ${n === 1 ? 'Monat' : 'Monate'} · dazu Vortrag ${jahr - 1}: ${clubOffen(vortrag)}`, icon: 'sales-document' }),
+    kpi({ key: 'CLUB_EINZ', title: 'Einzahlungen', subtitle: `in FI gebucht ${jahr}`, value: betrag(einz), unit: 'EUR', state: vorjahrFehlt ? 'Critical' : 'Positive', details: `${vorjahrFehlt ? 'Vortrag prüfen · ' : ''}offen: ${clubOffen(offen)}`, icon: 'payment-approval' }),
     kpi({
-      key: 'CLUB_UMSATZ', title: 'Rohertrag', subtitle: 'VK abzgl. EK, Reinigung, Provision', value: betrag(roh), unit: s.waers,
+      key: 'CLUB_UMSATZ', title: 'Rohertrag', subtitle: 'VK abzgl. EK, Reinigung, Provision', value: betrag(roh), unit: 'EUR',
       state: roh < 0 ? 'Negative' : 'Positive', trend: roh < 0 ? 'Down' : 'Up',
       details: `VK ${betrag(s.vkbrutto)} / EK ${betrag(s.ekbrutto)} / Reinigung, Provision ${betrag(Math.abs(s.reinigung) + Math.abs(s.provision))}`, icon: 'line-chart', hasDetail: true,
     }),
@@ -422,24 +410,23 @@ export interface Detail {
 }
 
 export async function detailClubhausOp(db: Db, jahr: number): Promise<Detail> {
-  const pos = await db`select jahr, monat, rechnung, forderung::float8 as forderung, einzahlungen::float8 as einzahlungen, offene_posten::float8 as offene_posten
-                         from tco.forderungen where jahr = ${jahr} and coalesce(offene_posten, 0) <> 0 order by monat, rechnung`;
-  const zeilen: DetailZeile[] = pos.map((p) => ({
-    cols: [`${String(p.monat).padStart(2, '0')}/${p.jahr}`, p.rechnung ?? '', betrag(p.forderung ?? 0), betrag(p.einzahlungen ?? 0), betrag(p.offene_posten ?? 0)],
-    state: p.offene_posten > 0 ? 'Negative' : 'Positive',
-  }));
+  const { monate, vortrag, offen, vorjahrFehlt } = await clubListe(db, jahr);
+  const farbe = (v: number): DetailZeile['state'] => (v > 0 ? 'Negative' : 'Positive');
+  const zeilen: DetailZeile[] = [
+    { cols: [`Vortrag ${jahr - 1}`, '', '', betrag(vortrag)], state: farbe(vortrag) },
+    ...monate.map((p) => ({ cols: [`${String(p.monat).padStart(2, '0')}/${p.jahr}`, betrag(p.forderung), betrag(-p.einzahlungen), betrag(p.offene_posten)], state: farbe(p.offene_posten) })),
+  ];
+  const hinweis = clubHinweis(jahr, vorjahrFehlt);
   return {
-    title: `Offene Posten Clubhaus ${jahr}`, head: ['Monat', 'Rechnung', 'Forderung', 'Einzahlungen', 'Offen'], zeilen,
-    info: zeilen.length ? `${zeilen.length} offene Rechnung(en).` : `Im Jahr ${jahr} sind keine offenen Posten vorhanden.`,
+    title: `Offene Posten Clubhaus ${jahr}`, head: ['Monat', 'Forderung', 'Einzahlungen', 'Offen (fortlaufend)'], zeilen,
+    info: `Aktuell offen: ${clubOffen(offen)}.${hinweis ? ` ${hinweis}.` : ''}`,
   };
 }
 
 export async function detailClubhausUmsatz(db: Db, jahr: number): Promise<Detail> {
-  const mon = await db`select jahr, monat, coalesce(sum(vkbrutto), 0)::float8 as vkbrutto, coalesce(sum(ekbrutto), 0)::float8 as ekbrutto,
-                              coalesce(sum(reinigung), 0)::float8 as reinigung, coalesce(sum(provision), 0)::float8 as provision
-                         from tco.forderungen where jahr = ${jahr} group by jahr, monat order by monat`;
+  const mon = (await clubListe(db, jahr)).monate.filter((m) => m.vkbrutto || m.ekbrutto || m.reinigung || m.provision);
   const zeilen: DetailZeile[] = mon.map((m) => {
-    const roh = clubRohertrag(m as never);
+    const roh = clubRohertrag(m);
     return {
       cols: [`${String(m.monat).padStart(2, '0')}/${m.jahr}`, betrag(m.vkbrutto), betrag(m.ekbrutto), betrag(Math.abs(m.reinigung) + Math.abs(m.provision)), betrag(roh)],
       state: roh < 0 ? 'Negative' : 'Positive',

@@ -4,7 +4,7 @@ teil: 6
 reihenfolge: 10
 apps: /tco/uebersicht, /tco/cockpits
 fuer: Vorstand
-stand: 2026-12-16
+stand: 2026-12-31
 ---
 Die Vereinsübersicht zeigt die wichtigsten Zahlen des Vereins auf einen Blick. In Cockpits stellst du dir eigene Übersichten aus Kennzahlen, Diagrammen und Tabellen zusammen.
 
@@ -22,6 +22,20 @@ Du findest beide Apps im Menü unter **TC Oberthal**.
 4. Mit **Zur Präsentation** legst du eine Kennzahl, ein Diagramm oder eine Tabelle in den Sammelkorb für die nächsten Folien.
 
 Bereiche lassen sich auf- und zuklappen. Offene Aufgaben stehen nicht hier, sondern im Arbeitsvorrat auf der Startseite.
+
+### Bereich Clubhaus
+
+![Bereich Clubhaus: Forderungen, Einzahlungen, Rohertrag und der Verlauf je Monat (erfundene Beträge)](bilder/uebersicht-clubhaus.png)
+
+| Anzeige | Was zählt |
+| --- | --- |
+| **Forderungen** | Verkaufswert der eingekauften Getränke abzüglich Reinigung und Provision im gewählten Jahr; darunter der **Vortrag** aus dem Vorjahr |
+| **Einzahlungen** | was in den FI-Belegen auf dem Konto der Clubhaus-Einzahlungen gebucht ist, immer mit dem heutigen Stand; darunter der aktuell **offene** Betrag und zu wessen Gunsten |
+| **Rohertrag** | Verkaufswert abzüglich Einkauf, Reinigung und Provision; ein Klick zeigt die Monate |
+
+Im Diagramm **Clubhaus je Monat** zählt der **Verkaufswert der Einkäufe** im Monat des Einkaufs, die **Einzahlungen** zählen im Monat der Buchung. Beide Linien laufen deshalb auseinander: Ohne Einkauf steht der Verkaufswert auf 0, obwohl Geld eingeht.
+
+Steht bei den Einzahlungen **Vortrag prüfen**, fehlen in der Forderungsliste des Vorjahres Buchungen. Wie du das behebst, steht in der [Clubhausabrechnung](kapitel:tco-clubhaus).
 
 ### Bereich Halle
 

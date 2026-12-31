@@ -82,7 +82,7 @@ export const BEKANNT: Record<string, QuelleVorgabe> = {
     name: 'Clubhaus: Umsätze je Monat', beschreibung: 'Forderungsliste gegenüber der Wirtin (VK, EK, Reinigung, Provision)', leserecht: 'tco.clubhaus:display',
     zeitfeld: 'periode',
     feldtexte: {
-      jahr: 'Jahr', monat: 'Monat', ekbrutto: 'EK brutto', vkbrutto: 'Umsatz VK brutto', reinigung: 'Reinigung', provision: 'Provision', forderung: 'Forderung',
+      jahr: 'Jahr', monat: 'Monat', ekbrutto: 'EK brutto', vkbrutto: 'Verkaufswert der Einkäufe (VK brutto)', reinigung: 'Reinigung', provision: 'Provision', forderung: 'Forderung',
       einzahlungen: 'Einzahlungen', offene_posten: 'Offene Posten',
     },
     virtuell: [
