@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 35 | 9 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 36 | 9 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 31.12.2026 · KW 53 · 35 Änderungen
+28.12.2026 – 31.12.2026 · KW 53 · 36 Änderungen
 
-Schwerpunkte: TC Oberthal 30 · Euroflex 4 · Portalbasis 1
+Schwerpunkte: TC Oberthal 31 · Euroflex 4 · Portalbasis 1
 
 ### TC Oberthal
 
@@ -48,6 +48,7 @@ Schwerpunkte: TC Oberthal 30 · Euroflex 4 · Portalbasis 1
 - 31.12.2026 [#1095](https://github.com/lautor80/Homeprojekt/pull/1095) FI-Belege: Online-Zahlungen je Rechnung über 1360 ein- und ausbuchen
 - 31.12.2026 [#1096](https://github.com/lautor80/Homeprojekt/pull/1096) feat(fi): Kartenzahlungen am Kartenleser über 1360, zählen am Zahltag
 - 31.12.2026 [#1097](https://github.com/lautor80/Homeprojekt/pull/1097) Auswertungen: Konto 1360 Geldtransit zählt zu den Geldkonten
+- 31.12.2026 [#1099](https://github.com/lautor80/Homeprojekt/pull/1099) Clubhaus: Einzahlungen in der Vereinsübersicht nach FI, Hinweis auf falschen Vortrag
 - 31.12.2026 [#1101](https://github.com/lautor80/Homeprojekt/pull/1101) feat(clubhaus): Paperless-Datum der Clubhausabrechnung ist der letzte Tag des Monats
 
 **Fehlerbehebung**
