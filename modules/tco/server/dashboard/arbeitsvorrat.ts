@@ -470,6 +470,31 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
     }
   }
 
+  // Kassenwart: hochgeladene Rechnungen mit Folgeaktion „Zahlung durch Verein“, solange sie nicht bezahlt sind oder in einem Lauf stehen
+  if (can(req, 'tco.zahlungslauf:edit')) {
+    const rows = await db`
+      select u.id, u.dok_id, u.titel, u.einreicher, to_char(u.am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as am, r.status is not null as geprueft
+        from tco.upload_folge u left join tco.vereinsrechnungen r on r.doc_id = u.dok_id
+       where u.erledigt_am is null and u.folgeaktion ~* 'zahlung[[:space:]]+durch[[:space:]]+(den[[:space:]]+)?verein'
+         and not exists (select 1 from tco.zahlungslauf_positionen p join tco.zahlungslaeufe l on l.id = p.lauf_id
+                          where p.quelle = 'VEREIN' and p.quelle_ref = u.dok_id::text and l.status <> 'STORNIERT')
+         and not exists (select 1 from tco.fipapermap m where ltrim(m.doknr, '0') = u.dok_id::text)
+       order by u.am, u.id`;
+    if (rows.length) {
+      out.push({
+        key: 'ZAHLUNG_VEREIN', bereich: 'Kassenwart', icon: 'journey-depart', state: 'Critical',
+        titel: `${rows.length} Rechnung${rows.length === 1 ? '' : 'en'}: Zahlung durch Verein`,
+        text: 'Hochgeladene Rechnungen, die der Verein direkt bezahlt. Im Zahlungslauf prüfen und überweisen.',
+        datum: rows[0].am, pfad: '/tco/zahlungslauf',
+        kinder: rows.map((r) => ({
+          key: `ZAHLUNG_VEREIN:${r.id}`, bereich: 'Kassenwart', icon: 'journey-depart', state: 'Critical' as const, titel: r.titel,
+          text: `Hochgeladen von ${r.einreicher}${r.dok_id ? ` · Dokument ${r.dok_id}` : ' · wird in Paperless noch verarbeitet'} · ${r.geprueft ? 'geprüft, noch in keinem Zahlungslauf' : 'Zahlungsdaten noch prüfen'}`,
+          datum: r.am, pfad: '/tco/zahlungslauf',
+        })),
+      });
+    }
+  }
+
   // Vorstand: Registrierungen externer Hallennutzer warten auf Bestätigung (nur ohne E-Mail-Bestätigung)
   if (can(req, 'tco.platz:admin')) {
     const [r] = await db`select count(*)::int as n, to_char(min(erstellt) at time zone 'Europe/Berlin', 'YYYY-MM-DD') as seit

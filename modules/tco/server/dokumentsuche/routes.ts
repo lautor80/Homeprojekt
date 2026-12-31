@@ -11,7 +11,8 @@ import {
 
 export { P_DS } from './logik.js';
 
-const sichtbarFuer = async (req: FastifyRequest) => sichtbareBereiche(await bereicheLesen(DB), (r) => can(req, r));
+/** Suchbereiche des Benutzers (null = alle) – auch für „Aus Paperless“ in der neuen Überweisung */
+export const sichtbarFuer = async (req: FastifyRequest) => sichtbareBereiche(await bereicheLesen(DB), (r) => can(req, r));
 
 /**
  * Dokumentensuche (Dokumente → Dokumentensuche): Livesuche im Volltext von Paperless, Dokument im Portal öffnen,

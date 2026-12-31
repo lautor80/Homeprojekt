@@ -4,18 +4,19 @@ teil: 5
 reihenfolge: 32
 apps: /tco/zahlungslauf
 fuer: Kassenwart, Vorstand
-stand: 2026-12-22
+stand: 2026-12-31
 ---
-Mit dem **Zahlungslauf** überweist der Verein mehrere Beträge auf einmal: die **Trainerentgelte** aus der Abrechnung Jugendtraining, **Erstattungen** an Mitglieder, die etwas ausgelegt haben, **E-Rechnungen** von Lieferanten und freie Zahlungen. Du stellst die offenen Auszahlungen zu einem Lauf zusammen. Wenn es eingestellt ist, gibt ein zweites Vorstandsmitglied ihn frei. Dann lädst du eine **SEPA-Überweisungsdatei** herunter und lädst sie im Online-Banking hoch. Mit einer TAN führst du alle Überweisungen auf einmal aus.
+Mit dem **Zahlungslauf** überweist der Verein mehrere Beträge auf einmal: die **Trainerentgelte** aus der Abrechnung Jugendtraining, **Erstattungen** an Mitglieder, die etwas ausgelegt haben, **Rechnungen** von Lieferanten und einzelne Überweisungen. Du stellst die offenen Auszahlungen zu einem Lauf zusammen. Wenn es eingestellt ist, gibt ein zweites Vorstandsmitglied ihn frei. Dann lädst du eine **SEPA-Überweisungsdatei** herunter und lädst sie im Online-Banking hoch. Mit einer TAN führst du alle Überweisungen auf einmal aus. Für eine einzelne Zahlung gibt es **Neue Überweisung**: Das Portal liest den Beleg, du vergleichst und bezahlst per QR-Code in der Banking-App.
 
 Du findest die App im Menü unter **Finanzen → Zahlungslauf**.
 
-![Zahlungslauf: offene Auszahlungen mit Hinweis zur Übungsleiterpauschale, freie Position und Vorschau der Freigabe (Beispiel mit erfundenen Namen und Beträgen)](bilder/zahlungslauf.png)
+![Zahlungslauf: offene Auszahlungen mit zwei Rechnungen zum Prüfen und Knopf „Neue Überweisung“ (Beispiel mit erfundenen Namen und Beträgen)](bilder/zahlungslauf.png)
 
 ## Die Seite auf einen Blick
 
 ```ablauf
-Portal: offene Auszahlungen sammeln (Trainerentgelte, Erstattungen, E-Rechnungen)
+Portal: offene Auszahlungen sammeln (Trainerentgelte, Erstattungen, Rechnungen)
+Kassenwart: Rechnungen prüfen, neue Überweisungen erfassen
 Kassenwart: Zahlungslauf zusammenstellen
 Portal: Regeln prüfen – Betragsgrenze, freigabefreie Bereiche, Pauschalen
 Zweites Vorstandsmitglied: freigeben (nur wo nötig)
@@ -25,8 +26,9 @@ Kassenwart: als ausgeführt kennzeichnen – Zeitnachweise, Belege und E-Rechnun
 
 | Reiter | Inhalt |
 | --- | --- |
-| **Offene Auszahlungen** | alles, was noch überwiesen werden muss und in keinem Lauf steht; darunter freie Positionen, Ausführungstag und **Zahlungslauf anlegen** |
+| **Offene Auszahlungen** | alles, was noch überwiesen werden muss und in keinem Lauf steht; darunter Ausführungstag und **Zahlungslauf anlegen** |
 | **Läufe** | alle Zahlungsläufe mit Ausführungstag, Summe und Status; ein Klick öffnet den Lauf |
+| **Rechnungen** | alle Rechnungen mit der Folgeaktion *Zahlung durch Verein* und alle vorgemerkten Überweisungen, mit Status *Noch prüfen*, *Bereit*, *Bezahlt* oder *Wird nicht überwiesen* |
 | **E-Rechnungen** | alle E-Rechnungen, die der Dokumenteneingang erkannt hat, mit Status *Offen*, *Bezahlt* oder *Nicht über Zahlungslauf* |
 | **Pauschalen** | Stand der Übungsleiter- und Ehrenamtspauschale im laufenden Jahr für Trainer mit offenen Auszahlungen |
 
@@ -36,10 +38,40 @@ Oben steht, welche Freigaberegel gerade gilt. Wer die Einstellungen pflegen darf
 
 - **Jugendtraining**: Zeitnachweise, die freigegeben und in Paperless abgelegt, aber noch nicht (vollständig) bezahlt sind. Freigegeben hat sie der Trainer selbst oder der Kassenwart stellvertretend (siehe [Abrechnung Jugendtraining](kapitel:tco-jugendtraining)).
 - **Erstattung an Einreicher**: Belege mit der Folgeaktion *Überweisung an Einreicher* und Status *Offen*, wie in den [FI-Belegen](kapitel:tco-fi-belege) unter **Überweisungen**.
+- **Zahlung durch Verein**: Rechnungen in Paperless mit der Folgeaktion *Zahlung durch Verein*, noch keiner Buchung zugeordnet und nicht *gezahlt*. Auswählen kannst du sie erst, wenn du die Zahlungsdaten geprüft hast (nächster Abschnitt). Andere Rechnungen in Paperless erscheinen hier nicht von selbst.
 - **E-Rechnung**: Rechnungen, die als XRechnung oder ZUGFeRD per E-Mail kamen (siehe [Dokumenteneingang](kapitel:tco-dokumente)) und noch *Offen* sind. Empfänger, IBAN, Betrag und Verwendungszweck stehen in der Rechnung selbst. Gutschriften erscheinen nicht. Fehlt die Bankverbindung (z. B. bei Lastschrift), lässt sich die Zeile nicht auswählen.
 - Bei Trainerentgelten und Erstattungen kommen Empfänger und IBAN aus dem Mitgliederstamm. Ist dort ein abweichender Kontoinhaber eingetragen, steht er auf der Überweisung. Ohne IBAN lässt sich die Zeile nicht auswählen, der Hinweis sagt warum.
 
 **Status eines Laufs:** *Wartet auf Freigabe* → *Freigegeben* → *Datei erzeugt* → *Ausgeführt*. Bis zur Ausführung kann der Lauf *Storniert* werden.
+
+## Rechnungen durch den Verein bezahlen
+
+So kommt eine Rechnung in den Zahlungslauf:
+
+- **Beim Hochladen:** im [Dokumenten-Upload](kapitel:tco-dokumente) die Folgeaktion **Zahlung durch Verein** wählen. Den Status *Offen* setzt das Portal selbst.
+- **Rechnung liegt schon in Paperless:** **Neue Überweisung** → **Aus Paperless**. Das Portal setzt das Kennzeichen beim Speichern.
+- **Rechnung auf Papier oder als Datei:** **Neue Überweisung** → **Foto oder Datei**. Der Beleg wird dabei in Paperless abgelegt.
+
+Hat ein Mitglied die Rechnung schon selbst bezahlt, ist es keine Zahlung durch den Verein. Dann gehört die Folgeaktion *Überweisung an Einreicher* dazu.
+
+```ablauf
+Mitglied oder Kassenwart: Rechnung mit „Zahlung durch Verein“ hochladen
+Portal: Empfänger, IBAN, Betrag und Verwendungszweck aus dem Beleg lesen
+Kassenwart: mit dem Beleg vergleichen und speichern
+Kassenwart: gleich überweisen oder mit anderen im Zahlungslauf
+Portal: Beleg in Paperless auf „gezahlt“ setzen
+```
+
+![Neue Überweisung: links der Beleg mit „Mit KI neu lesen“, rechts die gelesenen Zahlungsdaten (Beispiel mit erfundenen Daten)](bilder/zahlungslauf-neue-ueberweisung.png)
+
+**Woher die Angaben kommen:** zuerst aus einer eingebetteten E-Rechnung, dann aus einem QR-Code zum Bezahlen auf dem Beleg, sonst aus dem Text. Über den Feldern steht, welcher Weg es war. Vergleiche IBAN und Betrag immer mit dem Beleg.
+
+**Warnungen (gelb)** musst du mit **Ich habe das geprüft und will trotzdem überweisen** bestätigen:
+
+- Die IBAN ist anders als bei früheren Zahlungen an diesen Lieferanten. Frag dort nach, aber nicht über die Kontaktdaten auf der Rechnung. Gefälschte Rechnungen mit geänderter IBAN sind ein häufiger Betrug.
+- Die IBAN im QR-Code ist eine andere als im Text.
+- Die Rechnung gibt es schon, oder derselbe Betrag ging in den letzten 60 Tagen schon an diese IBAN.
+- Der Text spricht von einer Lastschrift, oder die Rechnung ist schon bezahlt.
 
 ## Freigabe und Vier-Augen-Prinzip
 
@@ -86,10 +118,34 @@ Die Grenzen (ab 2026: 3.300 € Übungsleiter-, 960 € Ehrenamtspauschale) steh
 - **Wer darf:** ansehen alle mit *Zahlungsläufe ansehen*, auswählen nur mit *Zahlungslauf zusammenstellen* (üblich: Kassenwart).
 - **Danach:** Unter der Tabelle zeigt ein Hinweis, ob für diese Auswahl eine Freigabe nötig ist und warum.
 
-### Freie Position
-- **So geht es:** **Freie Position** → Empfänger, IBAN, Betrag und Verwendungszweck eintragen. Mit dem Papierkorb entfernst du sie wieder.
+### Neue Überweisung
+- **So geht es:** **Neue Überweisung** → Weg wählen: **Von Hand** (Felder ausfüllen), **Aus Paperless** (Beleg suchen → **Übernehmen**), **Foto oder Datei** (ablegen, auswählen oder mit dem Handy fotografieren) oder **QR-Code** (Bild mit dem Code). Angaben prüfen, **Ausführung am** wählen, dann:
+  - **Jetzt überweisen** legt einen Lauf mit dieser einen Zahlung an und öffnet ihn. Dort bezahlst du per QR-Code oder Datei.
+  - **Für Zahlungslauf vormerken** stellt die Zahlung zu den offenen Auszahlungen. Du überweist sie später mit anderen zusammen.
+- **Wer darf:** *Zahlungslauf zusammenstellen* und *Bankdaten im Klartext anzeigen*, nur mit eigener Anmeldung.
+- **Danach:** Foto und Datei liegen mit *Zahlung durch Verein* und Status *Offen* in Paperless. Die Freigaberegeln gelten wie bei jedem Lauf. Das Geld fließt erst mit deiner TAN bei der Bank.
+
+### Rechnung prüfen
+- **So geht es:** in **Offene Auszahlungen** oder im Reiter **Rechnungen** auf **Prüfen**. Angaben mit dem Beleg vergleichen, wie oben weiter.
+- **Wer darf:** wie bei *Neue Überweisung*.
+- **Danach:** Die Rechnung ist *Bereit* und auswählbar. Mit **Geprüft, ändern** öffnest du sie noch einmal, solange sie in keinem Lauf steht.
+
+### Beleg mit KI neu lesen
+- **So geht es:** im Fenster mit dem Beleg **Mit KI neu lesen**. Das lohnt sich bei schlechten Fotos und Scans, wenn die Felder leer oder falsch sind.
+- **Wer darf:** wie bei *Neue Überweisung*. Der Knopf erscheint nur, wenn für das Portal ein KI-Schlüssel hinterlegt ist.
+- **Danach:** Die KI füllt die Felder neu und nennt, was sie nicht sicher lesen konnte. Eine IBAN mit falscher Prüfziffer übernimmt das Portal nicht. Der Beleg geht dafür an den Anbieter Anthropic, jeder Aufruf kostet etwas. Von selbst passiert das nie.
+
+### Per QR-Code bezahlen
+- **So geht es:** Lauf mit **einer** Zahlung öffnen → **QR-Code für die Banking-App** → in der Banking-App scannen und freigeben → **Als ausgeführt kennzeichnen**.
+- **Wer darf:** *Zahlungslauf zusammenstellen* und *Bankdaten im Klartext anzeigen*. Der Lauf muss freigegeben sein.
+- **Danach:** Eine Überweisungsdatei brauchst du dann nicht. Nutze nur einen der beiden Wege, sonst wird doppelt überwiesen.
+
+![Lauf mit einer Zahlung: QR-Code mit Empfänger, IBAN, Betrag und Verwendungszweck (Beispiel mit erfundenen Daten)](bilder/zahlungslauf-qr-code.png)
+
+### Rechnung als bezahlt oder „nicht überweisen“ kennzeichnen
+- **So geht es:** Reiter **Rechnungen**, in der Zeile **Bezahlt** (schon anders überwiesen) oder **Nicht überweisen** (z. B. Lastschrift), Grund eintragen → bestätigen. **Wieder öffnen** macht das rückgängig, danach prüfst du neu.
 - **Wer darf:** *Zahlungslauf zusammenstellen*.
-- **Danach:** Die Position kommt mit in den Lauf. Sie gehört zu keiner Quelle und wird bei der Ausführung nirgends als bezahlt vermerkt.
+- **Danach:** Die Rechnung steht nicht mehr unter *Offene Auszahlungen*. Bei **Bezahlt** bekommt der Beleg in Paperless den Status *gezahlt*.
 
 ### Zahlungslauf anlegen
 - **So geht es:** **Ausführung am** wählen (Vorschlag: nächster Bankarbeitstag), optional eine **Bezeichnung** (z. B. „Trainer November“) → **Zahlungslauf anlegen**.
@@ -114,7 +170,7 @@ Die Grenzen (ab 2026: 3.300 € Übungsleiter-, 960 € Ehrenamtspauschale) steh
 ### Als ausgeführt kennzeichnen
 - **So geht es:** nachdem die Bank die Sammelüberweisung angenommen hat: Lauf öffnen → **Als ausgeführt kennzeichnen** → bestätigen.
 - **Wer darf:** *Zahlungslauf zusammenstellen*, nur mit eigener Anmeldung.
-- **Danach:** Status *Ausgeführt*. Jeder Zeitnachweis des Jugendtrainings wird mit dem Ausführungstag als Zahldatum neu in Paperless abgelegt und gilt als bezahlt. Jeder Beleg „Überweisung an Einreicher“ bekommt in Paperless den Status *gezahlt*. Klappt das bei einer Position nicht (z. B. Paperless nicht erreichbar), steht ein Hinweis da. Diese Position kennzeichnest du dann in der Quell-App von Hand.
+- **Danach:** Status *Ausgeführt*. Jeder Zeitnachweis des Jugendtrainings wird mit dem Ausführungstag als Zahldatum neu in Paperless abgelegt und gilt als bezahlt. Jeder Beleg „Überweisung an Einreicher“ und „Zahlung durch Verein“ bekommt in Paperless den Status *gezahlt*. Klappt das bei einer Position nicht (z. B. Paperless nicht erreichbar), steht ein Hinweis da. Diese Position kennzeichnest du dann in der Quell-App von Hand.
 
 ### Stornieren
 - **So geht es:** Lauf öffnen → **Stornieren** → Grund eintragen → bestätigen.

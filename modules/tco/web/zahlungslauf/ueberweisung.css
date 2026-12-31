@@ -1,0 +1,23 @@
+/* Neue Überweisung (Zahlungslauf): Beleg links, Angaben rechts; auf Handy und Tablet untereinander */
+.zl-ueb { display: flex; flex-direction: column; gap: 0.75rem; min-width: 0; }
+.zl-ueb__wege { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 10rem), 1fr)); gap: 0.5rem; }
+.zl-ueb__wege > ui5-toggle-button { width: 100%; }
+.zl-ueb__auswahl { min-height: 16rem; min-width: 0; }
+.zl-ueb__teilung { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 1.25rem; align-items: start; }
+.zl-ueb__teilung--ohne { grid-template-columns: minmax(0, 1fr); }
+.zl-ueb__beleg { position: sticky; top: 0; display: flex; flex-direction: column; gap: 0.5rem; min-width: 0; }
+.zl-ueb__beleg > img { width: 100%; border: 1px solid var(--sapList_BorderColor); box-sizing: border-box; }
+.zl-ueb__beleg > img { max-height: 60vh; object-fit: contain; background: var(--sapNeutralBackground); }
+.zl-ueb__ki, .zl-ueb__liest { display: flex; align-items: center; gap: 0.75rem; min-width: 0; }
+.zl-ueb__ki > ui5-button { flex: none; }
+.zl-ueb__form { display: flex; flex-direction: column; gap: 0.6rem; min-width: 0; }
+.zl-ueb__feld { display: flex; flex-direction: column; gap: 0.15rem; min-width: 0; }
+.zl-ueb__feld > ui5-input, .zl-ueb__feld > ui5-date-picker { width: 100%; min-width: 0; }
+.zl-ueb__paar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.75rem; }
+.zl-ueb__konten { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; }
+@media (max-width: 900px) {
+  .zl-ueb__wege { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .zl-ueb__teilung { grid-template-columns: minmax(0, 1fr); }
+  /* zuerst die Angaben, der Beleg zum Vergleichen darunter */
+  .zl-ueb__beleg { position: static; order: 1; }
+}

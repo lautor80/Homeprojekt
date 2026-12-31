@@ -47,6 +47,13 @@ export function vorgabeText(v: Vorgabe | null, s: Stamm | null): string {
     v.folgeaktion.trim() ? `→ ${v.folgeaktion.trim()}` : null].filter(Boolean).join(' · ');
 }
 
+/** Was die Folgeaktion auslöst – für die beiden, bei denen der Verein Geld überweist und man sie leicht verwechselt */
+function folgeaktionHinweis(f: string): string | undefined {
+  if (/zahlung\s+durch\s+(den\s+)?verein/i.test(f)) return 'Die Rechnung ist noch offen: Der Verein überweist an den Lieferanten. Sie erscheint im Zahlungslauf.';
+  if (/überweisung\s+an\s+einreicher/i.test(f)) return 'Du hast schon bezahlt: Der Verein überweist das Geld an dich.';
+  return undefined;
+}
+
 export function MetaFelder({ stamm, v, onChange, pflichtDoktyp = false, kompakt = false }: {
   stamm: Stamm; v: Vorgabe; onChange: (v: Vorgabe) => void; pflichtDoktyp?: boolean; kompakt?: boolean;
 }) {
@@ -79,7 +86,7 @@ export function MetaFelder({ stamm, v, onChange, pflichtDoktyp = false, kompakt 
                   onSelectionChange={(e) => onChange({ ...v, folgeaktion: (e.detail.item as HTMLElement | null)?.getAttribute('text') ?? v.folgeaktion })}>
           {stamm.folgeaktion.optionen.map((o) => <ComboBoxItem key={o} text={o} />)}
         </ComboBox>
-      ), false, stamm.folgeaktion.vorhanden ? undefined : `Wird in Paperless als Feld „${stamm.folgeaktion.feld}“ angelegt.`)}
+      ), false, folgeaktionHinweis(v.folgeaktion) ?? (stamm.folgeaktion.vorhanden ? undefined : `Wird in Paperless als Feld „${stamm.folgeaktion.feld}“ angelegt.`))}
       {feld('Korrespondent', (
         <ComboBox style={{ width: '100%' }} value={korrName} placeholder="wählen oder neuen Namen eingeben" showClearIcon noTypeahead
                   valueState={neuKorr ? 'Information' : 'None'}

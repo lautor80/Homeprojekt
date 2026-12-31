@@ -274,16 +274,16 @@ test('Upload: Stammdaten, Übertragung mit Metadaten, Fehlerfälle', async () =>
   // Folgeaktion: Feld fehlt in Paperless → als Textfeld angelegt und gesetzt; vorhandener Korrespondent (andere Schreibweise) wird nicht doppelt angelegt
   r = await call('GET', `${U}/stamm`);
   assert.deepEqual([r.body.folgeaktion.vorhanden, r.body.folgeaktion.auswahl], [false, false]);
-  assert.ok(r.body.folgeaktion.optionen.includes('Bezahlen'));
+  assert.ok(r.body.folgeaktion.optionen.includes('Zahlung durch Verein'));
   const anzahlKorr = mock.korr.length;
-  r = await call('POST', `${U}/datei`, { datei: 'rechnung_nov.pdf', inhalt: pdf, meta: { ...meta, korrespondentNeu: 'getränke becker', tagsNeu: [], folgeaktion: 'Bezahlen' } });
+  r = await call('POST', `${U}/datei`, { datei: 'rechnung_nov.pdf', inhalt: pdf, meta: { ...meta, korrespondentNeu: 'getränke becker', tagsNeu: [], folgeaktion: 'Prüfen und freigeben' } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.state, 'Positive', JSON.stringify(r.body));
   const doc2 = mock.docs.get(r.body.id)!;
   assert.equal(doc2.corr, '5', 'vorhandener Korrespondent genutzt');
   assert.equal(mock.korr.length, anzahlKorr, 'kein neuer Korrespondent');
   assert.deepEqual(mock.felder.map((f) => [f.name, f.data_type]), [['Folgeaktion', 'string']]);
-  assert.deepEqual(doc2.custom_fields, [{ field: 40, value: 'Bezahlen' }]);
+  assert.deepEqual(doc2.custom_fields, [{ field: 40, value: 'Prüfen und freigeben' }]);
   r = await call('GET', `${U}/stamm`);
   assert.equal(r.body.folgeaktion.vorhanden, true);
 

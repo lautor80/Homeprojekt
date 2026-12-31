@@ -23,7 +23,9 @@ Anwenderhandbuch: `modules/tco/anwenderhandbuch/zahlungslauf.md`. Regeln zu Paus
 - **RECHNUNG** (E-Rechnung): `tco.erechnungen` mit Status `OFFEN`, keine Gutschrift. Empfänger (Kontoinhaber, sonst Lieferant), IBAN, BIC,
   Betrag (`zahlbetrag`) und Verwendungszweck stammen aus der Rechnung. Ohne IBAN, mit Fremdwährung oder ohne Betrag nicht auswählbar
   (Hinweis). Nach „ausgeführt“ → `BEZAHLT` mit Grund „Zahlungslauf n“. Referenz = `erechnungen.id`. Siehe unten *E-Rechnungen*.
-- **FREI**: freie Position mit Empfänger, IBAN, Betrag, Zweck.
+- **VEREIN** (Zahlung durch Verein): Lieferantenrechnungen in Paperless mit dieser Folgeaktion und Überweisungen ohne Beleg. Nur geprüfte
+  Zeilen sind auswählbar. Referenz = Paperless-Dokument, negativ = ohne Beleg. Siehe unten *Zahlung durch Verein*.
+- **FREI**: freie Position mit Empfänger, IBAN, Betrag, Zweck. Nur noch über die API; die Oberfläche nutzt „Neue Überweisung“ (VEREIN).
 
 Beim Anlegen liest der Server die Quellen frisch: Betrag, IBAN und Name kommen nie vom Aufrufer. Eine Referenz steht höchstens in einem
 nicht stornierten Lauf.
@@ -48,6 +50,7 @@ nicht stornierten Lauf.
 `FREIGABE_OFFEN` → (Freigabe) → `FREIGEGEBEN` → (Datei) → `EXPORTIERT` → (ausgeführt) → `AUSGEFUEHRT`; `STORNIERT` bis vor `AUSGEFUEHRT`.
 
 Beim Kennzeichnen „ausgeführt“ je Position:
+- VEREIN: Paperless-Status *gezahlt*, `tco.vereinsrechnungen` → `BEZAHLT`, Arbeitsvorrat erledigt.
 - JT: `jtNachweisAblegen(req, adrnr, monat, ausfuehrung)` – Zeitnachweis neu erzeugen und mit Zahldatum in Paperless ablegen (dieselbe Funktion wie *Als bezahlt kennzeichnen*).
 - BELEG: `ueberweisungBestaetigen()` – Paperless-Status *gezahlt*, Arbeitsvorrat erledigt.
 - Scheitert eine Quelle, bleibt der Lauf ausgeführt; die Antwort nennt die Position zur Nacharbeit.
@@ -84,6 +87,34 @@ Torsten 21.12.2026: Gutschrift muss optional bleiben, keine Pflicht für die Tra
 - Ohne Vereinbarung: Hinweis im Zahlungslauf („Gutschrift gewählt, aber keine Vereinbarung hinterlegt“).
 - Die Belegnummer des Zeitnachweises (`JT_…`) dient als Gutschriftsnummer (fortlaufend und einmalig je Trainer und Monat).
 
+## Zahlung durch Verein und „Neue Überweisung“ (31.12.2026)
+
+Entscheidungen Torsten 31.12.2026: Rechnungen kommen nur mit Kennzeichen in den Zahlungslauf, nicht alle automatisch. Dazu ein
+Überweisungsformular (von Hand, aus Paperless, Foto/Datei, QR-Code) und KI-Lesen nur auf Knopfdruck.
+
+| Teil | Datei |
+|---|---|
+| Tabelle `tco.vereinsrechnungen` (Migration 287) | geprüfte Zahlungsdaten und Status; `doc_id` = Paperless, negativ aus Sequenz = ohne Beleg |
+| Logik | `zahlungslauf/vereinsrechnung.ts` |
+| Beleg lesen | `zahlungslauf/beleg-lesen.ts`: eingebettete E-Rechnung → GiroCode (`lib/qr-lesen.ts`, `upload/epc.ts`) → Text (`rechnung-lesen.ts`) |
+| KI | `zahlungslauf/rechnung-ki.ts`, Anweisung `zahlungslauf/prompts/rechnung-lesen.md`, Modell über `RECHNUNG_KI_MODELL` (Standard `claude-sonnet-5-6`), Schlüssel `ANTHROPIC_API_KEY` |
+| Routen | `zahlungslauf/ueberweisung-routes.ts` |
+| Oberfläche | `web/zahlungslauf/NeueUeberweisung.tsx` |
+| Test | `server/test/tco_neue_ueberweisung.test.ts` |
+
+- **Offen** ist ein Dokument mit Folgeaktion „Zahlung durch Verein“, leerem Feld SAP und Status leer oder „Offen“. Fehlt der Auswahlwert
+  in Paperless, legt das Portal ihn an (`auswahlErgaenzen`). Der Upload setzt bei beiden Zahlungs-Folgeaktionen den Status „Offen“.
+- **Prüfen:** Gespeichert wird nur mit eigener Anmeldung, nie über einen API-Schlüssel. Warnungen (andere IBAN als bisher, doppelte Rechnung,
+  gleiche Zahlung in 60 Tagen, Lastschrift, QR-Code und Text mit verschiedener IBAN) müssen bestätigt sein. Die Eigenkonten des Vereins
+  werden nie als Empfänger vorgeschlagen.
+- **Foto/Datei:** Erst nach dem Speichern geht der Beleg in die Upload-Warteschlange. Antwortet Paperless langsam, trägt der Hintergrundlauf
+  die Zahlungsdaten nach (bis 10 Minuten).
+- **Jetzt überweisen** = Lauf mit einer Position. `GET /laeufe/:id/girocode` liefert dafür den QR-Code; ein freigegebener Lauf mit einer
+  Position darf ohne Datei auf „ausgeführt“ gehen.
+- **Nach der Ausführung:** Paperless-Status „gezahlt“, Zeile `BEZAHLT`, Aufgabe im Arbeitsvorrat erledigt.
+- **Datenschutz:** An die KI geht nur der Beleg, und nur nach Klick. Ohne Schlüssel gibt es den Knopf nicht. Eine IBAN mit falscher
+  Prüfziffer wird verworfen und als Hinweis gemeldet.
+
 ## E-Rechnungen im Dokumenteneingang
 
 - Lesen: `server/src/lib/erechnung.ts`, ohne XML-Bibliothek und unabhängig von Namensraum-Präfixen. Formate: UN/CEFACT **CII**
@@ -108,7 +139,6 @@ Torsten 21.12.2026: Gutschrift muss optional bleiben, keine Pflicht für die Tra
 
 ## Noch nicht gebaut (nächste Stufen)
 
-- Eingangsrechnungen auf Papier/PDF ohne XML als Quelle (heute nur über FI-Belege oder freie Position).
 - Prüfung der E-Rechnung gegen das XRechnung-Schema; Buchungsvorschlag in den FI-Belegen aus der E-Rechnung.
 - Abgleich der Sammelbuchung im Bankimport (heute: Positionen einzeln wie bisher).
 - Schreibende MCP-Werkzeuge (Claude legt Läufe an) – mit OAuth und Rechten je Funktion.

@@ -5,7 +5,8 @@
  *
  * Quellen: JT = Trainerentgelt aus der Abrechnung Jugendtraining (freigegebener, noch nicht bezahlter Zeitnachweis),
  * BELEG = Erstattung an den Einreicher (FI-Belege → Überweisung an Einreicher), RECHNUNG = E-Rechnung aus dem
- * Dokumenteneingang (XRechnung/ZUGFeRD mit Bankverbindung des Lieferanten), FREI = freie Position.
+ * Dokumenteneingang (XRechnung/ZUGFeRD mit Bankverbindung des Lieferanten), VEREIN = Rechnung aus Paperless mit der Folgeaktion
+ * „Zahlung durch Verein“ und alles aus „Neue Überweisung“ (vereinsrechnung.ts), FREI = freie Position (nur Schnittstelle).
  *
  * Freigaberegeln:
  *  - Vier-Augen-Prinzip für Menschen einschaltbar (Standard aus); Grenzen je Position und je Lauf; freigabefreie Quellen.
@@ -18,10 +19,10 @@ import { ibanGueltig, normalisieren, pain001, type Meldung } from '../../../../s
 import { condense } from '../format.js';
 import type { Db } from '../verein.js';
 
-export type Quelle = 'JT' | 'BELEG' | 'RECHNUNG' | 'FREI';
+export type Quelle = 'JT' | 'BELEG' | 'RECHNUNG' | 'VEREIN' | 'FREI';
 export type Status = 'FREIGABE_OFFEN' | 'FREIGEGEBEN' | 'EXPORTIERT' | 'AUSGEFUEHRT' | 'STORNIERT';
 export type Verguetungsart = 'UL' | 'EA' | 'GUTSCHRIFT' | 'RECHNUNG';
-export const QUELLEN: Record<Quelle, string> = { JT: 'Jugendtraining', BELEG: 'Erstattung an Einreicher', RECHNUNG: 'E-Rechnung', FREI: 'Freie Position' };
+export const QUELLEN: Record<Quelle, string> = { JT: 'Jugendtraining', BELEG: 'Erstattung an Einreicher', RECHNUNG: 'E-Rechnung', VEREIN: 'Zahlung durch Verein', FREI: 'Freie Position' };
 export const VERGUETUNG: Record<Verguetungsart, string> = {
   UL: 'Übungsleiterpauschale', EA: 'Ehrenamtspauschale', GUTSCHRIFT: 'Gutschrift (Abrechnung durch den Verein)', RECHNUNG: 'Rechnung (schreibt selbst)',
 };
@@ -125,7 +126,7 @@ export async function offeneERechnungen(db: Db): Promise<Offen[]> {
   });
 }
 
-/** alle offenen Auszahlungen, die noch in keinem Lauf stehen; die Belege liefert der Aufrufer (Paperless) */
+/** alle offenen Auszahlungen, die noch in keinem Lauf stehen; Belege und Lieferantenrechnungen liefert der Aufrufer (Paperless) */
 export async function offeneLesen(db: Db, belege: Offen[]): Promise<Offen[]> {
   const b = await belegt(db);
   return [...await offeneTrainerentgelte(db), ...belege, ...await offeneERechnungen(db)].filter((o) => !b.has(`${o.quelle}:${o.ref}`));
@@ -224,7 +225,7 @@ export async function laufAnlegen(tx: Db, k: Konfig, a: { ausfuehrung: string; b
   }
   return {
     id: l.id, status,
-    text: `Zahlungslauf ${l.id} angelegt (${a.positionen.length} Positionen, ${euro(summe)}). ${f.lauf ? f.grund ?? 'Freigabe nötig.' : 'Keine Freigabe nötig – die Datei kann erzeugt werden.'}`,
+    text: `Zahlungslauf ${l.id} angelegt (${a.positionen.length} ${a.positionen.length === 1 ? 'Position' : 'Positionen'}, ${euro(summe)}). ${f.lauf ? f.grund ?? 'Freigabe nötig.' : 'Keine Freigabe nötig – die Datei kann erzeugt werden.'}`,
   };
 }
 
@@ -301,7 +302,9 @@ export async function laufStornieren(tx: Db, id: number, grund: string, wer: Wer
 export async function laufAusgefuehrt(tx: Db, id: number, wer: Wer): Promise<{ ausfuehrung: string; positionen: { id: number; quelle: Quelle; quelle_ref: string; betrag: number }[] }> {
   nurMensch(wer, 'Einen Zahlungslauf als ausgeführt kennzeichnen');
   const l = await laufSperren(tx, id);
-  if (l.status !== 'EXPORTIERT') throw new BusinessError('Erst die Datei erzeugen und im Online-Banking hochladen, dann als ausgeführt kennzeichnen.');
+  // eine einzelne Überweisung geht auch über den QR-Code in der Banking-App, dann gibt es keine Datei
+  const [n] = await tx`select count(*)::int as n from tco.zahlungslauf_positionen where lauf_id = ${id}`;
+  if (l.status !== 'EXPORTIERT' && !(l.status === 'FREIGEGEBEN' && n.n === 1)) throw new BusinessError('Erst die Datei erzeugen und im Online-Banking hochladen, dann als ausgeführt kennzeichnen.');
   await tx`update tco.zahlungslaeufe set status = 'AUSGEFUEHRT', ausgefuehrt_von = ${wer.name}, ausgefuehrt_am = now() where id = ${id}`;
   const [d] = await tx`select to_char(ausfuehrung_am, 'YYYY-MM-DD') as d from tco.zahlungslaeufe where id = ${id}`;
   const pos = await tx`select id, quelle, quelle_ref, betrag::float8 as betrag from tco.zahlungslauf_positionen where lauf_id = ${id} order by id`;
