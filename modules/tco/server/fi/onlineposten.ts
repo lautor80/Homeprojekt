@@ -13,14 +13,16 @@ import { offeneVormerkungen } from './vormerkung.js';
  *  - AUSZAHLUNG (Haben): Ausgleich, wenn der Anbieter das Geld auf das Bankkonto überweist.
  * Eine Erstattung dreht das um: ERSTATTUNG (Haben) nimmt den Erlös zurück, die Auszahlung gleicht sie im Soll aus.
  * Die Zuordnung steht an der Zeile (fibuchungen.oz_id, oz_art) und kommt aus dem Transaktionscode von SumUp, nie aus dem Betrag.
- * Der Saldo des Verrechnungskontos ist damit die Summe der bezahlten, noch nicht ausgezahlten Online-Zahlungen.
+ * Zahlungen am Kartenleser laufen seit 31.12.2026 genauso (Ziel KARTENLESER, ohne Rechnung, eingebucht von fi/kartenleser.ts).
+ * Der Saldo des Verrechnungskontos ist damit die Summe der bezahlten, noch nicht ausgezahlten Zahlungen.
  */
 export type { OzArt } from './onlinestand.js';
 
 /** Verrechnungskonto für Online-Zahlungen, solange in den Einstellungen keines steht */
 export const KONTO_VERRECHNUNG = '1360';
 const HALLENMIETE = '8003';
-const REF = /\bTCO-OZ-(\d{6})\b/;
+/** TCO-OZ: Online-Zahlung, TCO-KL: Zahlung am Kartenleser (fi/kartenleser.ts); die Nummer ist in beiden Fällen die ID der Zahlung */
+const REF = /\bTCO-(?:OZ|KL)-(\d{6})\b/;
 const cent = (b: number) => Math.round(b * 100);
 const euro = (b: number) => `${b.toFixed(2).replace('.', ',')} €`;
 
@@ -77,7 +79,7 @@ export async function einbuchungen(db: Db, ozId: number): Promise<Posten[]> {
 
 const kurz = (s: string) => s.replace(/\s+/g, ' ').trim().slice(0, TEXT_MAX);
 const postenText = (z: OzKern, rgnr: string | null, erstattung: boolean) =>
-  kurz(`${z.referenz} ${erstattung ? 'Erstattung ' : ''}${rgnr ? `Rechnung ${rgnr}` : `Online ${z.anbieter === 'PAYPAL' ? 'PayPal' : 'SumUp'}`} ${z.name ?? ''}`);
+  kurz(`${z.referenz} ${erstattung ? 'Erstattung ' : ''}${rgnr ? `Rechnung ${rgnr}` : z.ziel === 'KARTENLESER' ? 'Kartenzahlung Theke' : `Online ${z.anbieter === 'PAYPAL' ? 'PayPal' : 'SumUp'}`} ${z.name ?? ''}`);
 
 /**
  * Zeilen, die eine Zahlung (oder ihre volle Erstattung) auf dem Verrechnungskonto ausgleichen: je Einbuchung eine, mit deren Konto und
@@ -181,7 +183,7 @@ async function erloesZuruecknehmen(tx: Db, z: OzKern, betrag: number, datum: str
   const rgnr = posten.length === 1 ? posten[0].rgnr ?? null : null;
   const text = postenText(z, rgnr, true);
   const [g] = await umsaetzeBuchen(tx, [{
-    konto: posten[0].gkonto, datum, text, betrag: -betrag, oz: { id: z.id, art: 'ERSTATTUNG', rgnr }, notiz: 'Erstattung laut SumUp-Auszahlung: Erlös zurückgenommen. Die Rechnung bleibt bezahlt.',
+    konto: posten[0].gkonto, datum, text, betrag: -betrag, oz: { id: z.id, art: 'ERSTATTUNG', rgnr }, notiz: `Erstattung laut SumUp-Auszahlung: Erlös zurückgenommen.${z.ziel === 'KARTENLESER' ? '' : ' Die Rechnung bleibt bezahlt.'}`,
     positionen: zahlungAufteilen(betrag, erloese).map((t) => ({ gkonto: t.konto, betrag: -t.betrag, text, rgnr: null })),
   }], benutzer);
   return g.internenr;
@@ -190,7 +192,7 @@ async function erloesZuruecknehmen(tx: Db, z: OzKern, betrag: number, datum: str
 /**
  * Bankgutschrift mit Online-Zahlungen vor dem Buchen vorbereiten: Jede enthaltene Zahlung wird auf dem Verrechnungskonto einzeln
  * ausgeglichen, je Rechnung eine Zeile. Fehlt ihre Einbuchung, wird sie zuerst nachgeholt. Erkannt werden die Positionen am Verweis des
- * Vorschlags (`oz`) oder an der Referenz TCO-OZ-… im Positionstext (angefangene Kontierung, von Hand erfasste Auszahlung).
+ * Vorschlags (`oz`) oder an der Referenz TCO-OZ-… oder TCO-KL-… im Positionstext (angefangene Kontierung, von Hand erfasste Auszahlung).
  * Ersetzt u.positionen und liefert Hinweise für den Bucher.
  */
 export async function auszahlungVorbereiten(tx: Db, u: Umsatz, benutzer: string): Promise<string[]> {

@@ -35,4 +35,4 @@ export function abzugText(einzahlung: number, positionen: { betrag: number }[], 
 
 /** Position, die eine Online-Zahlung auf dem Verrechnungskonto ausgleicht: Rechnung und Referenz stehen fest */
 export const onlinePositionText = (p: { rgnr?: string | null; text?: string | null; abzug?: boolean }) =>
-  `${p.abzug ? 'Erstattung einer Online-Zahlung' : 'Gleicht die Online-Zahlung aus'}: ${[p.rgnr ? `Rechnung ${p.rgnr}` : '', /TCO-OZ-\d+/.exec(p.text ?? '')?.[0] ?? ''].filter(Boolean).join(' · ')}`;
+  `${p.abzug ? 'Erstattung der Zahlung' : 'Gleicht die Zahlung aus'}: ${[p.rgnr ? `Rechnung ${p.rgnr}` : '', /TCO-(?:OZ|KL)-\d+/.exec(p.text ?? '')?.[0] ?? ''].filter(Boolean).join(' · ')}`;

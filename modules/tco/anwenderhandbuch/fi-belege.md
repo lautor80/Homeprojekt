@@ -59,11 +59,18 @@ Klicke auf eine Buchung. Rechts (auf schmalen Bildschirmen als Fenster) siehst d
 
 Geht eine Buchung auf mehrere Gegenkonten (z. B. Hallenmiete und Winterhallenrunde), steht in der Liste unter der Buchung je Gegenkonto eine Zeile mit dem Teilbetrag. Ein Minus davor heißt: Dieser Teil läuft gegen die Buchung, z. B. eine Gebühr. Ab sechs Gegenkonten siehst du die ersten fünf, **+ … weitere** zeigt den Rest. Den ganzen Buchungssatz öffnest du rechts mit **T-Konten**.
 
-### Online-Zahlungen auf 1360 verfolgen
+### SumUp-Zahlungen auf 1360 verfolgen
 
 ![Konto 1360 Geldtransit: jede Online-Zahlung als eigener Posten mit „offen“ oder „ausgeglichen mit Beleg …“, rechts die Auszahlung mit drei Rechnungen (Testdaten)](bilder/fi-online-posten.png)
 
-Wähle das Konto **1360 Geldtransit**. Jede Online-Zahlung steht dort zweimal mit ihrer Rechnungsnummer: im Plus, wenn der Kunde bezahlt, im Minus, wenn SumUp auszahlt.
+Wähle das Konto **1360 Geldtransit**. Alle SumUp-Zahlungen laufen darüber. Jede steht dort zweimal: im Plus, wenn der Kunde bezahlt, im Minus, wenn SumUp auszahlt.
+
+| Zahlung | Am Zahltag | Bei der Auszahlung | Referenz |
+| --- | --- | --- | --- |
+| Online, z. B. Hallenstunde | 1360 an 8003 | 1200 an 1360 | TCO-OZ-… und Rechnungsnummer |
+| Am Kartenleser im Clubhaus | 1360 an 8005 | 1200 an 1360 | TCO-KL-… |
+
+Kartenzahlungen bucht das Portal stündlich, wenn es die Zahlungen von SumUp abholt. Einen Beleg brauchst du dafür nicht, die Transaktionsnummer steht als Notiz an der Buchung.
 
 - **offen**: Der Kunde hat bezahlt, das Geld ist noch nicht auf dem Vereinskonto. Der Filter **Offen** zeigt nur diese Posten im gewählten Zeitraum. Die Zeile unter den Filtern nennt die Summe über alle Zeiträume.
 - **ausgeglichen mit Beleg …**: Dieser Beleg ist die Gegenseite, bei der Zahlung die Auszahlung und umgekehrt.
@@ -276,7 +283,7 @@ Beträge gibst du ohne Vorzeichen ein. Ein Minus steht nur vor Teilen, die gegen
 
 **Was gesperrt ist:** Buchungen in abgeschlossenen Perioden, stornierte Buchungen und Stornos, Umbuchungen zwischen Geldkonten, Sollstellungen, Rücklastschriften und Buchungen mit Online-Zahlungen. Der Dialog nennt den Grund.
 
-**SumUp-Auszahlung korrigieren:** Enthält die Auszahlung nur Kartenzahlungen der Theke, kannst du sie hier ändern. Trage bei den Clubheimerträgen (8005) den Umsatz ein und bei den Kosten des Geldverkehrs (4970) die Gebühr mit Minus. Beispiel: Umsatz 11,00 €, Gebühr 0,15 €, Auszahlung 10,85 € ergibt 8005 mit 11,00 und 4970 mit −0,15.
+**SumUp-Auszahlung korrigieren:** Auszahlungen, die Posten auf 1360 ausgleichen, sind gesperrt. Storniere sie und buche den Umsatz neu. Ältere Auszahlungen, die nur Kartenzahlungen der Theke direkt auf 8005 enthalten, kannst du hier ändern. Trage bei den Clubheimerträgen (8005) den Umsatz ein und bei den Kosten des Geldverkehrs (4970) die Gebühr mit Minus. Beispiel: Umsatz 11,00 €, Gebühr 0,15 €, Auszahlung 10,85 € ergibt 8005 mit 11,00 und 4970 mit −0,15.
 
 > Der Grund steht danach als Notiz an der Buchung. Alte und neue Werte mit Name und Zeitpunkt findest du in der **Änderungshistorie**.
 
@@ -358,11 +365,11 @@ Jede Zuordnung kannst du mit **Zuordnung aufheben** zurücknehmen.
 
 - **Gegenkonto wählen …**: Konto per Nummer oder Name suchen. Konten, die im Jahr nicht in Verwendung sind, werden rot markiert.
 - **Aufteilen** bzw. **Weitere Position**: verteilt den Umsatz auf mehrere Konten, je Position mit Betrag und Text. Die erste Position nimmt den Rest auf.
-- **SumUp-Auszahlungen**: Das Portal sucht die Auszahlung, die SumUp bis zu 7 Tage vorher gemeldet hat und deren Summe zur Gutschrift passt, und teilt sie auf: zuerst die Kartenzahlungen der Theke (Vorgabe 8005), dann **je Online-Zahlung eine eigene Zeile auf dem Verrechnungskonto** (1360) mit Rechnungsnummer und Referenz TCO-OZ-…, zuletzt die Gebühren (Vorgabe 4970) als positiver Betrag. Das Portal rechnet Einzahlung = Erlös − Gebühr.
+- **SumUp-Auszahlungen**: Das Portal sucht die Auszahlung, die SumUp bis zu 7 Tage vorher gemeldet hat und deren Summe zur Gutschrift passt, und teilt sie auf: **je Zahlung eine eigene Zeile auf dem Verrechnungskonto** (1360) mit Referenz TCO-OZ-… oder TCO-KL-… und, wenn es eine gibt, der Rechnungsnummer, zuletzt die Gebühren (Vorgabe 4970) als positiver Betrag. Das Portal rechnet Einzahlung = Zahlungen − Gebühr. Kennt es eine Zahlung nicht, z. B. über einen Zahlungslink, steht sie in einer Zeile auf dem Theke-Konto (Vorgabe 8005).
   - **Noch nicht auf 1360 gebucht?** Dann steht im Hinweis „wird beim Buchen auf dem Verrechnungskonto nachgeholt“. Du musst nichts weiter tun, die Meldung nach dem Buchen nennt den zusätzlichen Beleg.
-  - **Erstattungen:** Eine bei SumUp erstattete Online-Zahlung steht als eigene Zeile auf 1360 und wird abgezogen. Den Erlös nimmt das Portal mit einem eigenen Beleg zurück, die Theke bleibt unverändert. Storniere die ursprüngliche Buchung nicht zusätzlich. Erstattungen am Kartenleser mindern die Theke, der Hinweis sagt „bitte prüfen“.
+  - **Erstattungen:** Eine bei SumUp erstattete Zahlung steht als eigene Zeile auf 1360 und wird abgezogen. Den Erlös nimmt das Portal mit einem eigenen Beleg auf dem ursprünglichen Konto zurück. Storniere die ursprüngliche Buchung nicht zusätzlich. Steht im Hinweis „Abzüge … bitte prüfen“, kennt das Portal die ursprüngliche Zahlung nicht.
   - **Storno der Auszahlung:** Die Rechnungen bleiben bezahlt, die Posten auf 1360 sind wieder offen.
-  - **Auszahlung nicht gefunden:** Hat das Portal die Auszahlung noch nicht von SumUp abgeholt, schlägt es alle offenen Online-Zahlungen bis zum Vortag vor und den Rest auf das Theke-Konto. Der Hinweis sagt dann „bitte prüfen“. Vergleiche mit der SumUp-App und trag die Gebühr von Hand ein.
+  - **Auszahlung nicht gefunden:** Hat das Portal die Auszahlung noch nicht von SumUp abgeholt, schlägt es alle offenen Zahlungen bis zum Vortag vor. Ein kleiner Rest ist die Gebühr. Sind deutlich mehr Zahlungen offen als Geld angekommen ist, steht der ganze Betrag in einer Zeile auf 1360. Hol dann in **Onlinezahlungen** zuerst mit **Von SumUp abholen** die Auszahlung und lies die Umsätze neu ein.
   - Die PDFs aller enthaltenen Rechnungen hängen auch an der Auszahlung. Die Konten stehen in **Einstellungen → Kontenfindung**.
 - **Rückfrage zur SumUp-Gebühr**: Ins Gebührenfeld gehören die **Bearbeitungsgebühren** aus dem Zahlungsbericht, nicht der Umsatz. Ist die Gebühr höher als 5 % vom Umsatz, fragt das Portal nach. Korrigiere den Betrag oder setze den Haken **Die Gebühr stimmt trotzdem**; vorher lässt sich der Umsatz nicht buchen.
 

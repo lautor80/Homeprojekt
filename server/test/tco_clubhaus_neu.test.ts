@@ -38,6 +38,8 @@ before(async () => {
   await sql`insert into tco.fikonten (konto, name, kennzahl) values ('1200', 'Giro', 'BA'), ('1000', 'Kasse', 'KA'), ('8005', 'Clubheimerträge', ''), ('4970', 'Kosten des Geldverkehrs', '')
             on conflict do nothing`;
   await sql`update tco.verein set fi_bankkonten = '1200', fi_manuell_konten = '1000', ch_konto_einnahmen = '8005'`;
+  // Bestand vor der Umstellung auf das Verrechnungskonto (31.12.2026): zählt weiter mit der Auszahlung; danach: tco_kartenleser.test.ts
+  await sql`update tco.oz_cfg set kartenleser_ab = '2029-01-01' where id = 1`;
   // zwei Kartenzahlungen am Leser (30.01. und 02.02.2027), eine Auszahlung am 03.02., Gutschrift auf der Bank am 04.02.
   await sql`insert into tco.su_transaktionen (id, code, zeitpunkt, betrag, status, art, weg) values
             ('t1', 'A1', '2027-01-30T18:00:00Z', 50, 'SUCCESSFUL', 'PAYMENT', 'POS'), ('t2', 'B2', '2027-02-02T18:00:00Z', 30, 'SUCCESSFUL', 'PAYMENT', 'POS')`;
@@ -58,7 +60,7 @@ test('Einstellungen: kein Stichtag nach Zahlungstag mehr', async () => {
   assert.equal((await call('PUT', `${CH}/cfg`, cfg)).status, 200);
 });
 
-test('Kartenzahlung ist erst mit der Auszahlung Umsatz und zählt im Monat der gebuchten Gutschrift', async () => {
+test('vor der Umstellung: Kartenzahlung ist erst mit der Auszahlung Umsatz und zählt im Monat der gebuchten Gutschrift', async () => {
   // Januar: 50 € am Leser bezahlt, aber erst im Februar ausgezahlt – im Januar ist nichts zu sehen
   const jan0 = await monat(2027, 1);
   assert.deepEqual([jan0.eingang.gesamt, jan0.sumup.anzahl, jan0.sumup.ausgezahlt], [0, 0, 0]);

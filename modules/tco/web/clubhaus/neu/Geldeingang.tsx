@@ -14,7 +14,7 @@ const fiLink = (nr: string) => <Link href={`/tco/fi?buchung=${encodeURIComponent
 const uhr = (ts: string | null) => (ts ? new Date(ts).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Berlin' }) : '');
 
 /**
- * Reiter „Geldeingang“: die im Monat von SumUp ausgezahlten Kartenzahlungen der Theke mit FI-Beleg (vorher sind sie kein Umsatz),
+ * Reiter „Geldeingang“: die Kartenzahlungen der Theke nach Zahltag mit FI-Beleg,
  * Klärfälle, die Sammelgutschriften von SumUp, Kassenabgaben und die Buchungen auf dem Konto „Einzahlungen“. Gebucht wird in den FI-Belegen.
  */
 export function Geldeingang({ jahr, monat, stand, onGeaendert }: { jahr: number; monat: number; stand: number; onGeaendert: () => void }) {
@@ -38,11 +38,11 @@ export function Geldeingang({ jahr, monat, stand, onGeaendert }: { jahr: number;
   const [von, bis] = [`${jahr}-${String(monat).padStart(2, '0')}-01`, new Date(Date.UTC(jahr, monat, 0)).toISOString().slice(0, 10)];
   const kartenSpalten: AnalyticalTableColumnDefinition[] = [
     { Header: 'Bezahlt am', id: 'tag', width: 130, accessor: (k: Record<string, any>) => `${k.tag ?? ''} ${k.zeitpunkt ?? ''}`, Cell: ({ row }: Cell) => { const k = row.original as Karte; return `${k.tag ? dat(k.tag) : '–'} ${uhr(k.zeitpunkt)}`; } },
-    { Header: 'Ausgezahlt am', accessor: 'ausgezahlt', width: 130, Cell: ({ value }: Cell) => (value ? dat(value) : '–') },
+    { Header: 'Ausgezahlt am', accessor: 'ausgezahlt', width: 130, Cell: ({ value }: Cell) => (value ? dat(value) : 'noch bei SumUp') },
     { Header: 'Betrag', accessor: 'betrag', width: 110, hAlign: 'End', Cell: ({ value }: Cell) => <span className="portal-chn__zahl">{eur(value)}</span> },
     { Header: 'Beleg im Portal', id: 'beleg', minWidth: 200, accessor: (k: Record<string, any>) => k.beleg ?? k.wofuer ?? '',
       Cell: ({ row }: Cell) => { const k = row.original as Karte; return k.beleg ? `${k.beleg}${k.wofuer ? ` · ${k.wofuer}` : ''}` : k.wofuer ?? '–'; } },
-    { Header: 'Stand', id: 'stand', minWidth: 220, accessor: (k: Record<string, any>) => (k.internenr ? 'gebucht' : 'ausgezahlt'),
+    { Header: 'Stand', id: 'stand', minWidth: 220, accessor: (k: Record<string, any>) => (k.internenr ? 'gebucht' : 'offen'),
       Cell: ({ row }: Cell) => {
         const k = row.original as Karte;
         return k.internenr ? <span>gebucht · {fiLink(k.internenr)}</span> : 'noch nicht gebucht';
@@ -61,7 +61,7 @@ export function Geldeingang({ jahr, monat, stand, onGeaendert }: { jahr: number;
     { Header: 'Datum', accessor: 'datum', width: 110, Cell: ({ value }: Cell) => dat(value) },
     { Header: 'Text', accessor: 'text', minWidth: 220 },
     { Header: 'Betrag', accessor: 'betrag', width: 120, hAlign: 'End', Cell: ({ value }: Cell) => <span className="portal-chn__zahl">{eur(value)}</span> },
-    { Header: 'Weg', id: 'weg', minWidth: 220, accessor: (b: Record<string, any>) => (b.sumup ? 'Karte (SumUp-Gutschrift)' : b.bar ? 'Bar über die Kasse'
+    { Header: 'Weg', id: 'weg', minWidth: 220, accessor: (b: Record<string, any>) => (b.sumup ? 'Karte (SumUp)' : b.bar ? 'Bar über die Kasse'
       : /sumup/i.test(b.text) ? 'SumUp-Gutschrift ohne Auszahlungsdaten' : 'Bank') },
     { Header: 'FI-Beleg', accessor: 'internenr', width: 130, Cell: ({ value }: Cell) => fiLink(value) },
   ];
@@ -101,14 +101,14 @@ export function Geldeingang({ jahr, monat, stand, onGeaendert }: { jahr: number;
         )}
         <section className="portal-chn__karte portal-chn__block" aria-label="Kartenzahlungen der Theke">
           <div className="portal-chn__leiste">
-            <Title level="H5">Im {MONATE[monat - 1]} ausgezahlte Kartenzahlungen der Theke ({karten.length})</Title>
+            <Title level="H5">Kartenzahlungen der Theke im {MONATE[monat - 1]} ({karten.length})</Title>
             <SegmentedButton accessibleName="Filter" onSelectionChange={(e) => setFilter((e.detail.selectedItems[0] as HTMLElement).dataset.key as Filter)}>
               <SegmentedButtonItem data-key="alle" selected={filter === 'alle'}>{`Alle (${karten.length})`}</SegmentedButtonItem>
               <SegmentedButtonItem data-key="offen" selected={filter === 'offen'}>{`Noch nicht gebucht (${ungebucht.length})`}</SegmentedButtonItem>
             </SegmentedButton>
           </div>
-          <ResponsiveTable minRows={1} columns={kartenSpalten} data={sicht} visibleRows={Math.min(Math.max(sicht.length, 1), 15)} noDataText="In diesem Monat nichts ausgezahlt" ansichtId="tco.clubhaus.neu.karten" />
-          <span className="portal-chn__leise portal-chn__klein">Kartenzahlungen erscheinen hier erst, wenn SumUp sie ausgezahlt hat. Für die Wirtin zählen sie im Monat, in dem die Gutschrift als FI-Beleg gebucht ist.</span>
+          <ResponsiveTable minRows={1} columns={kartenSpalten} data={sicht} visibleRows={Math.min(Math.max(sicht.length, 1), 15)} noDataText="Keine Kartenzahlung in diesem Monat" ansichtId="tco.clubhaus.neu.karten" />
+          <span className="portal-chn__leise portal-chn__klein">Kartenzahlungen zählen für die Wirtin am Tag der Zahlung. Das Portal bucht sie nach dem stündlichen Abholen von SumUp auf Konto 1360. Bei der Auszahlung werden sie dort ausgeglichen.</span>
         </section>
         <section className="portal-chn__karte portal-chn__block" aria-label="Auszahlungen von SumUp">
           <Title level="H5">Auszahlungen von SumUp im {MONATE[monat - 1]}</Title>

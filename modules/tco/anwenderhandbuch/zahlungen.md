@@ -55,7 +55,7 @@ Tippe auf eine Zahlung. Dann siehst du den nächsten Schritt und die Einzelheite
 | **Auf dem Vereinskonto** | SumUp das Geld ausgezahlt hat, mit Datum |
 | **In FI gebucht** | der FI-Beleg da ist; der Knopf **FI-Beleg** öffnet ihn |
 
-Die Reihenfolge folgt der Buchung: Bucht das Portal schon bei der Zahlung (Vorkasse auf 1360 Geldtransit), steht **In FI gebucht** vor **Auf dem Vereinskonto**. Das Geld ist dann noch bei SumUp. Bucht erst der Bankimport der Auszahlung, steht **In FI gebucht** am Ende.
+Die Reihenfolge folgt der Buchung: Bucht das Portal schon bei der Zahlung (Online-Zahlung oder Kartenleser, auf 1360 Geldtransit), steht **In FI gebucht** vor **Auf dem Vereinskonto**. Das Geld ist dann noch bei SumUp. Bucht erst der Bankimport der Auszahlung, steht **In FI gebucht** am Ende.
 
 Ein orange Dreieck zeigt, wo etwas fehlt.
 
@@ -63,7 +63,7 @@ Ein orange Dreieck zeigt, wo etwas fehlt.
 
 Lies das Bild von oben nach unten. Orange sind die Jobs, die im Hintergrund laufen, schwarz die Buchungen in den [FI-Belegen](kapitel:tco-fi-belege).
 
-![Zeitlicher Ablauf Vorkasse: Reservierung, Online-Zahlung, Buchung 1360 an 8003, Auszahlung von SumUp, Bankimport mit Buchung von 1200 und 4970 an 1360 und 8005](bilder/vorkasse-zeitablauf.png)
+![Zeitlicher Ablauf Vorkasse: Reservierung, Online-Zahlung, Buchung 1360 an 8003, Auszahlung von SumUp, Bankimport mit Buchung von 1200 und 4970 an 1360](bilder/vorkasse-zeitablauf.png)
 
 - **Bezahlt:** Sobald SumUp die Zahlung bestätigt, legt das Portal die Rechnung an, setzt sie auf bezahlt und schickt dem Kunden die E-Mail **Zahlung erhalten – Platz gebucht** mit der Rechnung. Kurz danach liegt die Rechnung in Paperless und hängt als Beleg an der FI-Buchung.
 - **Karte abgelehnt:** Der Kunde kann es auf derselben Bezahlseite noch einmal versuchen. Das Portal wartet, solange die Seite gültig ist (30 Minuten), und übernimmt den zweiten Versuch.
@@ -75,13 +75,13 @@ Lies das Bild von oben nach unten. Orange sind die Jobs, die im Hintergrund lauf
 
 Jede Online-Zahlung ist auf **1360 Geldtransit** ein eigener Posten mit ihrer Rechnungsnummer: einmal eingebucht, einmal ausgeglichen. Der Saldo von 1360 zeigt, wie viel bezahlt, aber noch nicht ausgezahlt ist.
 
-![Buchungsbeispiel in T-Konten: drei Vorkassen einzeln auf Geldtransit 1360 an Hallenmiete 8003, die Auszahlung gleicht jede mit ihrer Rechnungsnummer aus, dazu Theke und Gebühr, Geldtransit danach 0 € (erfundene Beträge)](bilder/vorkasse-t-konten.png)
+![Buchungsbeispiel in T-Konten: drei Vorkassen einzeln auf Geldtransit 1360 an Hallenmiete 8003, die Auszahlung gleicht jede mit ihrer Rechnungsnummer aus, dazu eine Kartenzahlung der Theke und die Gebühr, Geldtransit danach 0 € (erfundene Beträge)](bilder/vorkasse-t-konten.png)
 
 - **Reserviert:** Solange nicht bezahlt ist, wird nichts gebucht. Verfällt die Reservierung, bleibt es dabei.
 - **Bezahlt:** Das Portal legt die Rechnung an, setzt sie auf bezahlt und bucht selbst: Verrechnungskonto (im Beispiel 1360 Geldtransit) an 8003 Hallenmiete.
 - **Ausgezahlt:** Kommt die Sammelgutschrift von SumUp, schlägt der Bankimport der [FI-Belege](kapitel:tco-fi-belege) je Zahlung eine eigene Zeile auf 1360 vor. Danach ist jede enthaltene Zahlung ausgeglichen. Welche noch offen ist, siehst du auf dem Konto 1360 mit dem Filter **Offen**.
 - **Buchung fehlte:** Ist eine ausgezahlte Zahlung noch nicht auf 1360 gebucht, holt das Portal das beim Buchen der Auszahlung nach, mit dem Tag der Zahlung. Ist dieser Monat schon abgeschlossen, gilt der Tag der Auszahlung und an der Buchung steht eine Notiz.
-- **Erstattet:** Erstatte bei SumUp. Mit der Auszahlung steht jede Erstattung als eigene Zeile auf 1360, und das Portal nimmt den Erlös auf dem ursprünglichen Konto zurück: bei einer Vorkasse auf der Hallenmiete, bei einem online gekauften Gutschein auf dem Konto des Gutscheins. Die Theke bleibt unverändert. Storniere die Buchung der Zahlung nicht zusätzlich.
+- **Erstattet:** Erstatte bei SumUp. Mit der Auszahlung steht jede Erstattung als eigene Zeile auf 1360, und das Portal nimmt den Erlös auf dem ursprünglichen Konto zurück: bei einer Vorkasse auf der Hallenmiete, bei einem online gekauften Gutschein auf dem Konto des Gutscheins, bei einer Kartenzahlung im Clubhaus auf 8005. Storniere die Buchung der Zahlung nicht zusätzlich.
 - **PayPal:** Die Auszahlung von PayPal buchst du von Hand. Schreib die Referenz **TCO-OZ-…** in den Text der Position auf 1360, dann ist die Zahlung ausgeglichen.
 - **Zahlungseingang von Hand bestätigt (bar):** Die Stunde kommt auf eine normale Rechnung, die Zahlung buchst du auf 1000 Kasse an 8003.
 
@@ -181,7 +181,9 @@ Eine Kartenzahlung findet ihren Thekenbeleg von selbst, wenn Betrag und Tag glei
 ## Gut zu wissen
 
 - **Nach der Freigabe bezahlt:** Hat der Kunde dieselbe Hallenstunde inzwischen neu gebucht, bezahlt das Geld die neue Buchung. Sonst wird die Zahlung ein Klärfall.
-- Die Auszahlung von SumUp auf das Vereinskonto (Sammelgutschrift, meist wöchentlich) bucht der **Bankimport** in den [FI-Belegen](kapitel:tco-fi-belege). Er teilt sie automatisch in Theke, Online-Zahlungen und Gebühren auf. Die Konten stehen in **Einstellungen → Kontenfindung**.
+- Die Auszahlung von SumUp auf das Vereinskonto (Sammelgutschrift, meist wöchentlich) bucht der **Bankimport** in den [FI-Belegen](kapitel:tco-fi-belege). Er gleicht damit jede enthaltene Zahlung auf 1360 aus und bucht die Gebühren.
+- **Kartenleser:** Jede Kartenzahlung bucht das Portal am Zahltag 1360 an 8005, spätestens eine Stunde nach der Zahlung. Brichst du sie bei SumUp noch vor der Auszahlung ab, storniert das Portal die Buchung. Zahlungen über einen Zahlungslink bucht es nicht von selbst.
+- Die Konten stehen in **Einstellungen → Kontenfindung**.
 - Steht ein Thekenbeleg höchstens drei Tage neben einer Kartenzahlung mit gleichem Betrag, ist es vermutlich dasselbe Geld. Es zählt nur einmal als Eingang, auch wenn du noch nicht zugeordnet hast.
 - Vor dem ersten gespeicherten SumUp-Tag wird nicht abgeglichen. Diese Zahlungen gelten nicht als Klärfall.
 - Gespeichert werden keine Kartennummern, nur Kartentyp, Betrag, Stand, Transaktionscode und der SumUp-Benutzer, der kassiert hat.
