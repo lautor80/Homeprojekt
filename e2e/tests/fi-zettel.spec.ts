@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { alsAdminAnmelden, seiteFertig } from './hilfen';
+import { alsAdminAnmelden, auswaehlen, seiteFertig } from './hilfen';
 
 /**
  * Manuelle Buchung → „Aus Zetteln übernehmen“ = Clubhausabrechnung (30.12.2026): gelesene Belege prüfen, Rückfragen klären, buchen, am
@@ -63,16 +63,14 @@ test('Belege aus Paperless: erst klären und bestätigen, dann buchen', async ({
   await expect(sammel).toContainText('schon abgerechnet · Frühere Abrechnung 1, Seite 2');
   const putz = dialog(page).locator('#fi-zettel-P4');
   await expect(putz).toContainText('Gibt es den Bon noch?');
-  await putz.locator('ui5-select').click();
-  await page.locator('ui5-option:visible, ui5-li:visible', { hasText: /^verrechnen$/ }).first().click();
+  await auswaehlen(page, putz.locator('ui5-select'), /^verrechnen$/);
   await putz.locator('ui5-button', { hasText: /^Geklärt$/ }).click();
   await putz.locator('ui5-combobox input').fill('4980');
   await page.keyboard.press('Tab');
 
   await feld(page, 'Bar übergeben').fill('1.000,00');
   await dialog(page).locator('ui5-radio-button[text^="Ja,"]').click();
-  await dialog(page).locator('ui5-select[accessible-name="Bankeinzahlung"]').click();
-  await page.locator('ui5-option:visible', { hasText: 'FI-Beleg 9' }).first().click();
+  await auswaehlen(page, dialog(page).locator('ui5-select[accessible-name="Bankeinzahlung"]'), 'FI-Beleg 9');
   const ergebnis = dialog(page).locator('section[aria-label="Ergebnis"]');
   for (const t of ['108,00 €', '58,00 €', '1.058,00 €', '150,00 €', 'wird nicht noch einmal gebucht']) await expect(ergebnis).toContainText(t);
   await expect(buchen(page)).toHaveAttribute('disabled');

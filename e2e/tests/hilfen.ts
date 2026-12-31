@@ -30,3 +30,14 @@ export async function seiteFertig(page: Page) {
 export async function eingeben(feld: ReturnType<Page['locator']>, text: string) {
   await feld.locator('input').fill(text);
 }
+
+/**
+ * Eintrag einer ui5-select wählen. Zeichnet die Seite gerade neu, schließt sich die Liste wieder; dann noch einmal öffnen, statt bis zum
+ * Zeitlimit auf den unsichtbaren Eintrag zu warten.
+ */
+export async function auswaehlen(page: Page, feld: ReturnType<Page['locator']>, text: string | RegExp) {
+  await expect(async () => {
+    await feld.click({ timeout: 3000 });
+    await page.locator('ui5-option:visible, ui5-li:visible', { hasText: text }).first().click({ timeout: 3000 });
+  }).toPass({ timeout: 30_000 });
+}
