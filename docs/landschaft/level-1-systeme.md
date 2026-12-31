@@ -318,6 +318,6 @@ flowchart LR
 | vorstand | 156 |
 | werte | 15 |
 | zaehler | 17 |
-| zahlung | 24 |
+| zahlung | 25 |
 | zahlungslauf | 24 |
 | zuwendung | 18 |
