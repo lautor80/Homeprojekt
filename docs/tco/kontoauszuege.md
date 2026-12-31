@@ -23,6 +23,8 @@ Stand 31.12.2026. PDF-Auszüge der Bank werden beim Hineinziehen erkannt, nach P
 - Dieselbe Datei oder Nummer wird nicht zweimal abgelegt; liegt das PDF schon in Paperless, wird dieses Dokument benutzt.
 - IBAN, BIC und Mandatsangaben Dritter werden nicht gespeichert.
 
+**Jahr der Zeilen:** Der Auszug nennt nur Tag und Monat. `mitJahr()` nimmt das Jahr, mit dem der Tag im Zeitraum des Auszugs liegt – auch bei Auszügen über ein ganzes Jahr (Darlehen, Konto 654).
+
 Per FinTS abgerufene PDF-Auszüge (siehe [Bankabruf](bankabruf.md)) werden wie bisher nur abgelegt. Zum Auslesen dieselbe Datei hineinziehen; sie wird dann nicht doppelt abgelegt.
 
 ## Fotografierte Auszüge der Sparkasse (Konto 1210, 31.12.2026)
