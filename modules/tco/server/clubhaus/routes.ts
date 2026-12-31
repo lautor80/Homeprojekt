@@ -7,7 +7,7 @@ import { DB, paperless, plAktiv, vereinLesen, type Verein } from '../verein.js';
 import {
   absatzLesen, belegtextUebernehmen, chCfg, einzahlungenFehlend, forderungBerechnen, forderungenLesen, getraenkeLesen, getraenkSpeichern, infoLesen, infoSichern, kandidatenIds,
   produktlisteExtern, rechnen, rechnungenLesen, rechnungLesen, rechnungLoeschen, rechnungSpeichern, saldoAktuell, treffer, zuordnungenLesen, zuordnungKontext, zuordnungSpeichern,
-  NAH_TAGE, type PlDoc, einzahlungenLesen, getraenkAm, monatRechnen, montage, uebertrag,
+  NAH_TAGE, type PlDoc, einzahlungenLesen, getraenkAm, monatRechnen, montage, ohnePositionen, uebertrag,
 } from './logik.js';
 import { EINZAHLUNG, einzahlungenJahr, IST_KARTE, OHNE_STORNO } from './geldeingang.js';
 import { kartenleserBelege } from '../fi/kartenleser.js';
@@ -565,6 +565,12 @@ export async function clubhausNeuRoutes(app: FastifyInstance) {
                   : 'neu – wird mit dem nächsten Lauf angelegt („Aus Belegen anlegen“)';
       nichtAngelegt.push({ doknr: d.doknr, titel: d.titel, datum: d.created, betrag: d.betrag, lieferant: (d.korr && namen.get(d.korr)) || '', grund, neu: grund.startsWith('neu') });
     }
+    for (const d of await ohnePositionen(DB, v, docs)) {
+      if (d.created && d.created.slice(0, 4) !== String(q.jahr)) continue;
+      nichtAngelegt.push({ doknr: d.doknr, titel: d.titel, datum: d.created, betrag: d.betrag, lieferant: (d.korr && namen.get(d.korr)) || '', neu: false,
+        grund: 'keine Positionen ausgelesen – fehlt die Rechnung oben, von Hand anlegen und den Beleg zuordnen' });
+    }
+    nichtAngelegt.sort((a, b) => (b.datum ?? '').localeCompare(a.datum ?? ''));
     return { lieferant, nichtAngelegt };
   });
 }

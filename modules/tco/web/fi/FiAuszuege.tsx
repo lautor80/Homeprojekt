@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { BusyIndicator, Button, CheckBox, Dialog, Label, MessageStrip, ObjectStatus, Option, Select, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
@@ -8,6 +8,7 @@ import { DIALOG_BREITE } from '@core/geraet';
 import { useCan } from '@core/session';
 import { dat, dateiLesen, eur } from '../util';
 import { auszuegeGespeichert, auszugNr, auszugPdf, istPdf, useAuszuegeOeffnen } from './auszug';
+import { ZuordnenDialog } from './FiDialoge';
 import { F } from './typen';
 import './neu/neu.css';
 
@@ -15,16 +16,21 @@ interface Treffer { internenr: string[]; datum: string; text: string; stand: 'si
 interface Zeile { pos: number; datum: string; betrag: number; text: string; blatt: number; gebuehr: boolean; treffer: Treffer | null }
 interface Offen { pos: number; datum: string; betrag: number; text: string; treffer: Treffer | null }
 interface Geprueft {
-  datei: string; erkannt: boolean; nummer: number; jahr: number; iban: string; konto: string | null; kontoBekannt: boolean; von: string; bis: string; endsaldo: number;
+  datei: string; erkannt: boolean; /** nicht erkannt: Grund, wenn bekannt */ meldung?: string | null; nummer: number; jahr: number; iban: string; konto: string | null; kontoBekannt: boolean; von: string; bis: string; endsaldo: number;
   fehler: string | null; vorhanden: boolean; zeilen: Zeile[];
 }
 interface Abgelegt { id: number; konto: string | null; nummer: number | null; jahr: number | null; von: string | null; bis: string | null; endsaldo: number | null; doc_id: number | null; zeilen: number; offen: Offen[] }
+
+/** hineingezogene Datei oder Dokument aus Paperless */
+type Quelle = File | { dok: number };
+const quelleLesen = async (datei: string, q: Quelle) => ('dok' in q ? { datei, dok: q.dok } : { datei, inhalt: await dateiLesen(q) });
+const warten = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 
 /** Dialog „Kontoauszüge“ (24.12.2026, docs/tco/kontoauszuege.md): hineingezogene Auszüge prüfen und ablegen, sonst die Übersicht */
 export function KontoauszuegeDialog() {
   const buchen = useCan()('tco.fi:buchen');
   const [offen, setOffen] = useState(false);
-  const [dateien, setDateien] = useState<Map<string, File>>(new Map());
+  const [dateien, setDateien] = useState<Map<string, Quelle>>(new Map());
   const [geprueft, setGeprueft] = useState<Geprueft[] | null>(null);
   const [konten, setKonten] = useState<string[]>([]);
   const [konto, setKonto] = useState('');
@@ -33,19 +39,37 @@ export function KontoauszuegeDialog() {
   const [busy, setBusy] = useState<string | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [ok, setOk] = useState<string | null>(null);
+  const [waehlen, setWaehlen] = useState(false);
+  /** nur der zuletzt gestartete Lesevorgang zählt; Schließen bricht das Warten ab */
+  const lauf = useRef(0);
 
   const listeLaden = () => api.get<typeof liste>(`${F}/auszuege`).then(setListe).catch((e) => setFehler((e as Error).message));
-  async function pruefen(map: Map<string, File>, k = konto) {
+  async function pruefen(map: Map<string, Quelle>, k = konto) {
+    const nr = ++lauf.current;
     setBusy(map.size === 1 ? 'Auszug wird gelesen …' : `${map.size} Dateien werden gelesen …`); setFehler(null); setOk(null); setPasst(new Set()); setGeprueft(null);
     try {
-      const d = await Promise.all([...map].map(async ([datei, f]) => ({ datei, inhalt: await dateiLesen(f) })));
-      const r = await api.post<{ auszuege: Geprueft[]; konten: string[] }>(`${F}/auszuege/pruefen`, { dateien: d, konto: k || null });
+      const d = await Promise.all([...map].map(([datei, q]) => quelleLesen(datei, q)));
+      const fragen = () => api.post<{ auszuege: Geprueft[]; konten: string[]; laeuft?: string[] }>(`${F}/auszuege/pruefen`, { dateien: d, konto: k || null });
+      let r = await fragen();
+      // fotografierte Auszüge liest der Server im Hintergrund
+      while (r.laeuft?.length) {
+        const stand = await api.get<{ fertig: boolean; text: string }>(`${F}/auszuege/lesen?laeuft=${r.laeuft.join(',')}`);
+        if (nr !== lauf.current) return;
+        if (stand.fertig) r = await fragen(); else { setBusy(stand.text); await warten(2000); }
+      }
+      if (nr !== lauf.current) return;
       setGeprueft(r.auszuege.sort((a, b) => Number(b.erkannt) - Number(a.erkannt) || a.jahr - b.jahr || a.nummer - b.nummer)); setKonten(r.konten);
-    } catch (e) { setFehler((e as Error).message); } finally { setBusy(null); }
+    } catch (e) { if (nr === lauf.current) setFehler((e as Error).message); } finally { if (nr === lauf.current) setBusy(null); }
+  }
+  function ausPaperless(ids: number[]) {
+    if (!ids.length) return;
+    const map = new Map<string, Quelle>(ids.map((dok) => [`Dokument ${dok}`, { dok }]));
+    setDateien(map);
+    void pruefen(map);
   }
   function annehmen(files: File[]) {
     // gleiche Namen aus verschiedenen Ordnern bleiben unterscheidbar
-    const map = new Map<string, File>();
+    const map = new Map<string, Quelle>();
     for (const f of files.filter(istPdf)) { let n = f.name; for (let i = 2; map.has(n); i++) n = `${f.name} (${i})`; map.set(n, f); }
     if (!map.size) { setFehler('Kontoauszüge bitte als PDF ablegen.'); return; }
     setDateien(map);
@@ -56,26 +80,31 @@ export function KontoauszuegeDialog() {
     if (files?.length) annehmen(files); else { setListe(null); void listeLaden(); }
   });
 
-  const schluessel = (a: Geprueft, z: Zeile) => `${a.datei}|${z.pos}`;
+  /** eine Datei kann mehrere Auszüge enthalten */
+  const kennung = (a: Geprueft) => `${a.datei}|${a.jahr}|${a.nummer}`;
+  const schluessel = (a: Geprueft, z: Zeile) => `${kennung(a)}|${z.pos}`;
   const bereit = (geprueft ?? []).filter((a) => a.erkannt && !a.fehler && !a.vorhanden && a.konto);
   const kontoFehlt = (geprueft ?? []).some((a) => a.erkannt && !a.kontoBekannt && !a.vorhanden);
   const gebuehren = bereit.flatMap((a) => a.zeilen).filter((z) => z.gebuehr && z.treffer).length;
   const wahl = (a: Geprueft) => a.zeilen.filter((z) => z.treffer && (z.treffer.stand === 'sicher' || passt.has(schluessel(a, z)))).map((z) => ({ pos: z.pos, internenr: z.treffer!.internenr }));
 
   async function ablegen() {
-    const meldungen: string[] = []; const fehlt: string[] = []; const fertig = new Set<string>();
+    const meldungen: string[] = []; const fehlt: string[] = []; const fertig = new Set<Geprueft>();
     setFehler(null);
-    for (const [i, a] of bereit.entries()) {
-      setBusy(`Auszug ${auszugNr(a)} wird abgelegt (${i + 1} von ${bereit.length}) …`);
+    // Auszüge aus derselben Datei zusammen: Das PDF kommt nur einmal nach Paperless
+    const pakete = [...bereit.reduce((m, a) => { const k = `${a.datei}|${a.konto}`; return m.set(k, [...(m.get(k) ?? []), a]); }, new Map<string, Geprueft[]>()).values()];
+    for (const p of pakete) {
+      const titel = p.map(auszugNr).join(', ');
+      setBusy(`Auszug ${titel} wird abgelegt …`);
       try {
-        const r = await api.post<{ text: string; warnungen: string[] }>(`${F}/auszuege/ablegen`, { datei: a.datei, inhalt: await dateiLesen(dateien.get(a.datei)!), konto: a.konto, zuordnung: wahl(a) });
-        meldungen.push(r.text); fehlt.push(...r.warnungen); fertig.add(a.datei);
-      } catch (e) { fehlt.push(`Auszug ${auszugNr(a)}: ${(e as Error).message}`); }
+        const r = await api.post<{ text: string; warnungen: string[] }>(`${F}/auszuege/ablegen`, { ...await quelleLesen(p[0].datei, dateien.get(p[0].datei)!), konto: p[0].konto, auszuege: p.map((a) => ({ jahr: a.jahr, nummer: a.nummer, zuordnung: wahl(a) })) });
+        meldungen.push(r.text); fehlt.push(...r.warnungen); p.forEach((a) => fertig.add(a));
+      } catch (e) { fehlt.push(`Auszug ${titel}: ${(e as Error).message}`); }
     }
     setBusy(null);
     if (meldungen.length) { setOk(meldungen.join('\n')); auszuegeGespeichert(); }
     if (fehlt.length) setFehler(fehlt.join('\n'));
-    const rest = (geprueft ?? []).filter((a) => !fertig.has(a.datei) && bereit.includes(a));
+    const rest = (geprueft ?? []).filter((a) => !fertig.has(a) && bereit.includes(a));
     setGeprueft(rest.length ? rest : null);
     if (!rest.length) await listeLaden();
   }
@@ -98,8 +127,8 @@ export function KontoauszuegeDialog() {
       {auszug && o.treffer ? <span className="fi-n__knoepfe">{passtText(o.treffer)}{buchen && <Button disabled={!!busy} onClick={() => void bestaetigen(auszug, o)}>Passt</Button>}</span> : <span className="fi-n__leise">noch nicht gebucht</span>}</div>
   ));
 
-  return createPortal(
-    <Dialog open={offen} headerText="Kontoauszüge" onClose={() => setOffen(false)} style={{ width: DIALOG_BREITE.XL }}
+  return createPortal(<>
+    <Dialog open={offen} headerText="Kontoauszüge" onClose={() => { if (!waehlen) { lauf.current++; setBusy(null); setOffen(false); } }} style={{ width: DIALOG_BREITE.XL }}
             footer={<FussLeiste endContent={<>
               {bereit.length > 0 && <Button design="Emphasized" disabled={!!busy} onClick={() => void ablegen()}>{bereit.length === 1 ? 'Auszug ablegen und zuordnen' : `${bereit.length} Auszüge ablegen und zuordnen`}</Button>}
               {geprueft && <Button design="Transparent" disabled={!!busy} onClick={() => { setGeprueft(null); setFehler(null); void listeLaden(); }}>Zur Übersicht</Button>}
@@ -122,8 +151,8 @@ export function KontoauszuegeDialog() {
               const pruef = (a.zeilen ?? []).filter((z) => z.treffer?.stand === 'pruefen');
               const ohne = (a.zeilen ?? []).filter((z) => !z.treffer);
               return (
-                <div key={a.datei} className="fi-n__auszug">
-                  {!a.erkannt ? <div className="fi-n__auszugkopf"><b>{a.datei}</b><ObjectStatus state="Critical" showDefaultIcon>nicht als Kontoauszug erkannt</ObjectStatus></div> : <>
+                <div key={a.erkannt ? kennung(a) : a.datei} className="fi-n__auszug">
+                  {!a.erkannt ? <div className="fi-n__auszugkopf"><b>{a.datei}</b><ObjectStatus state="Critical" showDefaultIcon>{a.meldung ?? 'nicht als Kontoauszug erkannt'}</ObjectStatus></div> : <>
                     <div className="fi-n__auszugkopf"><b>{auszugNr(a)}</b><span>{zeitraum(a)}</span><span className="fi-n__zahlen">Endsaldo {eur(a.endsaldo)}</span>
                       {a.vorhanden ? <ObjectStatus state="Information" showDefaultIcon>schon abgelegt</ObjectStatus>
                         : a.fehler ? <ObjectStatus state="Negative" showDefaultIcon>{a.fehler}</ObjectStatus>
@@ -146,6 +175,7 @@ export function KontoauszuegeDialog() {
 
         {!geprueft && !busy && <>
           {buchen && <AblageFlaeche ziel={{ titel: 'Kontoauszüge', annehmen }} accept=".pdf,application/pdf" groesse="Dot" titel="Kontoauszüge hier ablegen" text="PDF-Auszüge der Bank hierher ziehen oder klicken, auch mehrere auf einmal" />}
+          {buchen && <div><Button icon="documents" onClick={() => setWaehlen(true)}>Aus Paperless wählen</Button></div>}
           {(liste?.hinweise ?? []).map((h) => <MessageStrip key={h} design="Information" hideCloseButton>{h}</MessageStrip>)}
           {liste && !liste.auszuege.length && <Text>Noch kein Auszug abgelegt.</Text>}
           {!!liste?.auszuege.length && <div className="fi-n__karte">
@@ -163,5 +193,7 @@ export function KontoauszuegeDialog() {
           {buchen && !!liste?.auszuege.some((a) => a.offen.length) && <div><Button icon="refresh" onClick={() => void nachziehen()}>Offene Zeilen erneut abgleichen</Button></div>}
         </>}
       </div>
-    </Dialog>, document.body);
+    </Dialog>
+    <ZuordnenDialog open={waehlen} ziele={[]} titel="Kontoauszug aus Paperless wählen" onClose={() => setWaehlen(false)} onPick={ausPaperless} />
+  </>, document.body);
 }

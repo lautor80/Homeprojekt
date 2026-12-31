@@ -5,7 +5,8 @@ import { bildart } from './texterkennung.js';
 
 /**
  * Text in Fotos von Geräten finden und lesen (Zählwerke, Displays, Typenschilder) – lokal im Container, siehe
- * bildtext-worker.ts. Für Dokumente und Screenshots bleibt texterkennung.ts (tesseract) richtig.
+ * bildtext-worker.ts. Für Dokumente und Screenshots bleibt texterkennung.ts (tesseract) richtig; Ausnahme sind schräg
+ * fotografierte Belege, bei denen es auf jede Ziffer ankommt (`dokumentZeilen`, Kontoauszüge).
  * Die Bilder laufen nacheinander durch einen Thread; nach `RUHE` ohne Auftrag endet er und gibt seinen Speicher frei.
  */
 const RUHE = 120_000;
@@ -43,7 +44,11 @@ function starten(): Worker {
   return w;
 }
 
-export function bildZeilen(bild: Buffer): Promise<BildZeile[]> {
+export const bildZeilen = (bild: Buffer): Promise<BildZeile[]> => auftrag(bild);
+/** Foto eines Dokuments; `suche` = längste Kante für die Suche nach Textstellen */
+export const dokumentZeilen = (bild: Buffer, suche: number): Promise<BildZeile[]> => auftrag(bild, suche);
+
+function auftrag(bild: Buffer, suche?: number): Promise<BildZeile[]> {
   if (!bildart(bild)) return Promise.reject(new BusinessError('Das Foto muss ein JPEG- oder PNG-Bild sein.'));
   if (offen.size >= WARTEND_MAX) return Promise.reject(new BusinessError('Gerade werden viele Fotos gelesen – bitte gleich noch einmal versuchen.', 429));
   clearTimeout(ruhe);
@@ -52,6 +57,6 @@ export function bildZeilen(bild: Buffer): Promise<BildZeile[]> {
   return new Promise((ok, fehler) => {
     const id = ++nr;
     offen.set(id, { ok, fehler, uhr: setTimeout(() => beenden(w), HOECHSTDAUER * (offen.size + 1)) });
-    w.postMessage({ id, bild: new Uint8Array(bild) });
+    w.postMessage({ id, bild: new Uint8Array(bild), suche });
   });
 }

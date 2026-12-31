@@ -47,6 +47,7 @@ Auf Wunsch von Torsten nach der Umsetzung von einem zweiten Agenten geprüft. Be
 
 - **Neu berechnen (31.12.2026, Wunsch Torsten):** Knopf im Kopf (Reiter Monat und Geldeingang, `tco.clubhaus:edit`) schreibt `tco.forderungen` des angezeigten Jahres ab Januar neu (`POST /clubhaus/berechnen`). Weicht das Vorjahr von FI ab (`vorjahrFehlt`), berechnet der Knopf im Hinweis Vorjahr und Jahr nacheinander.
 - **Belege öffnen (31.12.2026, Wunsch Torsten):** Paperless-Nummern sind Links (`BelegLinks.tsx`) und öffnen den `PdfDialog` über `GET /clubhaus/belege/:doknr/pdf`: abgelegte Abrechnung (Monat), Belege der FI-Buchungen (Geldeingang, `buchungen[].belege` aus `tco.fipapermap`), Rechnungen und nicht angelegte Belege (Einkauf).
+- **Belege ohne Positionen (31.12.2026):** Auf Wareneingang gebuchte Belege ohne JSON standen in keiner Liste, der Einkauf fehlte unbemerkt in der Forderung. `ohnePositionen` (`logik.ts`) nimmt sie in „Getränkebelege ohne Rechnung“ auf, außer die Buchung hat schon einen Beleg mit Getränkerechnung. Bei mehreren Belegen je Buchung zählt nur der mit dem Betrag des Wareneingangs.
 
 ## Bewusst nicht umgesetzt
 

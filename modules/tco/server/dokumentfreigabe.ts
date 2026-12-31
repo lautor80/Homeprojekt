@@ -52,7 +52,7 @@ export async function fiDokumentPruefen(db: Db, v: Verein, id: number): Promise<
   const pl = paperless(v);
   const d = await pl.dokument(id).catch(() => null);
   if (!d) throw verweigert();
-  const typen = await pl.ids('document_types', liste(v.fi_beleg_typen));
+  const typen = await pl.ids('document_types', [...liste(v.fi_beleg_typen), 'Kontoauszug']);
   if (d.document_type && typen.includes(Number(d.document_type))) return;
   const pfade = await pl.ids('storage_paths', liste(v.fi_beleg_pfad));
   if (d.storage_path && pfade.includes(Number(d.storage_path))) return;

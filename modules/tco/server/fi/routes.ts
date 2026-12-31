@@ -462,7 +462,7 @@ export async function fiRoutes(app: FastifyInstance) {
     }, { action: 'BUCHEN' });
     const warn: string[] = erg.flatMap((g) => g.hinweise);
     // schon abgelegter Kontoauszug: neue Buchungen gleich seinen offenen Zeilen zuordnen – gebucht ist auch, wenn das nicht klappt
-    if (modus === 'bank') await change(req, (tx) => nachziehen(tx, benutzer(req), b.konto), { action: 'FI_AUSZUG' }).catch((e) => { warn.push(`Kontoauszug nicht abgeglichen: ${(e as Error).message}`); });
+    await change(req, (tx) => nachziehen(tx, benutzer(req), b.konto), { action: 'FI_AUSZUG' }).catch((e) => { warn.push(`Kontoauszug nicht abgeglichen: ${(e as Error).message}`); });
     if (plAktiv(v)) warn.push(...await belegeMelden(v, erg));
     const nrn = erg.map((g) => g.internenr);
     const rg = erg.reduce((s, g) => s + g.rechnungen.length, 0);

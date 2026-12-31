@@ -15,6 +15,8 @@ const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { einzahlungenJahr } = await import('../../modules/tco/server/clubhaus/geldeingang.js');
+const { ohnePositionen } = await import('../../modules/tco/server/clubhaus/logik.js');
+const { vereinLesen } = await import('../../modules/tco/server/verein.js');
 const { sumupNachverknuepfen } = await import('../../modules/tco/server/fi/sumup-auszahlung.js');
 const { umsaetzeBuchen, stornieren } = await import('../../modules/tco/server/fi/buchen.js');
 
@@ -159,6 +161,23 @@ test('Einkauf: Rechnungen mit Verkaufswert und Zahlstand; ohne Paperless keine B
   assert.deepEqual((await call('GET', `${CH}/einkauf/paperless?jahr=2027`)).body, { lieferant: {}, nichtAngelegt: [] });
   const m = (await call('GET', `${CH}/monat?jahr=2027&monat=1`)).body;
   assert.deepEqual([m.vk, m.rechnungen, m.provision], [120, 1, -24]);
+});
+
+test('Gebuchte Belege ohne ausgelesene Positionen fallen auf, solange die Getränkerechnung fehlt', async () => {
+  const v = await vereinLesen();
+  await sql`insert into tco.fikonten (konto, name, kennzahl) values ('3200', 'Wareneingang', ''), ('4990', 'Aufwand Spielbetrieb', '') on conflict do nothing`;
+  await sql.begin((tx) => umsaetzeBuchen(tx as any, [
+    { konto: '1200', datum: '2027-08-25', text: 'Auslagen', betrag: -100, positionen: [{ gkonto: '3200', betrag: -40, text: 'Getränke', rgnr: null }, { gkonto: '4990', betrag: -60, text: 'Bälle', rgnr: null }] },
+    { konto: '1200', datum: '2027-08-28', text: 'Einkauf', betrag: -25, positionen: [{ gkonto: '3200', betrag: -25, text: 'Getränke', rgnr: null }] }], 'Admin'));
+  const nr = async (b: number) => (await sql`select internenr from tco.fibuchungen where konto = '3200' and abs(betrag) = ${b}`)[0].internenr as string;
+  const [geteilt, einzeln] = [await nr(40), await nr(25)];
+  await sql`insert into tco.fipapermap (internenr, konto, doknr) values (${geteilt}, '', '901'), (${geteilt}, '', '902'), (${geteilt}, '', '903'), (${einzeln}, '', '0000000904')`;
+  const doc = (doknr: string, internenr: string, betrag: number, json: string | null = null) => ({ doknr, internenr, titel: '', created: '2027-08-21', betrag, auftragsnr: '', json });
+  const docs = [doc('901', geteilt, 40), doc('902', geteilt, 60), doc('903', geteilt, 0), doc('904', einzeln, 24.5), doc('905', einzeln, 25, '{}')];
+  const offen = async () => (await ohnePositionen(sql as any, { ...v, ch_konto_ware: '3200' }, docs)).map((d) => d.doknr);
+  assert.deepEqual(await offen(), ['901', '903', '904'], 'der Beleg der anderen Zeile (902) und Belege mit Positionen (905) fehlen');
+  await sql`insert into tco.werg_beleg (rgnr, doknr, zuord_art) values ('55213', '901', 'M')`;
+  assert.deepEqual(await offen(), ['904']);
 });
 
 test('Persönliche Einstellung „clubhaus.ansicht“: Vorgabe bisher, umschaltbar', async () => {
