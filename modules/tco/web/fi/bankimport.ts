@@ -6,6 +6,7 @@ import { F, betragParse, betragText, heute, type BankDatei, type BankUmsatz, typ
 import { aufteilen } from './positionen';
 import { gebuehrZuHoch } from '../../server/fi/sumup-gebuehr';
 import { useBankVorgang } from './BankVorgang';
+import { useAuszuegeGespeichert, type AuszugWunsch } from './auszug';
 
 /**
  * Bankimport und manuelle Buchung – Zustand und Abläufe ohne Darstellung. Genutzt vom Dialog der bisherigen Ansicht
@@ -43,6 +44,8 @@ export interface Row {
   zahlerText: string;        // über die IBAN erkannter Zahler mit offenen Posten
   /** Schlüssel des Umsatzes für die angefangene Kontierung (nur Bankimport) */
   schluessel: string | null;
+  /** Zeile eines abgelegten Kontoauszugs – die Buchung wird mit ihr verknüpft */
+  auszug?: { id: number; pos: number } | null;
   /** neue Ansicht: von Hand bestätigt bzw. zurückgestellt */
   stand: Stand;
   /** ursprünglicher Vorschlag des Imports – beim Buchen für die Trefferqualität mitgeschickt */
@@ -90,12 +93,16 @@ export interface BankimportProps {
   /** manuell: erste Buchung vorbelegen (z. B. Kassendifferenz aus dem Kassensturz) – Gegenkonto wählt der Bucher */
   vorlage?: { datum: string; text: string; betrag: number; belege?: number[] } | null;
   onClose: () => void; onDone: (text: string, warnungen: string[]) => void;
+  /** Konten mit Kontoauszügen: ihre offenen Zeilen sind hier auch ohne Bankdatei buchbar */
+  auszugKonten?: string[];
+  /** offene Zeilen der Kontoauszüge dieses Kontos zeigen (aus dem Dialog „Kontoauszüge“) */
+  auszugWunsch?: AuszugWunsch | null;
   /** neue Ansicht: angefangene Kontierungen beim Einlesen übernehmen und laufend merken */
   entwuerfe?: boolean;
 }
 
-export function useBankimport({ open, modus, start, konten, bankkonten, manuellKonten, rechnungen, vorlage, onClose, onDone, entwuerfe = false }: BankimportProps) {
-  const hinterlegt = modus === 'bank' ? bankkonten : manuellKonten;
+export function useBankimport({ open, modus, start, konten, bankkonten, manuellKonten, rechnungen, vorlage, onClose, onDone, entwuerfe = false, auszugKonten = [], auszugWunsch = null }: BankimportProps) {
+  const hinterlegt = modus === 'bank' ? [...new Set([...bankkonten, ...auszugKonten])] : manuellKonten;
   const geldkonten = hinterlegt.filter((k) => konten.some((x) => x.konto === k && x.aktiv));
   const ungueltig = hinterlegt.filter((k) => !geldkonten.includes(k));
   const [konto, setKonto] = useState(start);
@@ -123,6 +130,39 @@ export function useBankimport({ open, modus, start, konten, bankkonten, manuellK
       api.get<{ betrag: number; letzteBuchung: string | null }>(`${F}/kontostand${qs({ konto })}`).then(setKontostand);
     }
   }, [konto, open, modus]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // ---- offene Zeilen abgelegter Kontoauszüge: Konten ohne Bankdatei zeigen sie gleich, die anderen auf Wunsch
+  const nurAuszug = !manuell && !!konto && !bankkonten.includes(konto);
+  const [wunsch, setWunsch] = useState<AuszugWunsch | null>(auszugWunsch);
+  const [auszugOffen, setAuszugOffen] = useState<Record<string, number>>({});
+  const [ausAuszug, setAusAuszug] = useState(false);
+  const kontoJetzt = useRef(konto);
+  kontoJetzt.current = konto;
+  const auszugZaehlen = () => api.get<{ konten: { konto: string; anzahl: number }[] }>(`${F}/auszuege/offen`)
+    .then((r) => setAuszugOffen(Object.fromEntries(r.konten.map((k) => [k.konto, k.anzahl])))).catch((e) => setError((e as Error).message));
+  async function auszugLaden() {
+    const k = kontoJetzt.current;
+    setBusy(true); setError(null);
+    try {
+      await merken.current();
+      const d = await api.post<BankDatei & { leer?: boolean }>(`${F}/bank/auszug`, { konto: k });
+      if (k !== kontoJetzt.current) return;
+      if (d.leer) { setDatei(null); setRows([]); } else anzeigen(d);
+      setAusAuszug(!d.leer);
+    } catch (e) {
+      if (k === kontoJetzt.current) setError((e as Error).message);
+    } finally {
+      if (k === kontoJetzt.current) setBusy(false);
+    }
+  }
+  useEffect(() => {
+    if (!open || manuell || !auszugWunsch) return;
+    setWunsch(auszugWunsch); setKonto(auszugWunsch.konto);
+  }, [open, auszugWunsch?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setAusAuszug(false); if (open && konto && (nurAuszug || (!manuell && wunsch?.konto === konto))) void auszugLaden(); }, [open, konto, modus, wunsch?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open && !manuell) void auszugZaehlen(); }, [open, modus]); // eslint-disable-line react-hooks/exhaustive-deps
+  // gerade abgelegte oder von Hand zugeordnete Auszüge
+  useAuszuegeGespeichert(() => { if (!open || manuell) return; void auszugZaehlen(); if (nurAuszug || ausAuszug) void auszugLaden(); });
 
   // ---- angefangene Kontierungen (neue Ansicht): Vergleich mit dem Vorschlag des Imports, Änderungen gehen verzögert an den Server
   const grund = useRef(new Map<number, string>());
@@ -155,14 +195,14 @@ export function useBankimport({ open, modus, start, konten, bankkonten, manuellK
     // die Automatik hat beim Einlesen schon gebucht: Liste dahinter auffrischen, der Dialog bleibt für den Rest offen
     if (d.automatik?.gebucht) onDone(d.automatik.text, d.automatik.warnungen);
     const zeilen = d.umsaetze.map((u): Row => ({
-      uid: uid++, sel: u.status === 'neu', neu: u.status === 'neu', datum: u.datum, text: u.buchungsText, name: u.name, zweck: u.zweck,
+      uid: uid++, sel: u.status === 'neu' && !u.auszug?.hinweis, neu: u.status === 'neu', datum: u.datum, text: u.buchungsText, name: u.name, zweck: u.zweck,
       betrag: u.betrag, betragEingabe: betragText(u.betrag), statusText: u.statusText, herkunft: u.herkunft, art: u.art,
       positionen: u.positionen.length ? u.positionen.map((p, i) => pos(p.gkonto, i === 0 ? 0 : p.betrag, p.text ?? '', p.rgnr ?? null, i > 0 && !!p.abzug, p.oz ?? null)) : [pos()],
       summenmodus: false, belege: u.belegVorschlag?.doks ?? [], belegText: u.belegVorschlag?.text ?? '', notiz: '', laufid: u.laufid,
       rueck: u.rueck ?? null, sicher: u.sicher,
       sicherText: u.sicherGrund ? `${u.sicher ? 'Sicherer Treffer' : 'Bitte prüfen'}: ${u.sicherGrund}` : '', zahlerIban: u.zahlerIban ?? null, zahlerText: u.zahlerText ?? '',
       vorschlag: { quelle: u.quelle ?? null, konten: u.positionen.map((p) => p.gkonto), rechnungen: u.positionen.map((p) => p.rgnr ?? '').filter(Boolean) },
-      schluessel: u.schluessel ?? null, stand: '',
+      schluessel: u.schluessel ?? null, auszug: u.auszug ? { id: u.auszug.id, pos: u.auszug.pos } : null, stand: '',
     }));
     grund.current = new Map(zeilen.map((r) => [r.uid, stempel(r)]));
     const mit = entwuerfe ? zeilen.map((r, i) => entwurfAnwenden(r, d.umsaetze[i], d)) : zeilen;
@@ -175,6 +215,7 @@ export function useBankimport({ open, modus, start, konten, bankkonten, manuellK
     try {
       await merken.current();
       anzeigen(await api.post<BankDatei>(`${F}/bank/lesen`, { konto, data: await dateiLesen(f), automatik: true }));
+      setAusAuszug(false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -207,6 +248,7 @@ export function useBankimport({ open, modus, start, konten, bankkonten, manuellK
       }
       const d = await api.post<BankDatei>(`${F}/bank/eingang`, { konto, iban: abrufPassend ? null : abrufZiel.ibanRoh, von: abrufVon, automatik });
       anzeigen({ ...d, hinweise: [...hinweise, ...d.hinweise] });
+      setAusAuszug(false);
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -245,11 +287,12 @@ export function useBankimport({ open, modus, start, konten, bankkonten, manuellK
         umsaetze: auswahl.map((x) => {
           const b = berechnet(x);
           return { datum: x.datum, text: x.text, betrag: b.betrag, positionen: b.positionen, belege: x.belege, notiz: x.notiz || null, laufid: x.laufid,
-            rueck: x.rueck ? { laufid: x.rueck.laufid, e2e: x.rueck.e2e } : null, zahlerIban: x.zahlerIban, vorschlag: x.vorschlag, schluessel: x.schluessel,
+            rueck: x.rueck ? { laufid: x.rueck.laufid, e2e: x.rueck.e2e } : null, zahlerIban: x.zahlerIban, vorschlag: x.vorschlag, schluessel: x.schluessel, auszug: x.auszug ?? null,
             gebuehrGeprueft: !!gebuehrFrage(x) && !gebuehrOffen(x) };
         }),
       });
       onDone(datei?.endsaldo !== null && datei ? `${r.text} · Endsaldo Bank ${eur(datei.endsaldo)}` : r.text, r.warnungen);
+      if (!manuell) void auszugZaehlen();
       const fertig = new Set(auswahl.map((x) => x.uid));
       // Gebuchtes wandert immer nach „Schon gebucht“: die Seite der neuen Ansicht bleibt auch offen, wenn nichts mehr übrig ist
       const summe = auswahl.reduce((s, x) => s + berechnet(x).betrag, 0);
@@ -269,10 +312,10 @@ export function useBankimport({ open, modus, start, konten, bankkonten, manuellK
   const rgOptionen = useMemo(() => rechnungen.map((r) => ({ key: r.rgnr_txt, text: `${r.rgnr_txt} – ${r.kunde} · offen ${eur(r.offen)} von ${eur(r.betrag)}` })), [rechnungen]);
 
   /** Konto wechseln, ohne die letzten Eingaben zu verlieren */
-  const kontoWechseln = (k: string) => { void merken.current(); setKonto(k); };
+  const kontoWechseln = (k: string) => { void merken.current(); setWunsch(null); setBusy(false); setKonto(k); };
 
   return {
-    kontoWechseln, geldkonten, ungueltig, konto, setKonto, datei, rows, setRows, gebuchtZeigen, setGebuchtZeigen, kontostand, error, setError, busy, belegFuer,
+    nurAuszug, ausAuszug, auszugOffen: auszugOffen[konto] ?? 0, auszugLaden, auszugGewuenscht: wunsch?.konto === konto, kontoWechseln, geldkonten, ungueltig, konto, setKonto, datei, rows, setRows, gebuchtZeigen, setGebuchtZeigen, kontostand, error, setError, busy, belegFuer,
     setBelegFuer, manuell, dateiLaden, abrufAn, abrufKonten, abrufIban, setAbrufIban, abrufVon, setAbrufVon, zugang, setZugang, bank, ladeAbrufKonten, abrufPassend,
     abrufFrei, abrufZiel, abgerufeneLaden, upd, updPos, neueZeile, ausgewaehlt, sichere, summeNeu, saldoNeu, differenz, sichtbar, buchen, rgOptionen,
   };

@@ -189,7 +189,7 @@ export async function nachziehen(tx: Db, wer: string, konto: string | null = nul
 }
 
 /** Zeilen abgelegter Auszüge ohne Buchung, mit dem besten Treffer unter den noch freien Buchungen */
-async function offeneZeilen(db: Db, konto: string | null = null): Promise<{ z: AuszugZeile & { auszug: number }; konto: string; t: Treffer | null }[]> {
+export async function offeneZeilen(db: Db, konto: string | null = null): Promise<{ z: AuszugZeile & { auszug: number }; konto: string; t: Treffer | null }[]> {
   const offen = await db`
     select a.id, a.konto, z.pos, z.datum::text as datum, z.wert::text as wert, z.betrag::float8 as betrag, z.art, z.text, z.blatt, z.gebuehr, z.anlage
       from tco.bank_auszug a join tco.bank_auszug_zeile z on z.auszug_id = a.id

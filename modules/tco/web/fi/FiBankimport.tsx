@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  Button, CheckBox, DatePicker, Dialog, FlexBox, Input, Label, MessageStrip, ObjectStatus, Option, Select, Text, Title,
+  Button, CheckBox, DatePicker, Dialog, FlexBox, Input, Label, Link, MessageStrip, ObjectStatus, Option, Select, Text, Title,
 } from '@ui5/webcomponents-react';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { ImportSchritte } from '@core/components/ImportDialog';
@@ -28,8 +28,8 @@ import { ZettelDialog } from './ZettelDialog';
 export function BankimportDialog(props: BankimportProps) {
   const { open, konten, onClose } = props;
   const {
-    geldkonten, ungueltig, konto, setKonto, datei, rows, gebuchtZeigen, setGebuchtZeigen, kontostand, error, busy, belegFuer, setBelegFuer, manuell, dateiLaden, abrufAn, abrufIban, setAbrufIban, abrufVon, setAbrufVon, zugang, setZugang, bank, ladeAbrufKonten, abrufPassend, abrufFrei, abrufZiel, abgerufeneLaden, upd, updPos, neueZeile, ausgewaehlt, sichere, summeNeu, saldoNeu, differenz, sichtbar, buchen, rgOptionen,
-    setRows,
+    geldkonten, ungueltig, konto, datei, rows, gebuchtZeigen, setGebuchtZeigen, kontostand, error, busy, belegFuer, setBelegFuer, manuell, dateiLaden, abrufAn, abrufIban, setAbrufIban, abrufVon, setAbrufVon, zugang, setZugang, bank, ladeAbrufKonten, abrufPassend, abrufFrei, abrufZiel, abgerufeneLaden, upd, updPos, neueZeile, ausgewaehlt, sichere, summeNeu, saldoNeu, differenz, sichtbar, buchen, rgOptionen,
+    setRows, nurAuszug, ausAuszug, auszugOffen, auszugLaden, kontoWechseln,
   } = useBankimport(props);
   const [zettel, setZettel] = useState(false);
 
@@ -167,7 +167,7 @@ export function BankimportDialog(props: BankimportProps) {
       <FlexBox style={{ gap: '1rem', marginBottom: '0.75rem' }} alignItems="End" wrap="Wrap">
         <div>
           <Label>Konto (FI)</Label><br />
-          <Select style={{ width: '18rem' }} disabled={!geldkonten.length} onChange={(e) => setKonto((e.detail.selectedOption as HTMLElement).dataset.key!)}>
+          <Select style={{ width: '18rem' }} disabled={!geldkonten.length} onChange={(e) => kontoWechseln((e.detail.selectedOption as HTMLElement).dataset.key!)}>
             {geldkonten.map((k) => (
               <Option key={k} data-key={k} selected={k === konto}>{k} – {konten.find((x) => x.konto === k)?.name ?? ''}</Option>
             ))}
@@ -179,7 +179,11 @@ export function BankimportDialog(props: BankimportProps) {
         {datei && <CheckBox text="Bereits gebuchte Umsätze einblenden" checked={gebuchtZeigen} onChange={(e) => setGebuchtZeigen(e.target.checked)} />}
       </FlexBox>
 
-      {!manuell && konto && (
+      {!manuell && konto && !nurAuszug && !ausAuszug && auszugOffen > 0 && (
+        <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>{auszugOffen === 1 ? '1 Zeile aus einem Kontoauszug ist' : `${auszugOffen} Zeilen aus Kontoauszügen sind`} noch nicht gebucht. <Link onClick={() => void auszugLaden()}>Anzeigen</Link></MessageStrip>
+      )}
+      {nurAuszug && !datei && !busy && <Text>Konto {konto} wird aus Kontoauszügen gebucht. Lege den Auszug unter „Kontoauszüge“ ab, seine offenen Zeilen erscheinen dann hier mit Buchungsvorschlag.</Text>}
+      {!manuell && konto && !nurAuszug && (
         <div style={{ marginBottom: '0.75rem' }}>
           <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${konto}`, annehmen: (fs) => { if (fs.some(istPdf)) auszuegeOeffnen(fs.filter(istPdf)); else dateiLaden(fs[0]); } }} accept=".csv,.txt,.xml,.zip,.sta,.mt940,.940,.pdf,text/csv,text/plain,text/xml,application/xml,application/zip,application/pdf"
                          groesse={datei ? 'Dot' : 'Spot'} titel="Bankdatei (CSV, camt oder MT940) hier ablegen"

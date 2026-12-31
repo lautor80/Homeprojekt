@@ -36,8 +36,9 @@ export function umsatzSchluessel(umsaetze: UmsatzKern[]): string[] {
 }
 
 /** Umsätze des Imports um Schlüssel und angefangene Kontierung ergänzen – vor dem Maskieren der Bankdaten aufrufen */
-export async function mitEntwurf<U extends UmsatzKern>(db: Db, konto: string, umsaetze: U[]): Promise<(U & { schluessel: string; entwurf: Entwurf | null })[]> {
-  const s = umsatzSchluessel(umsaetze);
+export async function mitEntwurf<U extends UmsatzKern & { schluessel?: string }>(db: Db, konto: string, umsaetze: U[]): Promise<(U & { schluessel: string; entwurf: Entwurf | null })[]> {
+  const eigene = umsatzSchluessel(umsaetze);
+  const s = umsaetze.map((u, i) => u.schluessel ?? eigene[i]);
   const da = new Map((s.length ? await db`select schluessel, daten from tco.fi_import_entwurf where konto = ${konto} and schluessel = any(${s})` : [])
     .map((r) => [r.schluessel as string, entwurfSchema.safeParse(r.daten).data ?? null]));
   return umsaetze.map((u, i) => ({ ...u, schluessel: s[i], entwurf: da.get(s[i]) ?? null }));

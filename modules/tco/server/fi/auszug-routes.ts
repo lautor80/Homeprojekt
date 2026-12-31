@@ -9,8 +9,10 @@ import { abgleichen, auszuegeAusPdf, auszuegeLesen, auszugAblegen, auszugAusPdf,
 import { fotoLauf, fotoStand } from './auszug-scan.js';
 import { fiDokumentPruefen } from '../dokumentfreigabe.js';
 import type { Auszug, AuszugZeile, Treffer } from './auszug-lesen.js';
-import { sapErledigtSetzen } from './belege.js';
-import { P_FI } from './routes.js';
+import { offeneBelege, sapErledigtSetzen, type OffenerBeleg } from './belege.js';
+import { importAntwort, P_FI, sapNachziehen } from './routes.js';
+import { auszugUmsaetze, offenJeKonto } from './auszug-buchen.js';
+import { bankAbgleich } from './bank.js';
 
 /** Kontoauszüge in den FI-Belegen (docs/tco/kontoauszuege.md): prüfen, ablegen, Übersicht, erneut abgleichen */
 const nr = z.string().regex(/^\d{1,10}$/, 'Interne Belegnummer');
@@ -128,6 +130,24 @@ export async function fiAuszugRoutes(app: FastifyInstance) {
     const sb = bankSchutz(req);
     const r = await auszuegeLesen(DB);
     return { ...r, auszuege: r.auszuege.map((a) => ({ ...a, offen: a.offen.map((o) => ({ ...o, text: sb.freitext(o.text) })) })) };
+  });
+
+  /** je Konto die Zahl der Zeilen, die noch zu buchen sind */
+  app.get('/fi/auszuege/offen', { preHandler: requireAuth(P_FI.display) }, async () => ({ konten: await offenJeKonto(DB) }));
+
+  /** offene Zeilen in den Bankimport übernehmen – Ergebnis wie POST /fi/bank/lesen, ohne Automatik: gebucht wird nur auf Klick */
+  app.post('/fi/bank/auszug', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
+    const { konto } = z.object({ konto: z.string().min(1).max(10) }).parse(req.body);
+    const v = await vereinLesen();
+    if (!(await auszugKonten(DB, v)).includes(konto)) throw new BusinessError(`Für Konto ${konto} sind keine Kontoauszüge vorgesehen (TC Oberthal → Stammdaten, Bankkonten).`);
+    const d = await auszugUmsaetze(DB, konto);
+    if (!d) return { leer: true };
+    let offen: OffenerBeleg[] = [];
+    const hinweise: string[] = [];
+    if (plAktiv(v)) {
+      try { offen = await sapNachziehen(v, await offeneBelege(v)); } catch (e) { hinweise.push(`Belegvorschlag ohne Paperless: ${(e as Error).message}`); }
+    }
+    return importAntwort(req, await bankAbgleich(DB, konto, d, offen), hinweise);
   });
 
   /** Zeile eines abgelegten Auszugs von Hand bestätigen („Passt“) */

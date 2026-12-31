@@ -379,6 +379,46 @@ test('Kontoauszüge: Dokument aus Paperless wählen, Fotos im Hintergrund lesen,
   expect(abgelegt).toMatchObject({ dok: 3500, konto: '1210', auszuege: [{ nummer: 1, zuordnung: [{ pos: 1 }, { pos: 2 }] }, { nummer: 2, zuordnung: [{ pos: 1 }] }] });
 });
 
+test('Kontoauszüge: offene Zeilen eines Kontos ohne Bankdatei mit Buchungsvorschlag buchen', async ({ page }) => {
+  const gesendet = await vorbereiten(page);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  const konto = (nr: string, name: string, gruppe: string) => ({ konto: nr, name, kennzahl: gruppe === '1 · Bank' ? 'BA' : null, gruppe, aktiv: true });
+  await page.route(`${F}/init*`, (r) => r.fulfill({ json: {
+    konten: [konto('1200', 'Volksbank', '1 · Bank'), konto('1210', 'Sparkasse', '1 · Bank'), konto('4970', 'Nebenkosten Geldverkehr', '2 · Aufwand'), konto('8003', 'Hallenmiete', '3 · Erlös')],
+    bankkonten: ['1200'], manuellKonten: ['1210'], auszugKonten: ['1200', '1210'], paperless: true, abgeschlossenBis: '2026-11', projekte: [],
+  } }));
+  await page.route(`${F}/auszuege/offen`, (r) => r.fulfill({ json: { konten: [{ konto: '1200', anzahl: 1 }, { konto: '1210', anzahl: 3 }] } }));
+  await page.route(`${F}/auszuege`, (r) => r.fulfill({ json: { hinweise: [], auszuege: [{ id: 7, konto: '1210', nummer: 4, jahr: 2026, von: '2026-10-01', bis: '2026-12-21', endsaldo: 541.5, doc_id: 3501, zeilen: 5,
+    offen: [{ pos: 1, datum: '2026-12-01', betrag: -2.5, text: 'Entgeltabrechnung', treffer: null }, { pos: 2, datum: '2026-12-08', betrag: 50, text: 'Anna Beispiel Hallenmiete', treffer: null }, { pos: 3, datum: '2026-12-15', betrag: -20, text: 'Ganz Unbekannt', treffer: null }] }] } }));
+  const geladen: string[] = [];
+  const pos = (n: number) => ({ auszug: { id: 7, pos: n } });
+  await page.route(`${F}/bank/auszug`, (r) => { const { konto } = r.request().postDataJSON(); geladen.push(konto); return r.fulfill({ json: {
+    konto, info: 'Kontoauszug 4/2026', iban: null, von: '2026-12-01', bis: '2026-12-21', endsaldo: 541.5, saldoFi: 514, hinweise: [], laeufe: [],
+    umsaetze: [umsatz(1, 'Entgeltabrechnung', '', -2.5, { ...pos(1), positionen: [{ gkonto: '4970', betrag: -2.5 }], art: 'regel', herkunft: 'Regel: Entgelt der Bank, der Kontoauszug ist der Beleg' }),
+      umsatz(2, 'Anna Beispiel Hallenmiete', 'Zahlungseingang', 50, { ...pos(2), positionen: [{ gkonto: '8003', betrag: 50 }], art: 'historie', herkunft: 'Historie: 2× auf 8003 gebucht' }),
+      umsatz(3, 'Ganz Unbekannt', 'Lastschrift', -20, pos(3))] } }); });
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi?seite=bank');
+  // Konto mit Bankabruf: der Abruf bleibt, die Auszugszeile meldet ein Hinweis
+  await expect(page.locator('.fi-n__umsatz')).toHaveCount(3, { timeout: 20_000 });
+  await expect(page.getByText('1 Zeile aus einem Kontoauszug ist noch nicht gebucht.')).toBeVisible();
+  expect(geladen).toEqual([]);
+  await page.locator('ui5-button:visible', { hasText: 'Kontoauszüge' }).click();
+  await page.locator('ui5-dialog[open] ui5-button', { hasText: '3 offene Zeilen buchen' }).click();
+  await expect(page.locator('.fi-n__umsatz', { hasText: 'Ganz Unbekannt' })).toBeVisible();
+  await expect(page.locator('#fi-n-konto')).toContainText('1210 Sparkasse');
+  expect(geladen).toEqual(['1210']);
+  await expect(page.locator('ui5-button', { hasText: 'Von der Bank abrufen' })).toHaveCount(0);
+  await page.locator('.fi-n__umsatz', { hasText: 'Entgeltabrechnung' }).click();
+  await expect(page.locator('.fi-n__detail')).toContainText('der Kontoauszug ist der Beleg');
+  await page.screenshot({ path: 'test-results/fi-auszug-buchen.png' });
+  await page.locator('.fi-n__detail ui5-button', { hasText: 'Passt, weiter' }).click();
+  await page.locator('ui5-button', { hasText: '1 Umsatz buchen' }).click();
+  await expect.poll(() => gesendet.find((g) => g.url === 'buchen')?.body).toMatchObject({ konto: '1210', modus: 'bank', umsaetze: [{ betrag: -2.5, auszug: { id: 7, pos: 1 } }] });
+  await page.setViewportSize({ width: 390, height: 800 });
+  await page.screenshot({ path: 'test-results/fi-auszug-buchen-handy.png' });
+});
+
 test('Kontoblätter: Zeitraum und Konten wählen, PDF öffnet sich und führt zurück zur Auswahl', async ({ page }) => {
   await vorbereiten(page);
   await ansicht(page, 'bisher');

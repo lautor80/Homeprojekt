@@ -16,8 +16,9 @@ import { onlineOffen } from './onlinestand.js';
 import {
   belegEntfernen, belegeZuordnen, eigeneFrischeZuordnung, notizAnlegen, rechnungVerknuepfen, rechnungZurBuchung, stornieren, umsaetzeBuchen, type Umsatz,
 } from './buchen.js';
-import { bankAbgleich } from './bank.js';
-import { auszuegeZurBuchung, auszugAusPdf, nachziehen } from './auszug.js';
+import { bankAbgleich, type BankDatei } from './bank.js';
+import { zeilenFrei } from './auszug-buchen.js';
+import { auszuegeZurBuchung, auszugAusPdf, auszugKonten, nachziehen, verknuepfen } from './auszug.js';
 import { autoLesen, autoPruefen, autoText, sichereBuchen, type Aendern } from './automatik.js';
 import { belegePruefen, belegListe, belegOeffnen, vorschlagUebernehmen } from './belegauto.js';
 import { entwuerfeLoeschen, mitEntwurf } from './entwurf.js';
@@ -73,6 +74,15 @@ export async function abgleichMitAutomatik(req: FastifyRequest, konto: string, q
   return { r: e.gebucht ? await bankAbgleich(DB, konto, quelle, offen) : r, automatik: { ...e, text: autoText(e) } };
 }
 
+/** Antwort des Bankimports (Datei, Abruf, Kontoauszug): angefangene Kontierungen ergänzt; IBANs Dritter nur mit Bankdaten-Berechtigung im Klartext (eigene Konto-IBAN bleibt) */
+export async function importAntwort(req: FastifyRequest, r: BankDatei, hinweise: string[]) {
+  const sb = bankSchutz(req);
+  const alle = await mitEntwurf(DB, r.konto, r.umsaetze);
+  const umsaetze = sb.klar ? alle
+    : alle.map((u) => ({ ...u, name: u.auszug ? sb.freitext(u.name) : u.name, zweck: sb.freitext(u.zweck), buchungsText: sb.freitext(u.buchungsText), zahlerIban: u.zahlerIban ? sb.iban(u.zahlerIban) : null }));
+  return { ...r, umsaetze, hinweise: [...r.hinweise, ...hinweise] };
+}
+
 export const P_FI = {
   display: 'tco.fi:display',
   buchen: 'tco.fi:buchen',
@@ -112,6 +122,8 @@ const umsatzSchema = z.object({
   zahlerIban: z.string().max(40).nullish(),
   /** Bankimport: Schlüssel des Umsatzes – wird nur einmal gebucht, seine angefangene Kontierung (fi/entwurf.ts) ist damit erledigt */
   schluessel: z.string().max(64).nullish(),
+  /** Zeile eines abgelegten Kontoauszugs, aus der gebucht wird (fi/auszug-buchen.ts) */
+  auszug: z.object({ id: z.number().int().positive(), pos: z.number().int().positive() }).nullish(),
   /** auffällig hohe SumUp-Gebühr geprüft und bestätigt (fi/sumup-gebuehr.ts) */
   gebuehrGeprueft: z.boolean().default(false),
   /** Bankimport: ursprünglicher Kontierungsvorschlag (Quelle, Gegenkonten, Rechnungen) für die Trefferqualität (#815) */
@@ -131,6 +143,8 @@ export async function fiRoutes(app: FastifyInstance) {
       konten: await kontenLesen(DB, jahr),
       bankkonten: liste(v.fi_bankkonten),
       manuellKonten: liste(v.fi_manuell_konten),
+      /** Konten, für die es Kontoauszüge gibt – ihre offenen Zeilen lassen sich im Bankimport buchen */
+      auszugKonten: await auszugKonten(DB, v),
       paperless: plAktiv(v),
       /** Adresse der Paperless-Oberfläche für den Sprung vom Beleg ins Dokument */
       paperlessUrl: plAktiv(v) ? await paperless(v).freigabeBasis().catch(() => null) : null,
@@ -397,12 +411,7 @@ export async function fiRoutes(app: FastifyInstance) {
     }
     const buf = Buffer.from(b.data.replace(/^data:[^,]*,/, ''), 'base64');
     const { r, automatik } = await abgleichMitAutomatik(req, b.konto, buf, offen, b.automatik);
-    // IBANs Dritter im Verwendungszweck nur mit Bankdaten-Berechtigung im Klartext (eigene Konto-IBAN bleibt)
-    const sb = bankSchutz(req);
-    const alle = await mitEntwurf(DB, b.konto, r.umsaetze);
-    const umsaetze = sb.klar ? alle
-      : alle.map((u) => ({ ...u, zweck: sb.freitext(u.zweck), buchungsText: sb.freitext(u.buchungsText), zahlerIban: u.zahlerIban ? sb.iban(u.zahlerIban) : null }));
-    return { ...r, umsaetze, hinweise: [...r.hinweise, ...hinweise], automatik };
+    return { ...await importAntwort(req, r, hinweise), automatik };
   });
 
   app.post('/fi/buchen', { preHandler: requireAuth(P_FI.buchen) }, async (req) => {
@@ -418,7 +427,9 @@ export async function fiRoutes(app: FastifyInstance) {
     // Funktionsschalter (#232, F1): Bankimport und manuelle Buchung teilen sich diesen Endpunkt und das Recht „buchen“
     const funktion = TCO_FUNKTIONEN.find((f) => f.id === (modus === 'bank' ? F_BANKIMPORT : F_MANUELL))!;
     if (!funktionAktiv(funktion.id)) throw new BusinessError(funktionAusText(funktion.text), 403);
-    if (modus === 'bank' && !bank.includes(b.konto)) {
+    // aus einem Kontoauszug wird auch auf Konten ohne Bankdatei gebucht (z. B. Sparkasse)
+    const ausAuszug = modus === 'bank' && b.umsaetze.every((u) => u.auszug) && (await auszugKonten(DB, v)).includes(b.konto);
+    if (modus === 'bank' && !ausAuszug && !bank.includes(b.konto)) {
       throw new BusinessError(`Konto ${b.konto} ist nicht als Konto mit Bankdatei hinterlegt (Administration → Einstellungen → TC Oberthal → Finanzen → Konten und Bank).`);
     }
     if (modus === 'manuell' && !manuellKonten.includes(b.konto)) {
@@ -442,11 +453,16 @@ export async function fiRoutes(app: FastifyInstance) {
     // Reihenfolge der Ergebnisse wie in umsaetzeBuchen (stabil nach Datum sortiert) – für die Trefferqualität
     // Vergleich mit den erfassten Positionen (vor der Aufteilung durch das Buchen bzw. die Positionen eines Laufs)
     const reihenfolge = [...umsaetze].map((u, i) => ({
-      u, v: b.umsaetze[i].vorschlag ?? null,
+      u, v: b.umsaetze[i].vorschlag ?? null, auszug: modus === 'bank' ? b.umsaetze[i].auszug ?? null : null,
       gebucht: { konten: u.positionen.map((p) => p.gkonto), rechnungen: u.positionen.map((p) => p.rgnr ?? '').filter(Boolean) },
     })).sort((a, c) => a.u.datum.localeCompare(c.u.datum));
     const erg = await change(req, async (tx) => {
+      await zeilenFrei(tx, b.konto, reihenfolge.flatMap((x) => x.auszug ?? []));
       const r = await umsaetzeBuchen(tx, umsaetze, benutzer(req));
+      for (const [i, g] of r.entries()) {
+        const a = reihenfolge[i].auszug;
+        if (a) await verknuepfen(tx, a.id, b.konto, [{ pos: a.pos, internenr: [g.internenr] }], benutzer(req));
+      }
       if (modus === 'bank') {
         await trefferSpeichern(tx, r.map((g, i) => {
           const { u, v, gebucht } = reihenfolge[i];

@@ -55,6 +55,15 @@ export interface BankUmsatz {
   sicherGrund: string | null;
   /** Schlüssel des Umsatzes (fi/entwurf.ts): derselbe Umsatz wird nur einmal gebucht */
   schluessel?: string;
+  /** offene Zeile eines abgelegten Kontoauszugs (fi/auszug-buchen.ts): wird beim Buchen mit ihr verknüpft */
+  auszug?: AuszugBezug;
+}
+export interface AuszugBezug {
+  id: number; pos: number;
+  /** passt vielleicht zu einer vorhandenen Buchung – nie ohne Nachsehen buchen */
+  hinweis: string | null;
+  /** Entgelt der Bank: bisheriges Gegenkonto solcher Entgelte */
+  entgeltKonto: string | null;
 }
 
 export interface BankDatei {
@@ -93,6 +102,20 @@ function musterSchluessel(name: string, zweck: string): string {
   return k.length >= 3 ? k : '';
 }
 
+interface HistorieZeile { internenr: string; text: string; gkonto: string | null; datum: string; betrag: number; zahler_iban: string | null }
+/** Kontoauszug: Name und Zweck stehen in einem Text – es zählt der längste gemeinsame Anfang aus ganzen Wörtern (mindestens zwei, ab 8 Zeichen) */
+export function auszugHistorie<H extends { text: string; gkonto: string | null; betrag: number }>(historie: H[], x: { name: string; betrag: number }): H[] {
+  const worte = x.name.toUpperCase().split(/\s+/).filter(Boolean);
+  const kand = historie.filter((h) => h.gkonto && Math.sign(h.betrag) === Math.sign(x.betrag));
+  for (let n = Math.min(worte.length, 6); n >= Math.min(2, worte.length); n--) {
+    const anfang = worte.slice(0, n).join(' ');
+    if (anfang.length < 8) break;
+    const t = kand.filter((h) => h.text === anfang || h.text.startsWith(`${anfang} `));
+    if (t.length) return t;
+  }
+  return [];
+}
+
 /** Paperless-Dokument einer Hallenrechnung (rgkopf.doknr, ggf. mit führenden Nullen) */
 export function rechnungsDok(doknr: unknown): number | null {
   const t = String(doknr ?? '').trim();
@@ -117,11 +140,13 @@ export function rechnungAmBetrag<R extends { rgnr_txt: string; kunde: string; of
 }
 
 /** gelesene Bankdatei: Umsätze ohne Ergebnis des Abgleichs */
-export type DateiUmsatz = Omit<BankUmsatz, 'status' | 'statusText' | 'positionen' | 'herkunft' | 'art' | 'belegVorschlag' | 'buchungsText' | 'laufid' | 'rueck' | 'zahler' | 'zahlerText' | 'quelle' | 'sicher' | 'sicherGrund' | 'schluessel'>;
+export type DateiUmsatz = Omit<BankUmsatz, 'status' | 'statusText' | 'positionen' | 'herkunft' | 'art' | 'belegVorschlag' | 'buchungsText' | 'laufid' | 'rueck' | 'zahler' | 'zahlerText' | 'quelle' | 'sicher' | 'sicherGrund'>;
 export interface GeleseneDatei {
   umsaetze: DateiUmsatz[];
   iban: string | null;
   info: string;
+  /** offene Zeilen abgelegter Kontoauszüge: schon mit den Buchungen abgeglichen, jede mit eigenem Schlüssel; Stand = Ende des letzten Auszugs */
+  auszugBis?: string;
   /** Schlusssaldo laut Bank (camt/MT940); null = aus „Saldo nach Buchung“ der CSV-Datei */
   endsaldo: number | null;
   hinweise: string[];
@@ -260,15 +285,16 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
 
   const datumListe = d.umsaetze.map((x) => x.datum).sort();
   const von = datumListe[0];
-  const bis = datumListe[datumListe.length - 1];
+  const bis = d.auszugBis ?? datumListe[datumListe.length - 1];
   const u: BankUmsatz[] = d.umsaetze.map((x) => ({
     ...x, status: 'neu', statusText: 'neu', positionen: [], herkunft: '', art: 'keine', belegVorschlag: null,
-    buchungsText: kurzText(x.name, x.zweck), laufid: null, rueck: null, zahler: null, zahlerText: null, quelle: null, sicher: false, sicherGrund: null,
+    // Kontoauszug: der Zweck ist nur die Art des Vorgangs (z. B. „Lastschrift“)
+    buchungsText: kurzText(x.name, x.auszug ? '' : x.zweck), laufid: null, rueck: null, zahler: null, zahlerText: null, quelle: null, sicher: false, sicherGrund: null,
   }));
 
   // ---- Abgleich: zuerst nach Zahler, dann nach Betrag/Datum, zuletzt Sammelpositionen (jede Buchung höchstens einmal).
   // Stornierte Buchungen und Storno-Belege sind keine Bankbewegungen und zählen nicht.
-  const vorhanden = (await db`
+  const vorhanden = d.auszugBis ? [] : (await db`
     select b.internenr, min(b.datum)::text as datum, sum(coalesce(b.soll, 0) - coalesce(b.haben, 0))::float8 as betrag,
            split_part(min(coalesce(b.belnr, '')), ',', 1) as belnr,
            coalesce(min(b.text) filter (where b.posnr = 0), min(b.text), '') as text,
@@ -279,7 +305,7 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
        and not exists (select 1 from tco.fibuchungen s where s.storno_zu = b.internenr)
      group by b.internenr`) as unknown as VorhandeneBuchung[];
   const schluessel = umsatzSchluessel(u);
-  u.forEach((x, i) => { x.schluessel = schluessel[i]; });
+  u.forEach((x, i) => { x.schluessel ??= schluessel[i]; });
   abgleichen(u, vorhanden);
 
   // ---- Vorbelegung Gegenkonto
@@ -453,6 +479,7 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
         continue;
       }
     }
+    if (x.auszug?.entgeltKonto) { setze(x, x.auszug.entgeltKonto, 'Regel: Entgelt der Bank, der Kontoauszug ist der Beleg', 'regel', 'KONTOABSCHLUSS'); continue; }
     if (zweckU.startsWith('ABSCHLUSS PER') || x.buchungstext.includes('ABSCHLUSS')) { setze(x, '4970', 'Regel: Kontoabschluss', 'regel', 'KONTOABSCHLUSS'); continue; }
     if (x.buchungstext.includes('EINR.-LASTSCHRIFT')) {
       const mon = Number(x.datum.slice(5, 7));
@@ -476,6 +503,7 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
     const perIban = x.zahlerIban
       ? historie.filter((h) => h.zahler_iban === x.zahlerIban && Math.sign(h.betrag) === Math.sign(x.betrag) && h.gkonto) : [];
     const treffer = perIban.length ? perIban
+      : x.auszug ? auszugHistorie(historie as unknown as HistorieZeile[], x)
       : key ? historie.filter((h) => h.text.startsWith(key) && Math.sign(h.betrag) === Math.sign(x.betrag) && h.gkonto) : [];
     if (!treffer.length) continue;
     const anz = new Map<string, { n: number; zuletzt: string }>();
@@ -534,8 +562,8 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
       offen: gestellt, mehrfach, auffaellig: !!a, posten: postenZu.get(x) ?? [],
       nummern: rechnungsNummern(`${x.name} ${x.zweck}`).filter((n) => rgnrDa.has(n)),
     });
-    x.sicher = s.sicher;
-    x.sicherGrund = s.grund;
+    x.sicher = s.sicher && !x.auszug?.hinweis;
+    x.sicherGrund = x.auszug?.hinweis ?? s.grund;
     if (a) x.herkunft += ` · wird oft geändert (${a.quote} % von ${a.n})`;
   }
 

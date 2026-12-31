@@ -24,7 +24,7 @@ import { BankimportDialog } from './FiBankimport';
 import { KontoblattDialog } from './FiKontoblatt';
 import { PeriodenDialog } from './FiPerioden';
 import { KontoauszuegeDialog } from './FiAuszuege';
-import { auszuegeOeffnen, useAuszuegeGespeichert } from './auszug';
+import { auszuegeOeffnen, useAuszuegeGespeichert, useAuszugBuchen, type AuszugWunsch } from './auszug';
 import { TrefferDialog } from './FiTreffer';
 import { AutomatikDialog } from './FiAutomatik';
 import { UeberweisungDialog } from './FiUeberweisung';
@@ -162,6 +162,8 @@ function FiBisher() {
   const [gkZ, setGkZ] = useState<Zeile | null>(null);
   const [zahlRg, setZahlRg] = useState<string | undefined>(undefined);
   const [bank, setBank] = useState<false | 'bank' | 'manuell'>(false);
+  const [auszugWunsch, setAuszugWunsch] = useState<AuszugWunsch | null>(null);
+  useAuszugBuchen((k) => { setAuszugWunsch((w) => ({ konto: k, n: (w?.n ?? 0) + 1 })); setBank('bank'); });
   const [ok, setOk] = useState<string | null>(null);
   const [perioden, setPerioden] = useState(false);
   const [kontoblatt, setKontoblatt] = useState(false);
@@ -617,8 +619,8 @@ function FiBisher() {
       />}
 
       {init && (
-        <BankimportDialog open={!!bank} modus={bank || 'bank'} start={vorlage?.konto ?? konto} konten={init.konten} bankkonten={init.bankkonten} manuellKonten={init.manuellKonten}
-                          rechnungen={liste?.rechnungen ?? []} vorlage={vorlage} onClose={() => { setBank(false); setVorlage(null); }}
+        <BankimportDialog open={!!bank} modus={bank || 'bank'} start={vorlage?.konto ?? konto} konten={init.konten} bankkonten={init.bankkonten} manuellKonten={init.manuellKonten} auszugKonten={init.auszugKonten} auszugWunsch={auszugWunsch}
+                          rechnungen={liste?.rechnungen ?? []} vorlage={vorlage} onClose={() => { setBank(false); setAuszugWunsch(null); setVorlage(null); }}
                           onDone={(t, w) => { setOk(t); if (w.length) setError(w.join('\n')); neuLaden(); }} />
       )}
       {init && <KassensturzDialog open={!!sturz} konten={kasse} start={sturz ? sturz.konto : kasseStart} stichtag={sturz ? sturz.stichtag : undefined} buchen={buchen} differenz={buchen && an('tco.fi.manuell')} onClose={() => { setSturz(false); setStuerzeStand((n) => n + 1); }}
