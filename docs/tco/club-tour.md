@@ -117,7 +117,7 @@ und gilt nur noch, wenn `Tennis` ohne `eingebettet` läuft (dafür gibt es keine
 
 ## Datenmodell
 
-Migrationen `266_tour.sql`, `267_tour_teil2.sql`, `268_tour_eine_app.sql` (nur Rechte, keine Tabellen) `271_tour_forderung.sql`, `282_tour_plaene.sql` (Prüfregel der Matchpläne) und `289_tour_gegner_push.sql`, Schema `tco`. Der Stand des Simulators liegt in `tco.tennis_stand` (Migration 265). In der Tabellenansicht: Mein Bereich → Club-Tour.
+Migrationen `266_tour.sql`, `267_tour_teil2.sql`, `268_tour_eine_app.sql` (nur Rechte, keine Tabellen) `271_tour_forderung.sql`, `282_tour_plaene.sql` (Prüfregel der Matchpläne) und `290_tour_gegner_push.sql`, Schema `tco`. Der Stand des Simulators liegt in `tco.tennis_stand` (Migration 265). In der Tabellenansicht: Mein Bereich → Club-Tour.
 
 | Tabelle | Inhalt |
 |---|---|

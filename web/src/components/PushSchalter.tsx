@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Button, CheckBox, MessageStrip } from '@ui5/webcomponents-react';
 import { api } from '../api';
 import { useSession } from '../session';
+import { fehlerMelden } from '../fehler';
 import { toast } from '../toast';
 import { alsAppGeoeffnet, istIos, pushAbo, pushEinschalten, pushMoeglich, type PushStand } from '../push';
 
@@ -20,7 +21,7 @@ export function PushSchalter({ art, text }: { /** Art aus dem Katalog, z. B. „
   useEffect(() => {
     let da = true;
     Promise.all([api.get<PushStand>('/api/push'), pushAbo().catch(() => null)])
-      .then(([s, a]) => { if (da) { setHier(a?.endpoint ?? null); setStand(s); } }).catch(() => undefined);
+      .then(([s, a]) => { if (da) { setHier(a?.endpoint ?? null); setStand(s); } }).catch(fehlerMelden('Die Push-Einstellungen'));
     return () => { da = false; };
   }, []);
 
