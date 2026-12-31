@@ -175,6 +175,7 @@ export function BankimportDialog(props: BankimportProps) {
         </div>
         {manuell && konto && <Button icon="add" onClick={() => neueZeile()}>Weitere Buchung</Button>}
         {manuell && konto && <Button icon="ai" tooltip="Clubhausabrechnung: Zettel und Bons lesen, prüfen und buchen" onClick={() => setZettel(true)}>Aus Zetteln übernehmen</Button>}
+        {!manuell && konto && <Button icon="monitor-payments" tooltip="Kontoauszüge als PDF ablegen und den Buchungen zuordnen" onClick={() => auszuegeOeffnen(null)}>Kontoauszüge</Button>}
         {datei && <CheckBox text="Bereits gebuchte Umsätze einblenden" checked={gebuchtZeigen} onChange={(e) => setGebuchtZeigen(e.target.checked)} />}
       </FlexBox>
 
