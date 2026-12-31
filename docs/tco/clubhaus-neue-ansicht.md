@@ -8,6 +8,10 @@ Torsten, 24.12.2026: „also umsetzen“ – das Konzept [clubhaus-neue-ansicht-
 
 ## Rechenregel
 
+**Geändert am 31.12.2026:** Kartenzahlungen zählen am **Zahltag**. Torsten wählte „Schon am Zahltag“, damit alle SumUp-Zahlungen über 1360 laufen und 8005 und Abrechnung immer übereinstimmen. Gebucht wird 1360 an 8005 (`fi/kartenleser.ts`, siehe [online-zahlung.md](online-zahlung.md)). Weiter gilt: Einzahlungen sind die FI-Buchungen auf dem Konto „Einzahlungen“ im Buchungsmonat. `IST_KARTE` (`clubhaus/geldeingang.ts`) erkennt den Kartenanteil: einzeln eingebuchte oder erstattete Kartenzahlungen und ältere, direkt auf 8005 gebuchte Auszahlungen. Die Anzeige folgt derselben Regel (`kartenLesen`): eingebuchte Zahlungen am Zahltag, vor der Umstellung ausgezahlte am Tag der Auszahlung.
+
+Der folgende Stand vom 24.12.2026 gilt nur noch für Auszahlungen vor der Umstellung.
+
 Torsten, 24.12.2026 (nach der Umsetzung): „Ich möchte den Umsatz erst sehen, wenn er von SumUp ausgezahlt wurde, bei der Kasse ist ja direkt gezahlt und von daher auch direkt wirksam.“ Damit entfällt die Zuordnung nach Zahlungstag (Stichtag, Verschieben, Fortschreibung; Migration 264 entfernt `ch_zahlungstag_ab`).
 
 `modules/tco/server/clubhaus/geldeingang.ts`. Die Forderung rechnet wie bisher (`monatRechnen`). Einzahlungen sind die FI-Buchungen auf dem Konto „Einzahlungen“ im **Buchungsmonat**:

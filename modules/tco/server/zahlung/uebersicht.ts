@@ -5,6 +5,7 @@ import { addTage, dat, heute } from '../format.js';
 import { ANBIETER_TEXT, SU_ART, SU_STATUS, SU_WEG, VERBINDUNG, sumupAuszahlungen, sumupTransaktionen, type SumupTransaktion } from './anbieter.js';
 import { ZIEL_TEXT, type Ziel } from './regeln.js';
 import { sumupNachverknuepfen } from '../fi/sumup-auszahlung.js';
+import { kartenleserBelege, kartenleserBuchen } from '../fi/kartenleser.js';
 
 /**
  * App „Onlinezahlungen“ (Finanzen → Onlinezahlungen): alle Kartenzahlungen und Online-Zahlungen des Vereins in einer Tabelle, abgeglichen
@@ -272,6 +273,11 @@ export async function sumupAbholen(db: Db, z: { von: string; bis: string }, wer:
   // Gutschriften, die vor ihren Auszahlungsdaten gebucht wurden, bekommen jetzt ihre Verknüpfung
   const verknuepft = await sumupNachverknuepfen(db);
   if (verknuepft) auszahlung += ` ${verknuepft} ${verknuepft === 1 ? 'Auszahlung' : 'Auszahlungen'} mit dem FI-Beleg verknüpft.`;
+  // Zahlungen am Kartenleser am Zahltag auf dem Verrechnungskonto buchen – erst jetzt ist bekannt, was schon ausgezahlt ist
+  const kl = await kartenleserBuchen(db);
+  if (kl.gebucht) auszahlung += ` ${kl.gebucht} ${kl.gebucht === 1 ? 'Kartenzahlung' : 'Kartenzahlungen'} gebucht.`;
+  if (kl.storniert) auszahlung += ` ${kl.storniert} abgebrochene storniert.`;
+  if (kl.fehler.length) auszahlung += ` Nicht gebucht: ${kl.fehler.slice(0, 3).join('; ')}${kl.fehler.length > 3 ? ' …' : ''}`;
   const text = `SumUp: ${r.transaktionen.length} Transaktionen abgeholt, ${neu} neu, ${geaendert} mit neuem Stand.${r.mehr ? ' Es gibt noch mehr – bitte einen kürzeren Zeitraum abholen.' : ''}${auszahlung}`;
   await db`update tco.su_abholung set zuletzt_am = now(), zuletzt_von = ${wer}, ergebnis = ${text} where id = 1`;
   return { text, neu, geaendert, mehr: r.mehr };
@@ -313,7 +319,7 @@ export async function quellenLesen(db: Db, z: { von: string; bis: string }): Pro
     select referenz, anbieter, ziel, bezug, name, betrag::float8 as betrag, to_char(bezahlt_am at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as bezahlt_am,
            transaktion, ergebnis, internenr, case when geklaert_am is null then klaerung end as klaerung
       from tco.oz_zahlungen
-     where status = 'BEZAHLT' and (bezahlt_am at time zone 'Europe/Berlin')::date between ${z.von} and ${z.bis}
+     where status = 'BEZAHLT' and ziel <> 'KARTENLESER' and (bezahlt_am at time zone 'Europe/Berlin')::date between ${z.von} and ${z.bis}
      order by bezahlt_am`) as unknown as PortalZahlung[];
   // SumUp-Zahlungen des Portals, die knapp außerhalb des Zeitraums als bezahlt vermerkt sind, aber im Zeitraum bei SumUp stehen
   const codes = su.map((t) => t.code).filter((c): c is string => !!c && !portal.some((p) => p.transaktion === c));
@@ -321,7 +327,7 @@ export async function quellenLesen(db: Db, z: { von: string; bis: string }): Pro
     portal.push(...(await db`
       select referenz, anbieter, ziel, bezug, name, betrag::float8 as betrag, to_char(bezahlt_am at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"') as bezahlt_am,
              transaktion, ergebnis, internenr, case when geklaert_am is null then klaerung end as klaerung
-        from tco.oz_zahlungen where anbieter = 'SUMUP' and transaktion = any(${codes}::text[])`) as unknown as PortalZahlung[]);
+        from tco.oz_zahlungen where anbieter = 'SUMUP' and ziel <> 'KARTENLESER' and transaktion = any(${codes}::text[])`) as unknown as PortalZahlung[]);
   }
   const theke = await thekeLesen(db, db`and b.bezahlt_am between ${z.von} and ${z.bis}`);
   const hand = (await db`select zeile, beleg, grund, erledigt_von as von, to_char(erledigt_am at time zone 'Europe/Berlin', 'YYYY-MM-DD') as am from tco.su_klaerung`) as unknown as Klaerung[];
@@ -339,10 +345,12 @@ export async function gebuehrenErgaenzen(db: Db, zeilen: Zeile[]): Promise<Zeile
   if (!codes.length) return zeilen.map((z) => ({ ...z, gebuehr: null, ausgezahlt: null }));
   const a = await db`select code, sum(gebuehr)::float8 as gebuehr, to_char(max(datum), 'YYYY-MM-DD') as datum
                        from tco.su_auszahlungen where code = any(${codes}::text[]) and typ = 'PAYOUT' and status <> 'FAILED' group by code`;
+  // am Kartenleser bezahlt: FI-Beleg der Einbuchung auf dem Verrechnungskonto
+  const leser = await kartenleserBelege(db, codes);
   const m = new Map(a.map((x) => [x.code as string, { gebuehr: Number(x.gebuehr), datum: x.datum as string }]));
   return zeilen.map((z) => {
     const x = z.code && (z.quelle === 'SUMUP' || z.quelle === 'THEKE' || z.quelle === 'PAYPAL') ? m.get(z.code) : undefined;
-    return { ...z, gebuehr: x ? x.gebuehr : null, ausgezahlt: x ? x.datum : null };
+    return { ...z, fi: z.fi ?? (z.code && z.betrag > 0 ? leser.get(z.code) ?? null : null), gebuehr: x ? x.gebuehr : null, ausgezahlt: x ? x.datum : null };
   });
 }
 

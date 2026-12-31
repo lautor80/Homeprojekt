@@ -25,6 +25,8 @@ export function rechnungFehlt(z: Zeile): boolean {
 }
 /** Posten einer Online-Zahlung auf dem Verrechnungskonto, der noch nicht ausgeglichen ist */
 export const postenOffen = (z: Zeile) => !!z.online?.offen;
+/** Zahlung am Kartenleser oder Online-Zahlung */
+export const postenArt = (z: Zeile) => (z.online?.referenz.startsWith('TCO-KL-') ? 'Kartenzahlung' : 'Online-Zahlung');
 /** „offen“ bzw. „ausgeglichen mit Beleg …“ – leer bei allen anderen Zeilen und bei stornierten Buchungen */
 export function postenText(z: Zeile): string {
   if (!z.online || z.storniert || z.stornoZu) return '';
@@ -33,7 +35,7 @@ export function postenText(z: Zeile): string {
 }
 /** Stand des Verrechnungskontos über alle Zeiträume – Posten vor dem gewählten Zeitraum stehen nicht in der Liste */
 export const offeneOnlineText = (o: { anzahl: number; summe: number; seit: string | null }, eur: (n: number) => string, dat: (s: string) => string) =>
-  (o.anzahl ? `Bezahlt, noch nicht ausgezahlt: ${o.anzahl} Online-Zahlung${o.anzahl === 1 ? '' : 'en'}, ${eur(o.summe)}${o.seit ? `, älteste vom ${dat(o.seit)}` : ''}` : 'Alle Online-Zahlungen sind ausgezahlt');
+  (o.anzahl ? `Bezahlt, noch nicht ausgezahlt: ${o.anzahl} Zahlung${o.anzahl === 1 ? '' : 'en'}, ${eur(o.summe)}${o.seit ? `, älteste vom ${dat(o.seit)}` : ''}` : 'Alle Zahlungen sind ausgezahlt');
 /** Zeile „Rechnung“ im Buchungsdialog: „2026_167 · 1360 · 18,00 € · bezahlt“ */
 export const rechnungZeile = (r: BuchungRechnung, eur: (n: number) => string) =>
   ({ nr: r.rgnr, rest: [r.konto, eur(r.betrag), r.erstattung ? 'erstattet' : r.offen > 0 ? `offen ${eur(r.offen)}` : r.status === '6' ? 'ausgefallen' : 'bezahlt'].join(' · ') });

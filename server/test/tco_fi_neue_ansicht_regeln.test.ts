@@ -84,7 +84,7 @@ test('Online-Zahlungen: Filter „offen“, Ausgleich je Posten, Rechnungszeile 
   assert.deepEqual(filtern(l, 'offen', '', {}).map((z) => z.internenr), ['a']);
   assert.deepEqual(l.map(postenText), ['offen', 'ausgeglichen mit Beleg 0000000009', '']);
   const eur = (n: number) => `${n.toFixed(2).replace('.', ',')} €`;
-  assert.equal(offeneOnlineText({ anzahl: 2, summe: 28, seit: '2026-12-05' }, eur, (s) => s), 'Bezahlt, noch nicht ausgezahlt: 2 Online-Zahlungen, 28,00 €, älteste vom 2026-12-05');
+  assert.equal(offeneOnlineText({ anzahl: 2, summe: 28, seit: '2026-12-05' }, eur, (s) => s), 'Bezahlt, noch nicht ausgezahlt: 2 Zahlungen, 28,00 €, älteste vom 2026-12-05');
   const r = rechnungZeile({ rgnr: '2026_601', konto: '1360', betrag: 18, erstattung: false, offen: 0, status: '4', dok: 1 }, eur);
   assert.deepEqual([r.nr, r.rest], ['2026_601', '1360 · 18,00 € · bezahlt']);
 });

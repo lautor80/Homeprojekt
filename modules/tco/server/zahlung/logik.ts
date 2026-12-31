@@ -657,12 +657,12 @@ export const ausgabe = (z: Zeile): Ausgabe => ({
 });
 
 export async function liste(db: Db, f: { von: string; bis: string; status?: string | null }): Promise<Ausgabe[]> {
-  return (await db`select ${ZEILE(db)} from tco.oz_zahlungen where angelegt_am::date between ${f.von} and ${f.bis}
+  return (await db`select ${ZEILE(db)} from tco.oz_zahlungen where ziel <> 'KARTENLESER' and angelegt_am::date between ${f.von} and ${f.bis}
                     ${f.status === 'KLAEREN' ? db`and klaerung is not null and geklaert_am is null` : f.status ? db`and status = ${f.status}` : db``}
                     order by id desc limit 1000`).map(zeileAus).map(ausgabe);
 }
 /** alle Zahlversuche – für die Liste der App „Onlinezahlungen“ (zahlung/vorgaenge.ts) */
-export const alleLesen = async (db: Db): Promise<Ausgabe[]> => (await db`select ${ZEILE(db)} from tco.oz_zahlungen order by id desc`).map(zeileAus).map(ausgabe);
+export const alleLesen = async (db: Db): Promise<Ausgabe[]> => (await db`select ${ZEILE(db)} from tco.oz_zahlungen where ziel <> 'KARTENLESER' order by id desc`).map(zeileAus).map(ausgabe);
 export async function meineLesen(db: Db, benutzerId: string): Promise<Ausgabe[]> {
   return (await db`select ${ZEILE(db)} from tco.oz_zahlungen where benutzer_id = ${benutzerId} and status <> 'NEU' order by id desc limit 50`).map(zeileAus).map(ausgabe);
 }

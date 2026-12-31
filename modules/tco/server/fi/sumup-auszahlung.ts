@@ -2,7 +2,7 @@ import type { Db } from '../verein.js';
 import { addTage, dat } from '../format.js';
 import { kfKonto } from './kontenfindung-werte.js';
 import type { Position } from './buchen.js';
-import { ausgleichsPosten, einbuchungen, offenePosten, ozZuCodes } from './onlineposten.js';
+import { ausgleichsPosten, einbuchungen, offenePosten, ozZuCodes, verrechnungskonto } from './onlineposten.js';
 import { offeneVormerkungen } from './vormerkung.js';
 
 /**
@@ -13,7 +13,8 @@ import { offeneVormerkungen } from './vormerkung.js';
  * Auszahlung, deren Summe zur Gutschrift passt (Auszahlungstag bis 7 Tage vor dem Bankdatum), und belegt vor:
  *  - Zahlungen, die das Portal als Online-Zahlung kennt (Transaktionscode in tco.oz_zahlungen) → je Zahlung und Rechnung eine Zeile auf
  *    dem Verrechnungskonto 1360, die ihre Einbuchung ausgleicht (fi/onlineposten.ts). Fehlt die Einbuchung, holt das Buchen sie nach,
- *  - übrige Zahlungen (Kartenleser an der Theke) → Erlös Theke (Kontenfindung THEKE_KARTE, Vorgabe 8005),
+ *    Ebenso jede Zahlung am Kartenleser (seit 31.12.2026, fi/kartenleser.ts),
+ *  - übrige Zahlungen (Zahlungslinks, vor der Umstellung ausgezahlte Kartenzahlungen) → Erlös Theke (Kontenfindung THEKE_KARTE, Vorgabe 8005),
  *  - Gebühren → Kontenfindung SUMUP_GEBUEHR (Vorgabe 4970) als Abzug.
  * Abzüge (Erstattung, Rückbuchung …) einer bekannten Online-Zahlung stehen als eigene Zeile auf dem Verrechnungskonto – die Rücknahme
  * des Erlöses bucht das Portal getrennt davon; alle übrigen mindern den Theke-Anteil. Beide stehen im Hinweis.
@@ -28,6 +29,8 @@ export interface Aufteilung {
   onlineAbzugJe: { code: string; betrag: number }[];
 }
 
+/** höchster Gebührenanteil, den der Ersatz ohne Auszahlungsdaten als Gebühr durchgehen lässt */
+const GEBUEHR_HOECHSTENS = 0.05;
 const cent = (b: number) => Math.round(b * 100);
 const r2 = (b: number) => cent(b) / 100;
 
@@ -96,7 +99,9 @@ export async function sumupVorbelegung(db: Db, datum: string, betrag: number): P
     // reine Online-Auszahlung: keine Theke-Position mit 0 € (ließe sich nicht buchen); den Rest trägt dann die erste Online-Position
     if (!cent(a.theke) && positionen[1] && !positionen[1].abzug) positionen.shift();
     const onlAbzuege = r2(a.onlineAbzugJe.reduce((s, x) => s + x.betrag, 0)), sonstAbzuege = r2(a.abzuege - onlAbzuege);
-    const teile = [`Theke ${eur(a.theke)}`, a.online ? `online ${eur(a.online)}` : '', `Gebühren ${eur(a.gebuehr)}`, onlAbzuege ? `Erstattung online ${eur(onlAbzuege)}` : '',
+    // am Kartenleser bezahlt und schon eingebucht: gehört im Hinweis zur Theke, gebucht wird trotzdem auf dem Verrechnungskonto
+    const leser = r2(a.onlineJe.reduce((s, o) => s + (bekannt.get(o.code)!.ziel === 'KARTENLESER' ? o.brutto : 0), 0)), onl = r2(a.online - leser);
+    const teile = [leser + a.theke ? `Theke ${eur(r2(a.theke + leser))}` : '', onl ? `online ${eur(onl)}` : '', `Gebühren ${eur(a.gebuehr)}`, onlAbzuege ? `Erstattung ${eur(onlAbzuege)}` : '',
       sonstAbzuege ? `Abzüge ${eur(sonstAbzuege)} – bitte prüfen` : ''].filter(Boolean);
     if (nachholen.length) teile.push(`${nachholen.join(', ')} wird beim Buchen auf dem Verrechnungskonto nachgeholt`);
     if (offen.length) teile.push(`${offen.join(', ')} ist noch nicht als Erlös gebucht – bitte prüfen`);
@@ -112,20 +117,36 @@ export async function sumupVorbelegung(db: Db, datum: string, betrag: number): P
  * jede bis zum Vortag bezahlte und noch nicht ausgezahlte SumUp-Zahlung bekommt ihre eigene Zeile auf dem Verrechnungskonto.
  * Der Rest ist Theke (THEKE_KARTE), die Gebühr bleibt von Hand einzutragen. Ob die Zahlungen wirklich in dieser Auszahlung
  * stecken, weiß das Portal ohne Payouts-Daten nicht sicher – der Herkunftstext sagt „bitte prüfen“.
- * `null`: kein Online-Anteil bekannt oder er ist größer als die Gutschrift – dann bleibt die einfache Regel.
+ * Decken die offenen Zahlungen die ganze Gutschrift, ist der kleine Unterschied die Gebühr. Sind sie deutlich mehr, stehen nicht alle in
+ * dieser Auszahlung: Dann geht der Betrag als eine Zeile auf das Verrechnungskonto – nie auf den Erlös, der ist schon gebucht.
+ * `null`: keine offene Zahlung bekannt – dann bleibt die einfache Regel.
  */
 export async function sumupErsatz(db: Db, datum: string, betrag: number): Promise<{ positionen: Position[]; herkunft: string } | null> {
   const vortag = addTage(datum, -1);
   const offen = await offenePosten(db, 'SUMUP', vortag);
   const online = r2(offen.reduce((s, z) => s + z.betrag, 0));
-  if (!online || cent(online) > cent(betrag)) return null;
+  if (!online) return null;
+  const gebuehrKonto = (await kfKonto(db, 'SUMUP_GEBUEHR')) ?? '4970';
+  if (cent(online) >= cent(betrag)) {
+    const gebuehr = r2(online - betrag);
+    if (gebuehr > online * GEBUEHR_HOECHSTENS) {
+      return {
+        positionen: [{ gkonto: await verrechnungskonto(db, 'SUMUP'), betrag, text: 'SumUp Auszahlung', rgnr: null }, { gkonto: gebuehrKonto, betrag: 0, text: 'SumUp Gebühren', rgnr: null, abzug: true }],
+        herkunft: `Regel: SumUp-Auszahlung nicht gefunden – ${offen.length === 1 ? 'offen ist 1 Zahlung' : `offen sind ${offen.length} Zahlungen`} (${eur(online)}), mehr als die Gutschrift. Bitte zuerst „Von SumUp abholen“, sonst je Zahlung aufteilen`,
+      };
+    }
+    const positionen: Position[] = [];
+    for (const z of offen) positionen.push(...await ausgleichsPosten(db, z, z.betrag));
+    if (gebuehr) positionen.push({ gkonto: gebuehrKonto, betrag: gebuehr, text: 'SumUp Gebühren', rgnr: null, abzug: true });
+    return { positionen, herkunft: `Regel: SumUp-Auszahlung nicht gefunden – alle offenen Zahlungen bis ${dat(vortag)} (${eur(online)}), Rest Gebühren ${eur(gebuehr)}; bitte mit der SumUp-Auszahlung prüfen` };
+  }
   const theke = (await kfKonto(db, 'THEKE_KARTE')) ?? '8005';
   const positionen: Position[] = [{ gkonto: theke, betrag: r2(betrag - online), text: 'SumUp Kartenzahlungen Theke', rgnr: null }];
   for (const z of offen) positionen.push(...await ausgleichsPosten(db, z, z.betrag));
-  positionen.push({ gkonto: (await kfKonto(db, 'SUMUP_GEBUEHR')) ?? '4970', betrag: 0, text: 'SumUp Gebühren', rgnr: null, abzug: true });
+  positionen.push({ gkonto: gebuehrKonto, betrag: 0, text: 'SumUp Gebühren', rgnr: null, abzug: true });
   return {
     positionen,
-    herkunft: `Regel: SumUp-Auszahlung nicht gefunden – Online-Zahlungen bis ${dat(vortag)} (${eur(online)}) herausgerechnet, Rest Theke; bitte mit der SumUp-Auszahlung prüfen und Gebühren eintragen`,
+    herkunft: `Regel: SumUp-Auszahlung nicht gefunden – offene Zahlungen bis ${dat(vortag)} (${eur(online)}) herausgerechnet, Rest Theke; bitte mit der SumUp-Auszahlung prüfen und Gebühren eintragen`,
   };
 }
 

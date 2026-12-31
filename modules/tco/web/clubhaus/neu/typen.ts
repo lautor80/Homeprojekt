@@ -11,7 +11,7 @@ export interface Monat {
   eingang: { gesamt: number; karte: number; bar: number; sonst: number };
   offenMonat: number; vortrag: number; offen: number; abgelegt: number | null;
   sumup: null | {
-    da: boolean; hinweis: string | null; anzahl: number; ausgezahlt: number; gebucht: number; gebuehren: number;
+    da: boolean; hinweis: string | null; anzahl: number; /** alle Kartenzahlungen des Monats */ summe: number; ausgezahlt: number; gebucht: number; gebuehren: number;
     nurSumup: { anzahl: number; summe: number }; nurPortal: { anzahl: number; summe: number };
   };
   kasse: null | { letzter: null | { id: number; datum: string; differenz: number; abgabe: number; bestaetigt: boolean }; offen: number };
@@ -27,7 +27,7 @@ export interface Abgabe { id: number; datum: string; abgabe: number; differenz: 
 export interface Buchung { datum: string; text: string; betrag: number; gkonto: string; internenr: string; bar: boolean; sumup: boolean }
 export interface GeldeingangDaten {
   jahr: number; monat: number; konto: string; hinweis: string | null;
-  /** im Monat ausgezahlte Kartenzahlungen; klaeren: Klärfälle nach dem Tag der Zahlung */
+  /** Kartenzahlungen des Monats nach Zahltag; klaeren: Klärfälle nach dem Tag der Zahlung */
   karten: Karte[] | null; klaeren: Karte[] | null; auszahlungen: Auszahlung[] | null; bar: Abgabe[] | null; buchungen: Buchung[];
 }
 
