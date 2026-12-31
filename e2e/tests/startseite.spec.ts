@@ -98,6 +98,10 @@ test('Rechner: Kachel auf Kachel ziehen ergibt einen Ordner, Ausblenden per Rech
   await alsAdminAnmelden(page);
   const anordnung = (wert: object) => page.request.put('/api/auth/einstellungen/startseite.anordnung', { data: { wert }, headers: kopf });
   expect((await anordnung({})).status()).toBe(200);
+  // Abrufe der Kacheln zurückhalten und mitten im Tippen freigeben: Das Neuzeichnen darf den getippten Namen nicht markieren (31.12.2026)
+  let frei = () => {};
+  const tor = new Promise<void>((r) => { frei = r; });
+  await page.route('**/api/m/**', async (r) => { await tor; await r.continue().catch(() => undefined); });
   await page.goto('/');
   await expect(page.locator('.portal-home__greeting')).toBeVisible();
   const V = 'TC Oberthal/Vorstand';
@@ -112,7 +116,9 @@ test('Rechner: Kachel auf Kachel ziehen ergibt einen Ordner, Ausblenden per Rech
   await page.mouse.up();
   await expect(page.locator('.portal-ordner__name-feld')).toBeVisible();
   await page.keyboard.press('Control+a');
-  await page.keyboard.type('Planung');
+  await page.keyboard.type('Plan');
+  frei();
+  await page.keyboard.type('ung', { delay: 80 });
   await page.keyboard.press('Enter');
   const ordner = page.locator('.portal-ordner', { hasText: 'Planung' });
   await expect(ordner).toContainText('2 Apps');

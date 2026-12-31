@@ -16,6 +16,7 @@ const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { nurMitglied } = await import('../../modules/tco/web/kalender/nurMitglied.js');
+const { naechsteTermine } = await import('../../modules/tco/server/kalender/logik.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 function client() {
@@ -768,4 +769,42 @@ test('Ohne „Nur meine Gruppen“: Mitglieder sehen Termine anderer Gruppen nur
   const ohne = client();
   assert.equal((await ohne('POST', '/api/auth/login', { username: 'ohne', password: 'neues-passwort' })).status, 200);
   assert.deepEqual((await ohne('GET', `${K}?${zeitraum}&fremde=1`)).body.events, []);
+});
+
+test('In nuLiga gemeldete Spieler sehen das Medenspiel ohne Eintrag in der Gruppe und können zusagen, auch über die Familie', async () => {
+  const c = client(), b = client();
+  assert.equal((await c('POST', '/api/auth/login', { username: 'anna', password: 'neues-passwort' })).status, 200);
+  assert.equal((await b('POST', '/api/auth/login', { username: 'ben', password: 'neues-passwort' })).status, 200);
+  const KIND = '0000000591', benIdNr = 'NU-BEN';
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, eintritt, adrnrkih) values (${KIND}, 'Kim', 'Aufschlag', '2020-01-01', ${ANNA})`;
+  await sql`insert into tco.mitgliedera (adrnr, id_nr) values (${KIND}, 'NU-KIM')`;
+  await sql`update tco.mitgliedera set id_nr = ${benIdNr} where adrnr = ${BEN}`;
+  let r = await admin('POST', `${K}/pflege/gruppen`, { name: 'U15 Meldung', parent_id: null });
+  const u15 = r.body.id as number;
+  r = await admin('POST', K, { titel: 'Medenspiel U15', kategorie: 'MANNSCHAFT', beginn: tage(310), gruppen: [u15], anmeldung: true });
+  const e = r.body.id as number;
+  await sql`update tco.kal_events set nuliga_id = 'U15#1', nuliga_konkurrenz = 'Junioren U15', nuliga_nr = 1, nuliga_verein = 'TC Oberthal', nuliga_saison = 'Winter 2027' where id = ${e}`;
+  const [alt] = await sql`insert into tco.sb_meldelisten (saison, verein, konkurrenz) values ('Winter 2026', 'TC Oberthal', 'Junioren U15') returning id`;
+  await sql`insert into tco.sb_meldespieler (liste_id, rang, nachname, id_nr) values (${alt.id}, 1, 'Netz', ${benIdNr})`;
+  const zeitraum = `von=${tag(309)}&bis=${tag(311)}`;
+  const titel = async (x: typeof c) => (await x('GET', `${K}?${zeitraum}`)).body.events.map((ev: any) => ev.titel);
+  assert.deepEqual(await titel(c), [], 'ohne Meldung nicht sichtbar');
+
+  const [l] = await sql`insert into tco.sb_meldelisten (saison, verein, konkurrenz) values ('Winter 2027', 'TC Oberthal', 'Junioren U15') returning id`;
+  await sql`insert into tco.sb_meldespieler (liste_id, rang, nachname, id_nr) values (${l.id}, 1, 'Aufschlag', 'NU-KIM')`;
+  assert.deepEqual(await titel(c), ['Medenspiel U15'], 'Mutter sieht das Spiel des gemeldeten Kindes');
+  assert.deepEqual(await titel(b), [], 'Meldung einer anderen Saison zählt nicht');
+  r = await c('GET', `${K}/${e}`);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  assert.equal(r.body.event.fremd, false);
+  assert.deepEqual(r.body.event.familie.map((f: any) => f.adrnr), [KIND], 'nur das gemeldete Kind');
+  assert.equal((await c('GET', `${K}/${e}/helfer`)).status, 200);
+  assert.equal((await b('GET', `${K}/${e}/helfer`)).status, 404);
+  assert.equal((await b('POST', `${K}/${e}/rueckmeldung`, { status: 'ZUSAGE' })).status, 403);
+  assert.equal((await c('POST', `${K}/${e}/rueckmeldung-familie`, { dabei: [KIND] })).status, 200);
+  assert.deepEqual((await sql`select adrnr, status from tco.kal_anmeldungen where event_id = ${e}`).map((x) => [x.adrnr, x.status]), [[KIND, 'ZUSAGE']]);
+  assert.deepEqual((await admin('GET', `${K}/pflege/mitglieder?event=${e}`)).body.map((m: any) => m.adrnr), [KIND]);
+  // Startseite des gemeldeten Spielers selbst
+  await sql`insert into tco.sb_meldespieler (liste_id, rang, nachname, id_nr) values (${l.id}, 2, 'Netz', ${benIdNr})`;
+  assert.ok((await naechsteTermine(sql as never, BEN, 50)).some((t) => t.id === e));
 });
