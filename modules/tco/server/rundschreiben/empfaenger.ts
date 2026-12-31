@@ -25,6 +25,7 @@
  * Der Rechenteil (empfaengerErmitteln) kommt ohne Datenbank aus.
  */
 import type { Db } from '../verein.js';
+import { rundschreibenGesperrt, type RundschreibenSperre } from '../emailsperre.js';
 import { condense } from '../format.js';
 import { alterAm } from '../gruppen/alter.js';
 import { mitUntergruppen } from '../gruppen/logik.js';
@@ -347,6 +348,20 @@ export async function empfaengerLesen(db: Db, auswahl: Auswahl): Promise<Ergebni
   const inGruppen = new Set(ids.length
     ? (await db`select distinct adrnr from tco.kal_gruppe_mitglieder where gruppe_id = any(${ids})`).map((r) => r.adrnr as string) : []);
   return empfaengerErmitteln({ ...b, auswahl, inGruppen });
+}
+
+/**
+ * Empfänger eines Rundschreibens ohne die unzustellbaren Adressen: „empfaenger“ bekommen eine E-Mail, „gesperrt“ werden
+ * übersprungen, bis die Adresse geändert oder die Sperre aufgehoben ist.
+ */
+export async function empfaengerOhneGesperrte(db: Db, auswahl: Auswahl): Promise<Ergebnis & { gesperrt: (Empfaenger & RundschreibenSperre)[] }> {
+  const erg = await empfaengerLesen(db, auswahl);
+  const sperren = await rundschreibenGesperrt(db, erg.empfaenger.map((e) => e.email));
+  const sperre = (e: Empfaenger) => sperren.get(e.email.toLowerCase());
+  return {
+    ...erg, empfaenger: erg.empfaenger.filter((e) => !sperre(e)),
+    gesperrt: erg.empfaenger.flatMap((e) => { const s = sperre(e); return s ? [{ ...e, ...s }] : []; }),
+  };
 }
 
 /** aktuelle Adresse einzelner Personen (für „erneut senden“, wenn der Stamm inzwischen berichtigt wurde); null = keine */

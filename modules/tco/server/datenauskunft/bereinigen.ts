@@ -148,6 +148,11 @@ async function kontaktEntfernen(tx: Db, a: string, von: string) {
             where benutzer_id = any(${ids}::uuid[]) or zuid = (select nullif(zuid, '') from tco.mitgliedera where adrnr = ${a})`;
   await tx`delete from tco.registrierungen where benutzer_id = any(${ids}::uuid[])`;
   await tx`update core.users set active = false, email = null where id = any(${ids}::uuid[])`;
+  // Sperren zu Adressen, die niemand mehr hat
+  await tx`delete from tco.email_sperren s
+            where not exists (select 1 from tco.mitglieder m where s.adresse in (lower(btrim(m.email)), lower(btrim(m.emailkih))))
+              and not exists (select 1 from tco.kunden k where lower(btrim(k.email)) = s.adresse)
+              and not exists (select 1 from core.users u where lower(btrim(u.email)) = s.adresse)`;
   await tx`delete from core.sessions where user_id = any(${ids}::uuid[])`;
   await tx`delete from core.push_geraete where user_id = any(${ids}::uuid[])`;
   // Anmeldename = E-Mail-Adresse: auch der Name geht

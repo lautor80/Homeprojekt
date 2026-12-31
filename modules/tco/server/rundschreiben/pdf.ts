@@ -27,7 +27,7 @@ interface Kopf {
 }
 interface Zeile { namen: string; email: string | null; status: string; fehler: string | null; gesendet_am: string | null }
 
-const STATUS_TEXT: Record<string, string> = { OFFEN: 'offen', SENDET: 'in Arbeit', GESENDET: 'gesendet', FEHLER: 'Fehler', OHNE_MAIL: 'ohne E-Mail-Adresse' };
+const STATUS_TEXT: Record<string, string> = { OFFEN: 'offen', SENDET: 'in Arbeit', GESENDET: 'gesendet', FEHLER: 'Fehler', OHNE_MAIL: 'ohne E-Mail-Adresse', UNZUSTELLBAR: 'unzustellbar, übersprungen' };
 const zeit = (ts: string | null) => (ts ? new Date(ts).toLocaleString('de-DE', { timeZone: 'Europe/Berlin', dateStyle: 'medium', timeStyle: 'short' }) : '–');
 
 export const rundschreibenTitel = (k: Pick<Kopf, 'id' | 'betreff'>) => `Rundschreiben ${k.id} – ${k.betreff}`.slice(0, 120);
@@ -104,8 +104,9 @@ export function rundschreibenDrucken(v: Verein, k: Kopf, z: Zaehler, anhaenge: s
   };
   kennzahl(LEFT, 'Gesendet am', k.gesendet_am ? zeit(k.gesendet_am) : '–');
   kennzahl(78, 'E-Mails gesendet', `${z.gesendet} von ${z.gesamt}`);
-  kennzahl(118, 'Fehler', String(z.fehler));
-  kennzahl(142, 'ohne E-Mail-Adresse', String(z.ohne_mail));
+  kennzahl(110, 'Fehler', String(z.fehler));
+  kennzahl(126, 'unzustellbar', String(z.unzustellbar));
+  kennzahl(148, 'ohne E-Mail-Adresse', String(z.ohne_mail));
   d.y = 72;
 
   d.abschnitt('Nachricht');

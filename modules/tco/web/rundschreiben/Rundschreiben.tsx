@@ -34,7 +34,7 @@ import '../vorstand/vorstand.css';
 const RS = `${TCO}/rundschreiben`;
 
 type Status = 'ENTWURF' | 'VERSAND' | 'ANGEHALTEN' | 'FERTIG';
-interface Zaehler { gesamt: number; offen: number; gesendet: number; fehler: number; ohne_mail: number }
+interface Zaehler { gesamt: number; offen: number; gesendet: number; fehler: number; ohne_mail: number; unzustellbar: number }
 interface ListenZeile { id: number; betreff: string; status: Status; erstellt_von: string | null; geaendert_am: string; gesendet_am: string | null; gesendet_von: string | null; zaehler: Zaehler; geplant_am?: string | null; termine?: number }
 /** schluessel: öffentliche Adresse eines Bildes (nur Bilder) – für Bilder im Text */
 interface Anhang { id: number; dateiname: string; mime: string; groesse: number; schluessel: string | null }
@@ -63,7 +63,8 @@ interface Werte extends AuswahlWerte {
   veranstaltungen?: Karte[]; veranstaltungen_max?: number; portal?: boolean;
 }
 interface Pruefung {
-  empfaenger: { email: string; namen: string; anrede: string; personen: number; rolle: boolean; weg: string; weg_text: string; unzustellbar: string | null }[];
+  empfaenger: { email: string; namen: string; anrede: string; personen: number; rolle: boolean; weg: string; weg_text: string }[];
+  unzustellbar: { email: string; namen: string; grund: string; aufhebbar: boolean }[];
   ohne_mail: { adrnr: string; name: string; grund: string }[];
   anzahl: { personen: number; mails: number; ohne_mail: number; dubletten: number; ausgeschlossen: number; unzustellbar: number };
   beispiel: { an: string; namen: string; betreff: string; text: string; html: string } | null; mail: boolean; bilder_als_anhang?: boolean;
@@ -76,7 +77,7 @@ const STATUS: Record<Status, { text: string; state: 'None' | 'Information' | 'Po
 };
 const ZEILE: Record<string, { text: string; state: 'None' | 'Information' | 'Positive' | 'Critical' | 'Negative' }> = {
   OFFEN: { text: 'offen', state: 'None' }, SENDET: { text: 'wird gesendet', state: 'Information' }, GESENDET: { text: 'gesendet', state: 'Positive' },
-  FEHLER: { text: 'Fehler', state: 'Negative' }, OHNE_MAIL: { text: 'ohne E-Mail-Adresse', state: 'Critical' },
+  FEHLER: { text: 'Fehler', state: 'Negative' }, UNZUSTELLBAR: { text: 'unzustellbar', state: 'Critical' }, OHNE_MAIL: { text: 'ohne E-Mail-Adresse', state: 'Critical' },
 };
 const zeit = (ts: string | null | undefined) => (ts ? new Date(ts).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }) : '');
 const mb = (n: number) => (n < 1024 * 1024 ? `${n ? Math.max(1, Math.round(n / 1024)) : 0} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
@@ -160,6 +161,8 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [frage, setFrage] = useState<'senden' | 'loeschen' | null>(null);
+  /** unzustellbare Adresse, deren Sperre aufgehoben werden soll */
+  const [sperre, setSperre] = useState<string | null>(null);
   const datei = useRef<HTMLInputElement>(null);
   const bildDatei = useRef<HTMLInputElement>(null);
   const htmlDatei = useRef<HTMLInputElement>(null);
@@ -241,6 +244,14 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
       if (neu?.schluessel) editor.current?.bildEinfuegen(neu.id, `${RS}/bild/${neu.schluessel}`);
     } catch (e) { setError((e as Error).message); } finally { setBusy(false); if (bildDatei.current) bildDatei.current.value = ''; }
   }
+  /** unzustellbare Adresse ohne Mitglied wieder freigeben, danach neu prüfen */
+  async function sperreAufheben(adresse: string, grund: string) {
+    setError(null);
+    try {
+      toast((await api.post<{ text: string }>(`${RS}/sperre-aufheben`, { adresse, grund })).text);
+      await pruefen();
+    } catch (e) { setError((e as Error).message); }
+  }
   /** eigenes HTML setzen (bereinigt gespeichert) bzw. mit null entfernen */
   async function htmlSetzen(html: string | null) {
     setBusy(true); setError(null); setHtmlHinweis(null);
@@ -276,10 +287,9 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
       Header: 'Hinweis', id: 'hinweis', minWidth: 180,
       accessor: (r: Record<string, unknown>) => {
         const e = r as unknown as Pruefung['empfaenger'][number];
-        return [e.unzustellbar ? 'als unzustellbar vermerkt' : '', e.personen > 1 ? `${e.personen} Personen, eine E-Mail` : '', e.weg !== 'EIGEN' ? e.weg_text : ''].filter(Boolean).join(' · ');
+        return [e.personen > 1 ? `${e.personen} Personen, eine E-Mail` : '', e.weg !== 'EIGEN' ? e.weg_text : ''].filter(Boolean).join(' · ');
       },
-      Cell: ({ row, value }: Cell) => ((row.original as Pruefung['empfaenger'][number]).unzustellbar
-        ? <ObjectStatus state="Negative"><span title={(row.original as Pruefung['empfaenger'][number]).unzustellbar ?? ''}>{value}</span></ObjectStatus> : <span title={value}>{value}</span>),
+      Cell: ({ value }: Cell) => <span title={value}>{value}</span>,
     },
     {
       Header: 'Vorschau', id: 'vorschau', width: 110, disableSortBy: true, disableFilters: true,
@@ -406,8 +416,9 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
         {p && (
           <>
             <MessageStrip design={p.anzahl.mails ? 'Information' : 'Critical'} hideCloseButton style={{ marginBottom: '0.75rem' }}>
-              <b>{mehrzahl(p.anzahl.mails, 'E-Mail', 'E-Mails')}</b> für {mehrzahl(p.anzahl.personen - p.anzahl.ohne_mail, 'Person', 'Personen')}
+              <b>{mehrzahl(p.anzahl.mails, 'E-Mail', 'E-Mails')}</b> für {mehrzahl(p.empfaenger.reduce((n, e) => n + e.personen, 0), 'Person', 'Personen')}
               {' · '}{mehrzahl(p.anzahl.ohne_mail, 'Person', 'Personen')} ohne E-Mail-Adresse
+              {p.anzahl.unzustellbar ? ` · ${mehrzahl(p.anzahl.unzustellbar, 'unzustellbare Adresse', 'unzustellbare Adressen')} übersprungen` : ''}
               {p.anzahl.dubletten ? ` · ${mehrzahl(p.anzahl.dubletten, 'E-Mail', 'E-Mails')} weniger durch gemeinsame Adressen` : ''}
               {p.anzahl.ausgeschlossen ? ` · ${p.anzahl.ausgeschlossen} ausgeschlossen` : ''}
             </MessageStrip>
@@ -419,10 +430,17 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
                 {' '}{p.ohne_mail.map((o) => `${o.name}${o.grund === 'keine E-Mail-Adresse' ? '' : ` (${o.grund})`}`).join(', ')}
               </MessageStrip>
             )}
-            {p.anzahl.unzustellbar > 0 && (
+            {p.unzustellbar.length > 0 && (
               <MessageStrip design="Critical" hideCloseButton style={{ marginTop: '0.75rem' }}>
-                {mehrzahl(p.anzahl.unzustellbar, 'Adresse ist', 'Adressen sind')} im Mitgliederstamm als unzustellbar vermerkt – dorthin geht keine E-Mail, sie
-                {' '}erscheinen nach dem Versand unter „Fehler“. Adresse im Mitgliederstamm berichtigen oder den Vermerk dort aufheben.
+                <b>{mehrzahl(p.unzustellbar.length, 'unzustellbare Adresse wird', 'unzustellbare Adressen werden')} übersprungen</b>, bis die E-Mail-Adresse geändert ist:
+                <ul style={{ margin: '0.25rem 0 0', paddingLeft: '1.25rem' }}>
+                  {p.unzustellbar.map((u) => (
+                    <li key={u.email}>
+                      {u.namen} ({u.email}) – {u.grund}
+                      {u.aufhebbar && darf.senden && <>{' '}<Link onClick={() => setSperre(u.email)}>Sperre aufheben</Link></>}
+                    </li>
+                  ))}
+                </ul>
               </MessageStrip>
             )}
             {p.beispiel && (
@@ -502,8 +520,12 @@ function Entwurf({ id, darf, onGeaendert, onWeg, onKopie }: {
       <ConfirmDialog open={frage === 'senden'} title="Rundschreiben jetzt senden?" confirmText={`An ${mehrzahl(p?.anzahl.mails ?? 0, 'Adresse', 'Adressen')} senden`}
                      text={`„${k.betreff}“ geht an ${mehrzahl(p?.anzahl.mails ?? 0, 'E-Mail-Adresse', 'E-Mail-Adressen')} – jede Person erhält ihre eigene E-Mail.`
                        + `${p?.anzahl.ohne_mail ? ` ${mehrzahl(p.anzahl.ohne_mail, 'Person hat', 'Personen haben')} keine E-Mail-Adresse und wird bzw. werden nicht erreicht.` : ''}`
+                       + `${p?.anzahl.unzustellbar ? ` ${mehrzahl(p.anzahl.unzustellbar, 'unzustellbare Adresse wird', 'unzustellbare Adressen werden')} übersprungen.` : ''}`
                        + '\n\nDer Versand läuft im Hintergrund und lässt sich nicht zurückholen. Danach ist das Rundschreiben nicht mehr änderbar.'}
                      onCancel={() => setFrage(null)} onConfirm={() => { setFrage(null); senden(); }} />
+      <ConfirmDialog open={sperre !== null} askReason title="Sperre aufheben?" confirmText="Aufheben"
+                     text={`An ${sperre ?? ''} gehen wieder Rundschreiben. Bitte kurz begründen (z. B. „Postfach geht wieder“).`}
+                     onCancel={() => setSperre(null)} onConfirm={(grund) => { const adresse = sperre!; setSperre(null); sperreAufheben(adresse, grund); }} />
       <ConfirmDialog open={frage === 'loeschen'} danger title="Entwurf löschen?" confirmText="Löschen" text="Der Entwurf wird mit seinen Anhängen gelöscht."
                      onCancel={() => setFrage(null)} onConfirm={() => { setFrage(null); loeschen(); }} />
       {aushang && <AushangDialog id={id} betreff={k.betreff} karten={k.veranstaltung_karten ?? []} onClose={() => setAushang(false)} />}
@@ -565,7 +587,7 @@ function Protokoll({ id, darf, paperless, onGeaendert, onKopie }: {
   if (!k) return error ? <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip> : null;
   const z = k.zaehler;
   const erledigt = z.gesendet + z.fehler;
-  const nichtErreicht = z.fehler + z.ohne_mail;
+  const nichtErreicht = z.fehler + z.ohne_mail + z.unzustellbar;
   const ruht = k.status === 'FERTIG' || k.status === 'ANGEHALTEN';
   const sicht = filter ? zeilen.filter((x) => (filter === 'OFFEN' ? x.status === 'OFFEN' || x.status === 'SENDET' : x.status === filter)) : zeilen;
 
@@ -578,6 +600,7 @@ function Protokoll({ id, darf, paperless, onGeaendert, onKopie }: {
           <Attribute label="Gesendet am">{zeit(k.gesendet_am)}</Attribute>
           <Attribute label="E-Mails gesendet" strong>{`${z.gesendet} von ${z.gesamt}`}</Attribute>
           <Attribute label="Fehler">{z.fehler ? <ObjectStatus state="Negative">{z.fehler}</ObjectStatus> : '0'}</Attribute>
+          <Attribute label="Unzustellbar (übersprungen)">{z.unzustellbar ? <ObjectStatus state="Critical">{z.unzustellbar}</ObjectStatus> : '0'}</Attribute>
           <Attribute label="Ohne E-Mail-Adresse">{z.ohne_mail ? <ObjectStatus state="Critical">{z.ohne_mail}</ObjectStatus> : '0'}</Attribute>
           <Attribute label="Absender">{k.absender ?? 'Absender der Anwendung'}</Attribute>
           <Attribute label="Antworten an">{k.antwort_an ?? k.absender ?? ''}</Attribute>
@@ -622,6 +645,7 @@ function Protokoll({ id, darf, paperless, onGeaendert, onKopie }: {
                    <Option data-k="" selected={filter === ''}>Alle ({zeilen.length})</Option>
                    <Option data-k="GESENDET" selected={filter === 'GESENDET'}>Gesendet ({z.gesendet})</Option>
                    <Option data-k="FEHLER" selected={filter === 'FEHLER'}>Fehler ({z.fehler})</Option>
+                   <Option data-k="UNZUSTELLBAR" selected={filter === 'UNZUSTELLBAR'}>Unzustellbar ({z.unzustellbar})</Option>
                    <Option data-k="OHNE_MAIL" selected={filter === 'OHNE_MAIL'}>Ohne E-Mail-Adresse ({z.ohne_mail})</Option>
                    <Option data-k="OFFEN" selected={filter === 'OFFEN'}>Offen ({z.offen})</Option>
                  </Select>
@@ -643,8 +667,8 @@ function Protokoll({ id, darf, paperless, onGeaendert, onKopie }: {
       </Section>
 
       <ConfirmDialog open={erneut} title="Fehlgeschlagene erneut senden?" confirmText="Erneut senden"
-                     text={`${mehrzahl(nichtErreicht, 'Person wurde', 'Empfänger wurden')} nicht erreicht (${z.fehler} Fehler, ${z.ohne_mail} ohne E-Mail-Adresse). `
-                       + 'Gesendet wird nur an sie – mit der Adresse, die jetzt im Mitgliederstamm steht (berichtigte oder nachgetragene Adressen gelten). Wer das Rundschreiben schon bekommen hat, bekommt es nicht noch einmal.'}
+                     text={`${mehrzahl(nichtErreicht, 'Person wurde', 'Empfänger wurden')} nicht erreicht (${z.fehler} Fehler, ${z.unzustellbar} unzustellbar, ${z.ohne_mail} ohne E-Mail-Adresse). `
+                       + 'Gesendet wird nur an sie – mit der Adresse, die jetzt im Mitgliederstamm steht (berichtigte oder nachgetragene Adressen gelten). Wer das Rundschreiben schon bekommen hat, bekommt es nicht noch einmal; weiterhin unzustellbare Adressen werden übersprungen.'}
                      onCancel={() => setErneut(false)} onConfirm={() => { setErneut(false); aktion('erneut', {}); }} />
       {pdf && <PdfDialog url={`${RS}/${id}/pdf`} title={`Rundschreiben ${id}`} filename={`Rundschreiben_${id}.pdf`} onClose={() => setPdf(false)} />}
       {aushang && <AushangDialog id={id} betreff={k.betreff} karten={k.veranstaltung_karten ?? []} onClose={() => setAushang(false)} />}

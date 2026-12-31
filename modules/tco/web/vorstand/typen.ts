@@ -219,7 +219,7 @@ export interface ChecklistenSchritt {
 export interface EinladungStand {
   id: number; betreff: string; status: string; hinweis: string | null; geplant_am: string | null; geplant_von: string | null;
   gesendet_am: string | null; gesendet_von: string | null;
-  zaehler: { gesamt: number; gesendet: number; offen: number; fehler: number; ohne_mail: number } | null;
+  zaehler: { gesamt: number; gesendet: number; offen: number; fehler: number; ohne_mail: number; unzustellbar: number } | null;
 }
 export interface GvDaten {
   gv: boolean;

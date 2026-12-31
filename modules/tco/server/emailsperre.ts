@@ -9,6 +9,10 @@
  * Gesperrt ist die Adresse, nicht die Person: Wird die E-Mail-Adresse des Mitglieds geändert, entfällt der Vermerk von selbst
  * (Trigger in der Datenbank – gilt für jeden Schreibweg). Teilen sich mehrere Mitglieder eine Adresse (Familie), tragen alle den Vermerk.
  *
+ * Unzustellbare Adressen, die keinem Mitglied als eigene Adresse gehören, aber Rundschreiben bekommen (Kontoinhaber, Hallennutzer,
+ * Benutzerkonto), stehen in tco.email_sperren (Migration 288). Diese Sperre gilt nur für Rundschreiben (rundschreibenGesperrt);
+ * Rechnungen, Buchungsbestätigungen und Kennwort-Mails gehen weiter hinaus.
+ *
  * Andere Programme prüfen vorab mit emailUnzustellbar() (auch über kommunikation.ts erreichbar).
  */
 import { withChange } from '../../../server/src/db.js';
@@ -102,6 +106,15 @@ export async function emailUnzustellbarMelden(tx: Db, emails: string[], grund: s
               where adrnr = ${p.adrnr} and (email_unzustellbar_seit is null or email_unzustellbar_adresse is distinct from ${p.adresse})`;
     vermerkt.add(p.adresse);
   }
+  // Adressen von Kontoinhabern, Hallennutzern und Benutzerkonten: Sperre für Rundschreiben. Nicht im Ergebnis – andere E-Mails gehen dorthin weiter
+  if (liste.length) {
+    await tx`insert into tco.email_sperren (adresse, grund, quelle)
+             select a, ${kurz(grund)}, ${quelle === 'VERSAND' ? 'VERSAND' : 'RUECKLAEUFER'} from unnest(${liste}::text[]) as a
+              where exists (select 1 from tco.mitglieder m where lower(btrim(m.emailkih)) = a)
+                 or exists (select 1 from tco.kunden k where lower(btrim(k.email)) = a)
+                 or exists (select 1 from core.users u where lower(btrim(u.email)) = a)
+             on conflict (adresse) do nothing`;
+  }
   return [...vermerkt];
 }
 
@@ -128,7 +141,33 @@ export async function emailUnzustellbarAufheben(tx: Db, adrnr: string): Promise<
   const r = await tx`update tco.mitglieder
                         set email_unzustellbar_seit = null, email_unzustellbar_grund = null, email_unzustellbar_adresse = null, email_unzustellbar_quelle = null
                       where email_unzustellbar_seit is not null and (adrnr = ${adrnr} or email_unzustellbar_adresse = ${m.adresse})`;
+  await tx`delete from tco.email_sperren where adresse = ${m.adresse}`;
   return `Vermerk zurückgenommen – an ${m.adresse} wird wieder gesendet${r.count > 1 ? ` (auch bei ${r.count - 1} weiteren Person${r.count === 2 ? '' : 'en'} mit dieser Adresse)` : ''}.`;
+}
+
+export interface RundschreibenSperre {
+  grund: string;
+  /** true = steht nur in tco.email_sperren und wird in der App „Rundschreiben“ aufgehoben; sonst beim Mitglied */
+  aufhebbar: boolean;
+}
+/** Adressen (klein geschrieben), an die kein Rundschreiben geht: Vermerk am Mitglied oder Sperre in tco.email_sperren */
+export async function rundschreibenGesperrt(db: Db, emails: string[]): Promise<Map<string, RundschreibenSperre>> {
+  const liste = [...new Set(emails.map(klein).filter(Boolean))];
+  const out = new Map<string, RundschreibenSperre>();
+  if (!liste.length) return out;
+  for (const r of await db`select adresse, grund, to_char(seit at time zone 'Europe/Berlin', 'YYYY-MM-DD') as seit from tco.email_sperren where adresse = any(${liste}::text[])`) {
+    out.set(r.adresse as string, { grund: `als unzustellbar vermerkt (seit ${dat(r.seit as string)}${r.grund ? `: ${kurz(r.grund as string, 160)}` : ''})`, aufhebbar: true });
+  }
+  for (const [a, v] of await emailGesperrt(db, liste)) out.set(a, { grund: sperrText(v), aufhebbar: false });
+  return out;
+}
+
+/** Sperre einer Adresse ohne Mitglied aufheben (Adresse ist doch erreichbar) */
+export async function rundschreibenSperreAufheben(tx: Db, adresse: string): Promise<string> {
+  const a = klein(adresse);
+  const r = await tx`delete from tco.email_sperren where adresse = ${a}`;
+  if (!r.count) throw new BusinessError('Diese Adresse ist nicht (mehr) gesperrt.', 404);
+  return `Sperre aufgehoben – ${a} bekommt wieder Rundschreiben.`;
 }
 
 /** Text für Ergebnis und E-Mail-Protokoll des zentralen Versands: „E-Mail-Adresse x ist <Text>“ */
