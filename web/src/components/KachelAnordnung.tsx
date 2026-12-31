@@ -1,5 +1,5 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { Button, Dialog, Icon, Input, Menu, MenuItem } from '@ui5/webcomponents-react';
+import { Button, Dialog, Icon, Input, type InputDomRef, Menu, MenuItem } from '@ui5/webcomponents-react';
 import type { HomeTile, NavEntry } from '../platform';
 import { Tile, type TileStern } from './Tile';
 import { einstellung, einstellungSetzen, useEinstellung } from '../benutzerEinstellungen';
@@ -389,6 +389,14 @@ export function KachelFlaeche({ behaelter, gruppe, apps, kachel, oeffnen, anker,
 function OrdnerKachel({ name, apps, kachel, benennen, onBenannt, onOpen }: {
   name: string; apps: NavEntry[]; kachel: (e: NavEntry) => HomeTile; benennen: boolean; onBenannt: (name: string | null) => void; onOpen: () => void;
 }) {
+  // Name markieren, damit man gleich lostippt – nur einmal beim Öffnen: Als Ref-Funktion lief das bei jedem Neuzeichnen (z. B. wenn
+  // Kennzahlen eintreffen), markierte das schon Getippte, und der nächste Buchstabe überschrieb es („Planung“ → „ng“)
+  const feld = useRef<InputDomRef>(null);
+  useEffect(() => {
+    if (!benennen) return;
+    const n = requestAnimationFrame(() => { feld.current?.focus(); (feld.current as unknown as { nativeInput?: HTMLInputElement } | null)?.nativeInput?.select(); });
+    return () => cancelAnimationFrame(n);
+  }, [benennen]);
   const inhalt = (
     <>
       <div className="portal-ordner__mini" aria-hidden>
@@ -397,7 +405,7 @@ function OrdnerKachel({ name, apps, kachel, benennen, onBenannt, onOpen }: {
       <div>
         {benennen ? (
           <Input className="portal-ordner__name-feld" value={name} maxlength={ORDNERNAME_MAX} accessibleName="Name des Ordners"
-                 ref={(el) => { if (el) requestAnimationFrame(() => { (el as unknown as HTMLElement).focus(); (el as unknown as { nativeInput?: HTMLInputElement }).nativeInput?.select(); }); }}
+                 ref={feld}
                  onKeyDown={(e) => { if (e.key === 'Enter') onBenannt((e.target as unknown as { value: string }).value); if (e.key === 'Escape') onBenannt(null); }}
                  onChange={(e) => onBenannt((e.target as unknown as { value: string }).value)} />
         ) : (
