@@ -26,6 +26,8 @@ const STATUS_ADRESSE = /(?<![\d.])5\.(1\.(1|2|3|6|10)|4\.4)(?![\d.]*\d)/;
 const STATUS_ANDERER = /(?<![\d.])5\.[23567]\.\d{1,3}(?![\d.]*\d)/;
 /** sonstiger erweiterter Statuscode der Klasse 5 (5.0.0, 5.4.1 …): nur mit eindeutigem Text ein Adressfehler */
 const STATUS_UNBESTIMMT = /(?<![\d.])5\.\d{1,3}\.\d{1,3}(?![\d.]*\d)/;
+/** Ausnahmen davon mit eindeutigem Text: Outlook/Hotmail meldet unbekannte Postfächer als 5.5.0, Gmail stillgelegte Konten als 5.2.1 */
+const STATUS_ANDERER_ADRESSE = /(?<![\d.])5\.5\.0[ :-]+requested action not taken: mailbox unavailable|(?<![\d.])5\.2\.1(?![\d.]*\d).*\b(disabled|inactive|does not exist)\b/i;
 const STATUS_VORUEBERGEHEND = /(?<![\d.])4\.\d{1,3}\.\d{1,3}(?![\d.]*\d)|(^|[\s:(<\[])4[0-9]{2}[ -]/;
 const SMTP_ADRESSE = /(^|[\s:(<\[])55[013][ -]/;
 const TEXT_ADRESSE = new RegExp([
@@ -49,6 +51,7 @@ export function dauerhafterEmpfaengerfehler(fehler: string | null | undefined): 
   if (!t) return false;
   if (NIE.test(t)) return false;
   if (STATUS_ADRESSE.test(t)) return true;
+  if (STATUS_ANDERER_ADRESSE.test(t)) return true;
   if (STATUS_ANDERER.test(t)) return false;
   // nur vorübergehend (4xx / 4.x.x) und kein 550/551/553 daneben
   if (STATUS_VORUEBERGEHEND.test(t) && !SMTP_ADRESSE.test(t)) return false;

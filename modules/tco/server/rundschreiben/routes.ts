@@ -3,12 +3,12 @@ import { z } from 'zod';
 import { can, change, requireAuth } from '../../../../server/src/auth.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { DB, plAktiv, vereinLesen, type Db } from '../verein.js';
-import { emailGesperrt, mailSenden } from '../kommunikation.js';
-import { sperrText } from '../emailsperre.js';
+import { mailSenden } from '../kommunikation.js';
+import { rundschreibenSperreAufheben } from '../emailsperre.js';
 import { gruppenLesen } from '../gruppen/logik.js';
-import { ALTER, AUSWAHL_LEER, auswahlAus, auswahlWerte, einsetzen, empfaengerLesen, PLATZHALTER, WEG_TEXT, type Auswahl } from './empfaenger.js';
+import { ALTER, AUSWAHL_LEER, auswahlAus, auswahlWerte, einsetzen, PLATZHALTER, WEG_TEXT, type Auswahl } from './empfaenger.js';
 import {
-  ANWENDUNG, erneutVormerken, versandPlanen, nichtErreichtLesen, rundschreibenKopieren, terminEntfernen, terminHinzufuegen, termineLesen, versandAnhalten,
+  ANWENDUNG, empfaengerOhneGesperrte, erneutVormerken, versandPlanen, nichtErreichtLesen, rundschreibenKopieren, terminEntfernen, terminHinzufuegen, termineLesen, versandAnhalten,
   versandAusloesen, versandFortsetzen, versandStarten, ZAEHLER_LEER, zaehlerLesen,
 } from './versand.js';
 import { rundschreibenAblegen, rundschreibenPdf } from './pdf.js';
@@ -257,10 +257,7 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     const { fuer } = z.object({ fuer: z.string().optional() }).parse(req.query);
     const k = await kopfLesen(DB, id);
     const v = await vereinLesen();
-    const erg = await empfaengerLesen(DB, k.auswahl);
-    // Vorab zeigen, welche Adressen der zentrale Versand ablehnen wird (im Mitgliederstamm als unzustellbar vermerkt)
-    const sperren = await emailGesperrt(DB, erg.empfaenger.map((e) => e.email));
-    const gesperrt = (email: string) => { const s = sperren.get(email.toLowerCase()); return s ? sperrText(s) : null; };
+    const erg = await empfaengerOhneGesperrte(DB, k.auswahl);
     const bsp = erg.empfaenger.find((e) => e.email.toLowerCase() === (fuer ?? '').toLowerCase()) ?? erg.empfaenger[0] ?? null;
     // Vorschau der fertigen Mail: Bilder über den relativen Pfad, damit sie auch ohne eingerichtete Portal-Adresse erscheinen
     const teile = await mailTeileLesen(DB, id, k.html ? '' : k.text);
@@ -268,16 +265,24 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     const vorschauLayout = (betreff: string, text: string) => rundschreibenHtml(betreff, text, { verein: v.name, portal: teile.portal, bilder: teile.bilder, relativ: true, veranstaltungen: teile.veranstaltungen });
     const ohnePortal = !teile.portal && teile.bilder.size > 0;
     return {
-      empfaenger: erg.empfaenger.map((e) => ({ email: e.email, namen: e.namen, anrede: e.anrede, personen: e.adrnrs.length + e.benutzer.length, rolle: e.adrnrs.length === 0, weg: e.weg, weg_text: WEG_TEXT[e.weg], unzustellbar: gesperrt(e.email) })),
+      empfaenger: erg.empfaenger.map((e) => ({ email: e.email, namen: e.namen, anrede: e.anrede, personen: e.adrnrs.length + e.benutzer.length, rolle: e.adrnrs.length === 0, weg: e.weg, weg_text: WEG_TEXT[e.weg] })),
+      /** als unzustellbar vermerkt – werden übersprungen; aufhebbar = Sperre lässt sich hier aufheben, sonst beim Mitglied */
+      unzustellbar: erg.gesperrt.map((e) => ({ email: e.email, namen: e.namen, grund: e.grund, aufhebbar: e.aufhebbar })),
       ohne_mail: erg.ohneMail,
       anzahl: { personen: erg.personen, mails: erg.empfaenger.length, ohne_mail: erg.ohneMail.length, dubletten: erg.dubletten, ausgeschlossen: erg.ausgeschlossen,
-        unzustellbar: erg.empfaenger.filter((e) => gesperrt(e.email)).length },
+        unzustellbar: erg.gesperrt.length },
       beispiel: bsp ? { an: bsp.email, namen: bsp.namen, betreff: einsetzen(k.betreff, bsp, v.name), text: k.html ? htmlText(htmlEinsetzen(k.html, bsp, v.name)) : einsetzen(k.text, bsp, v.name),
         html: vorschau(einsetzen(k.betreff, bsp, v.name), einsetzen(k.text, bsp, v.name)) } : null,
       /** Bilder im Text, aber keine Portal-Adresse: sie gehen als Anhang mit */
       bilder_als_anhang: ohnePortal,
       mail: !!v.n8n_mail_url,
     };
+  });
+
+  /** Sperre einer unzustellbaren Adresse aufheben, die zu keinem Mitglied gehört (Hallennutzer, Benutzerkonto, Kontoinhaber) */
+  app.post('/rundschreiben/sperre-aufheben', senden, async (req) => {
+    const d = z.object({ adresse: z.string().trim().min(3).max(320), grund: z.string().trim().min(1, 'Bitte einen Grund angeben.').max(500) }).parse(req.body);
+    return { text: await change(req, (tx) => rundschreibenSperreAufheben(tx, d.adresse), { action: 'EMAIL_ERREICHBAR', reason: d.grund }) };
   });
 
   /** Testmail an die eigene Adresse – mit den Platzhalterwerten des ersten Empfängers und allen Anhängen */
@@ -289,7 +294,7 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     if (!k.betreff.trim() || !(k.html || k.text.trim())) throw new BusinessError('Bitte zuerst Betreff und Text eingeben und sichern.');
     const v = await vereinLesen();
     if (!v.n8n_mail_url) throw new BusinessError('Der Mailversand ist nicht eingerichtet (Administration → Schnittstellen → E-Mail).');
-    const erster = (await empfaengerLesen(DB, k.auswahl)).empfaenger[0];
+    const erster = (await empfaengerOhneGesperrte(DB, k.auswahl)).empfaenger[0];
     const werte = erster ?? { anrede: `Hallo ${benutzer(req)}`, vorname: benutzer(req), nachname: '' };
     const teile = await mailTeileLesen(DB, id, k.html ? '' : k.text);
     const betreff = `[Test] ${einsetzen(k.betreff, werte, v.name)}`;
@@ -382,7 +387,7 @@ export async function rundschreibenRoutes(app: FastifyInstance) {
     await kopfLesen(DB, id);
     const zeilen = await DB`select id::int as id, email, namen, cardinality(adrnrs) + cardinality(benutzer_ids) as personen, weg, status, fehler, versuche, gesendet_am::text as gesendet_am
                               from tco.rundschreiben_empfaenger where rundschreiben_id = ${id}
-                             order by case status when 'FEHLER' then 0 when 'OHNE_MAIL' then 1 when 'SENDET' then 2 when 'OFFEN' then 3 else 4 end, lower(namen), id`;
+                             order by case status when 'FEHLER' then 0 when 'UNZUSTELLBAR' then 1 when 'OHNE_MAIL' then 2 when 'SENDET' then 3 when 'OFFEN' then 4 else 5 end, lower(namen), id`;
     return { zeilen, zaehler: (await zaehlerLesen(DB, [id])).get(id) ?? ZAEHLER_LEER };
   });
 

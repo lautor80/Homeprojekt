@@ -21,6 +21,8 @@ test('Einstufung: dauerhafte Empfängerfehler', () => {
     'Status: 5.1.2 Diagnostic-Code: smtp; 554 5.1.2 Bad destination system address',
     'Status: 5.4.4 (unable to route: no mail hosts for domain)',
     'No such user here',
+    '550 5.5.0 Requested action not taken: mailbox unavailable (S2017062302). [XX1PEPF0000.eurprd05.prod.outlook.com]',
+    '550 5.2.1 The email account that you tried to reach is disabled',
     'Unrouteable address',
     'Host or domain name not found. Name service error for name=gibtsnicht.example type=MX: Host not found',
     'SMTP error from remote mail server after RCPT TO:<erika.muster@example.org>: 550-Requested action not taken: mailbox unavailable',
@@ -47,6 +49,7 @@ test('Einstufung: Konfigurations-, Absender- und vorübergehende Fehler setzen n
     '450 4.1.1 <weg@example.org>: Recipient address rejected: unverified address', '451 4.7.1 Greylisted, please try again later',
     '421 4.4.2 Connection dropped', '452 4.2.2 Mailbox full', 'Status: 4.4.1 Action: delayed',
     // dauerhaft, aber nicht die Adresse: Postfach voll, Spam, Größe, Richtlinie
+    '550 5.2.1 Mailbox temporarily disabled, try again later', '550 5.5.0 Bad sequence of commands',
     '552 5.2.2 Mailbox full', '550 5.2.2 <weg@example.org>: user is over quota', '550 5.7.1 Message rejected as spam by Content Filtering',
     '552 5.3.4 Message size exceeds fixed limit', '550 5.7.1 Service unavailable; client host blocked using Spamhaus',
     '550 5.7.26 Unauthenticated email is not accepted due to DMARC policy', '550 High probability of spam', '554 5.6.0 Message content rejected',

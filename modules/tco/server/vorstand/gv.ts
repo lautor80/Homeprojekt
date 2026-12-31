@@ -16,8 +16,8 @@ import type { Db } from '../verein.js';
 import { checklisteLesen, abhaken, type BezugSchritt, type Schritt } from '../checklisten/logik.js';
 import { cfgLesen as jubCfgLesen, ehrungAnlegen, personenLesen } from '../jubilaeen/logik.js';
 import { vereinsjubilaeen } from '../jubilaeen/regeln.js';
-import { AUSWAHL_LEER, empfaengerLesen, type Auswahl } from '../rundschreiben/empfaenger.js';
-import { versandAusloesen, versandPlanen, zaehlerLesen, type Ausloeser } from '../rundschreiben/versand.js';
+import { AUSWAHL_LEER, type Auswahl } from '../rundschreiben/empfaenger.js';
+import { empfaengerOhneGesperrte, versandAusloesen, versandPlanen, zaehlerLesen, type Ausloeser } from '../rundschreiben/versand.js';
 import { cfgLesen, sitzungFuerAenderung } from './logik.js';
 import {
   blockEinsetzen, ehrungsBlock, ehrungsZeitraum, einladungVorschlag, fristHinweis, istEhrungsTop, istGv, sitzungNr, TOP_EHRUNGEN,
@@ -241,7 +241,7 @@ export async function einladungSpeichern(tx: Db, id: number, b: EinladungEingabe
     rsId = Number(n.id);
     await tx`update tco.vs_sitzungen set einladung_rs_id = ${rsId}, geaendert_am = now(), geaendert_von = ${wer.name} where id = ${id}`;
   }
-  const erg = await empfaengerLesen(tx, auswahl);
+  const erg = await empfaengerOhneGesperrte(tx, auswahl);
   const cfg = await cfgLesen(tx);
   let hinweis: string | null = null;
   if (b.versand === 'SOFORT') {

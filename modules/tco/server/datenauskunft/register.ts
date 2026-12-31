@@ -826,6 +826,11 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'emailsperre', gruppe: G.komm, titel: 'Für Rundschreiben gesperrte E-Mail-Adresse', tabelle: 'tco.email_sperren', bezug: 'adresse', art: 'email',
+    sortierung: 't.id', hinweis: 'Die Adresse war unzustellbar; Rundschreiben gehen nicht mehr dorthin, bis sie geändert ist.',
+    felder: [{ spalte: 'adresse', titel: 'E-Mail' }, { spalte: 'seit', titel: 'Gesperrt seit', art: 'zeitpunkt' }, { spalte: 'grund', titel: 'Meldung des Mailservers' }],
+  },
+  {
     id: 'dokumenteneingang', gruppe: G.komm, titel: 'Dokumenteneingang: zugeordnete E-Mails', tabelle: 'tco.eing_vorgaenge', bezug: 'mitglied_adrnr', art: 'adrnr',
     sortierung: 't.datum', nurVerwaltung: true, hinweis: 'Eingegangene E-Mails, die dem Mitglied zugeordnet wurden – ohne Inhalt; vor der Herausgabe sichten.',
     felder: [

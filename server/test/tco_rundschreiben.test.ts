@@ -102,12 +102,12 @@ async function entwurf(auswahl: Partial<typeof ALLE>, betreff = 'Rundbrief', tex
   return id;
 }
 const vorschau = async (id: number) => (await admin('GET', `${R}/${id}/empfaenger`)).body as {
-  empfaenger: { email: string; namen: string; anrede: string; personen: number; weg: string; unzustellbar: string | null }[]; ohne_mail: { adrnr: string; name: string; grund: string }[];
+  empfaenger: { email: string; namen: string; anrede: string; personen: number; weg: string }[]; unzustellbar: { email: string; namen: string; grund: string; aufhebbar: boolean }[]; ohne_mail: { adrnr: string; name: string; grund: string }[];
   anzahl: { personen: number; mails: number; ohne_mail: number; dubletten: number; ausgeschlossen: number; unzustellbar: number }; beispiel: { an: string; betreff: string; text: string; html: string } | null; bilder_als_anhang: boolean;
 };
 const protokoll = async (id: number) => (await admin('GET', `${R}/${id}/protokoll`)).body as {
   zeilen: { id: number; email: string | null; namen: string; status: string; fehler: string | null; versuche: number }[];
-  zaehler: { gesamt: number; offen: number; gesendet: number; fehler: number; ohne_mail: number };
+  zaehler: { gesamt: number; offen: number; gesendet: number; fehler: number; ohne_mail: number; unzustellbar: number };
 };
 const status = async (id: number) => (await admin('GET', `${R}/${id}`)).body.status as string;
 
@@ -786,7 +786,7 @@ test('Versand: je Adresse genau eine E-Mail, nie mehrere Adressen in An/CC, Fehl
   assert.equal(klartext(mailAn('familie@rs.example')[0].text), 'Hallo Dora,\n\nkommt alle, Dora Volley!');
 
   let p = await protokoll(id);
-  assert.deepEqual(p.zaehler, { gesamt: 3, offen: 0, gesendet: 2, fehler: 1, ohne_mail: 1 });
+  assert.deepEqual(p.zaehler, { gesamt: 3, offen: 0, gesendet: 2, fehler: 1, ohne_mail: 1, unzustellbar: 0 });
   assert.deepEqual(p.zeilen.map((z) => [z.namen, z.status, z.fehler]), [
     ['Ben Netz', 'FEHLER', '451 Dienst nicht bereit'], ['Carl Linie', 'OHNE_MAIL', 'keine E-Mail-Adresse'],
     ['Anna Aufschlag', 'GESENDET', null], ['Dora Volley', 'GESENDET', null],
@@ -825,7 +825,7 @@ test('Versand: je Adresse genau eine E-Mail, nie mehrere Adressen in An/CC, Fehl
   for (const an of ['anna@rs.example', 'familie@rs.example', 'ben.neu@rs.example', 'carl@rs.example']) assert.equal(mailAn(an).length, 1, an);
   assert.equal(mailAn('ben@rs.example').length, 0);
   p = await protokoll(id);
-  assert.deepEqual(p.zaehler, { gesamt: 4, offen: 0, gesendet: 4, fehler: 0, ohne_mail: 0 });
+  assert.deepEqual(p.zaehler, { gesamt: 4, offen: 0, gesendet: 4, fehler: 0, ohne_mail: 0, unzustellbar: 0 });
   assert.equal(p.zeilen.find((z) => z.namen === 'Ben Netz')!.versuche, 2);
   // nichts mehr zu wiederholen
   assert.equal((await admin('POST', `${R}/${id}/erneut`, {})).status, 400);
@@ -851,7 +851,7 @@ test('Versand hält nach Fehlschlägen in Folge an und lässt sich fortsetzen; a
   let k = (await admin('GET', `${R}/${id}`)).body;
   assert.equal(k.status, 'ANGEHALTEN');
   assert.match(k.hinweis, new RegExp(`${ABBRUCH_NACH} E-Mails in Folge sind fehlgeschlagen`));
-  assert.deepEqual(k.zaehler, { gesamt: 6, offen: 1, gesendet: 0, fehler: 5, ohne_mail: 2 });
+  assert.deepEqual(k.zaehler, { gesamt: 6, offen: 1, gesendet: 0, fehler: 5, ohne_mail: 2, unzustellbar: 0 });
   assert.equal(mails.length, 0);
   // fortsetzen: der offene Empfänger geht hinaus, die fehlgeschlagenen erst mit „erneut senden“
   verhalten.http500 = false;
@@ -865,7 +865,7 @@ test('Versand hält nach Fehlschlägen in Folge an und lässt sich fortsetzen; a
   await versandWarten(id);
   k = (await admin('GET', `${R}/${id}`)).body;
   assert.equal(k.status, 'FERTIG');
-  assert.deepEqual(k.zaehler, { gesamt: 6, offen: 0, gesendet: 6, fehler: 0, ohne_mail: 2 });
+  assert.deepEqual(k.zaehler, { gesamt: 6, offen: 0, gesendet: 6, fehler: 0, ohne_mail: 2, unzustellbar: 0 });
   assert.equal(mails.length, 6);
   assert.equal(new Set(mails.map((m) => m.an.toLowerCase())).size, 6, 'jede Adresse genau einmal');
   assert.ok(mails.every((m) => m.antwort_an === 'antwort@tc-test.example'), 'eingestellte Antwortadresse');
@@ -936,37 +936,115 @@ test('Wiederaufnahme nach Neustart: Offene gehen weiter, die beim Abbruch bearbe
   const unklar = p.zeilen.find((z) => z.id === Number(zeilen[1].id))!;
   assert.equal(unklar.status, 'FEHLER');
   assert.equal(unklar.fehler, UNTERBROCHEN);
-  assert.deepEqual(p.zaehler, { gesamt: 6, offen: 0, gesendet: 5, fehler: 1, ohne_mail: 2 });
+  assert.deepEqual(p.zaehler, { gesamt: 6, offen: 0, gesendet: 5, fehler: 1, ohne_mail: 2, unzustellbar: 0 });
   // abgeschlossene Rundschreiben fasst die Wiederaufnahme nicht an
   assert.deepEqual(await versandWiederaufnehmen(), []);
   assert.equal(mails.length, 4);
   mails.length = 0;
 });
 
-test('Als unzustellbar vermerkte Adresse: schon in der Empfängerprüfung sichtbar, im Versand „nicht erreicht“ mit Grund, kein Anhalten', async () => {
-  const { emailUnzustellbarSetzen, emailUnzustellbarAufheben } = await import('../../modules/tco/server/emailsperre.js');
+test('Als unzustellbar vermerkte Adresse: wird übersprungen (kein Fehler), auch beim erneuten Senden, bis die Adresse geändert ist', async () => {
+  const { emailUnzustellbarSetzen } = await import('../../modules/tco/server/emailsperre.js');
   await sql.begin((tx) => emailUnzustellbarSetzen(tx as never, FRIDA, 'Rückläufer: Postfach gibt es nicht'));
   const id = await entwurf({ alle: false, dazu: [FRIDA, ANNA] }, 'Vermerk');
   const v = await vorschau(id);
-  assert.equal(v.anzahl.unzustellbar, 1);
-  assert.match(v.empfaenger.find((e) => e.email === 'frida@rs.example')!.unzustellbar!, /als unzustellbar vermerkt/);
-  assert.equal(v.empfaenger.find((e) => e.email === 'anna@rs.example')!.unzustellbar, null);
-  assert.equal((await admin('POST', `${R}/${id}/senden`, { mails: 2 })).status, 200);
+  assert.deepEqual([v.anzahl.unzustellbar, v.anzahl.mails, v.anzahl.personen], [1, 1, 2]);
+  assert.deepEqual(v.empfaenger.map((e) => e.email), ['anna@rs.example']);
+  assert.deepEqual([v.unzustellbar[0].email, v.unzustellbar[0].aufhebbar], ['frida@rs.example', false]);
+  assert.match(v.unzustellbar[0].grund, /als unzustellbar vermerkt/);
+  const r = await admin('POST', `${R}/${id}/senden`, { mails: 1 });
+  assert.deepEqual([r.status, r.body.mails, r.body.unzustellbar], [200, 1, 1], JSON.stringify(r.body));
   await versandWarten(id);
   assert.equal(await status(id), 'FERTIG');
   assert.deepEqual(mails.map((m) => m.an), ['anna@rs.example'], 'an die vermerkte Adresse geht nichts hinaus');
   let p = await protokoll(id);
   const frida = p.zeilen.find((z) => z.email === 'frida@rs.example')!;
-  assert.equal(frida.status, 'FEHLER');
-  assert.match(frida.fehler!, /als unzustellbar vermerkt/);
-  // Vermerk aufgehoben: erneut senden erreicht sie, Anna bekommt nichts doppelt
-  await sql.begin((tx) => emailUnzustellbarAufheben(tx as never, FRIDA));
+  assert.deepEqual([frida.status, frida.versuche], ['UNZUSTELLBAR', 0]);
+  assert.deepEqual(p.zaehler, { gesamt: 1, offen: 0, gesendet: 1, fehler: 0, ohne_mail: 0, unzustellbar: 1 });
+  assert.match((await admin('GET', `${R}/${id}/nicht-erreicht.csv`)).body, /frida@rs\.example.*unzustellbar/);
+  assert.equal((await admin('GET', `${R}/${id}/pdf`)).status, 200);
+  // erneut senden, Adresse unverändert: nichts geht hinaus
+  const e = await admin('POST', `${R}/${id}/erneut`, {});
+  assert.equal(e.status, 400);
+  assert.match(e.body.message, /weiterhin als unzustellbar/);
+  assert.equal(mails.length, 1);
+  // nur unzustellbare Empfänger: nicht sendbar
+  const nur = await entwurf({ alle: false, dazu: [FRIDA] }, 'Nur Frida');
+  assert.match((await admin('POST', `${R}/${nur}/senden`, { mails: 1 })).body.message, /unzustellbar/);
+  // Adresse geändert: Sperre löst sich von selbst, erneut senden erreicht sie, Anna bekommt nichts doppelt
+  await sql`update tco.mitglieder set email = 'frida.neu@rs.example' where adrnr = ${FRIDA}`;
+  assert.equal((await vorschau(nur)).anzahl.unzustellbar, 0);
   assert.equal((await admin('POST', `${R}/${id}/erneut`, {})).status, 200);
   await versandWarten(id);
   p = await protokoll(id);
-  assert.deepEqual(p.zaehler, { gesamt: 2, offen: 0, gesendet: 2, fehler: 0, ohne_mail: 0 });
-  assert.deepEqual(mails.map((m) => m.an).sort(), ['anna@rs.example', 'frida@rs.example']);
+  assert.deepEqual(p.zaehler, { gesamt: 2, offen: 0, gesendet: 2, fehler: 0, ohne_mail: 0, unzustellbar: 0 });
+  assert.deepEqual(mails.map((m) => m.an).sort(), ['anna@rs.example', 'frida.neu@rs.example']);
+  await sql`update tco.mitglieder set email = 'frida@rs.example' where adrnr = ${FRIDA}`;
   mails.length = 0;
+});
+
+test('Unzustellbare Adresse ohne eigenes Mitglied (Kontoinhaber): Rundschreiben gesperrt, andere E-Mails nicht; aufheben mit Grund', async () => {
+  const { mailUnzustellbar, mailGesperrt } = await import('../../modules/tco/server/emailsperre.js');
+  const [alt] = await sql`select email, emailkih from tco.mitglieder where adrnr = ${FRIDA}`;
+  await sql`update tco.mitglieder set email = null, emailkih = 'Konto@rs.example' where adrnr = ${FRIDA}`;
+  // erster Versand scheitert dauerhaft: Fehler, danach gesperrt
+  verhalten.fehler.set('konto@rs.example', '550 5.1.1 <konto@rs.example>: Recipient address rejected: User unknown');
+  const id = await entwurf({ alle: false, dazu: [FRIDA, ANNA] }, 'Konto');
+  assert.equal((await vorschau(id)).anzahl.mails, 2);
+  assert.equal((await admin('POST', `${R}/${id}/senden`, { mails: 2 })).status, 200);
+  await versandWarten(id);
+  assert.equal((await protokoll(id)).zaehler.fehler, 1);
+  verhalten.fehler.clear();
+  mails.length = 0;
+  const zwei = await entwurf({ alle: false, dazu: [FRIDA, ANNA] }, 'Konto 2');
+  const v = await vorschau(zwei);
+  assert.deepEqual(v.unzustellbar.map((u) => [u.email, u.aufhebbar]), [['Konto@rs.example', true]]);
+  assert.equal((await admin('POST', `${R}/${zwei}/senden`, { mails: 1 })).status, 200);
+  await versandWarten(zwei);
+  assert.deepEqual(mails.map((m) => m.an), ['anna@rs.example']);
+  assert.deepEqual(await mailGesperrt(['konto@rs.example']), [], 'Rechnungen usw. gehen weiter dorthin');
+  // aufheben: Grund Pflicht, danach wieder dabei
+  assert.equal((await admin('POST', `${R}/sperre-aufheben`, { adresse: 'konto@rs.example' })).status, 400);
+  assert.equal((await admin('POST', `${R}/sperre-aufheben`, { adresse: 'konto@rs.example', grund: 'Postfach geht wieder' })).status, 200);
+  assert.equal((await admin('POST', `${R}/sperre-aufheben`, { adresse: 'konto@rs.example', grund: 'noch einmal' })).status, 404);
+  assert.equal((await vorschau(await entwurf({ alle: false, dazu: [FRIDA] }))).anzahl.mails, 1);
+  // Rückläufer während des Versands: noch offene Zeile wird übersprungen; fremde Adressen werden nicht aufgenommen
+  const drei = await entwurf({ alle: false, dazu: [FRIDA, ANNA] }, 'Konto 3');
+  await sql.begin((tx) => versandAusloesen(tx as never, drei, { name: 'admin', email: null }, 2));
+  await mailUnzustellbar({ emails: ['konto@rs.example', 'fremd@rs.example'], grund: '550 5.1.1 User unknown', quelle: 'ruecklaeufer' });
+  assert.deepEqual((await sql`select adresse from tco.email_sperren`).map((r) => r.adresse), ['konto@rs.example']);
+  mails.length = 0;
+  await versandLauf(drei);
+  assert.deepEqual(mails.map((m) => m.an), ['anna@rs.example']);
+  assert.equal((await protokoll(drei)).zaehler.unzustellbar, 1);
+  // neue Adresse des Kontoinhabers: keine Sperre
+  await sql`update tco.mitglieder set emailkih = 'konto.neu@rs.example' where adrnr = ${FRIDA}`;
+  assert.equal((await vorschau(await entwurf({ alle: false, dazu: [FRIDA] }))).anzahl.unzustellbar, 0);
+  await sql`update tco.mitglieder set email = ${alt.email}, emailkih = ${alt.emailkih} where adrnr = ${FRIDA}`;
+  await sql`delete from tco.email_sperren`;
+  mails.length = 0;
+});
+
+test('Migration 288: frühere eindeutige Rückläufer werden nachgeholt, volle Postfächer und zurückgenommene Vermerke nicht', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const mig = await readFile(new URL('../../modules/tco/server/migrations/288_rundschreiben_email_sperren.sql', import.meta.url), 'utf8');
+  const rueck = async (an: string, grund: string) => {
+    const [p] = await sql`insert into core.mail_protokoll (status, an, betreff, anwendung) values ('gesendet', ${an}, 'Alt', 'TEST') returning id`;
+    await sql`insert into core.mail_antworten (protokoll_id, art, zeit, grund) values (${p.id}, 'unzustellbar', now() - interval '1 day', ${grund})`;
+  };
+  await sql`update tco.mitglieder set emailkih = 'alt@rs.example' where adrnr = ${CARL}`;
+  await rueck('Alt <Alt@rs.example>', 'Status: 5.1.1 550 5.1.1 User unknown');
+  await rueck('frida@rs.example', '550 5.5.0 Requested action not taken: mailbox unavailable');
+  await rueck('ben@rs.example', 'Status: 5.2.2 552 5.2.2 Mailbox full');
+  await rueck('anna@rs.example', 'Status: 5.1.1 550 5.1.1 User unknown');
+  await sql`insert into core.change_header (object_type, object_key, table_name, change_ind, action, username, tx_id) values ('MITGLIED', ${ANNA}, 'tco.mitglieder', 'U', 'EMAIL_ERREICHBAR', 'admin', 1)`;
+  await sql.begin((tx) => tx.unsafe(mig));
+  assert.deepEqual((await sql`select adresse from tco.email_sperren`).map((r) => r.adresse), ['alt@rs.example']);
+  assert.deepEqual((await sql`select adrnr from tco.mitglieder where email_unzustellbar_seit is not null`).map((r) => r.adrnr), [FRIDA]);
+  await sql`update tco.mitglieder set emailkih = null where adrnr = ${CARL}`;
+  await sql`update tco.mitglieder set email_unzustellbar_seit = null, email_unzustellbar_adresse = null, email_unzustellbar_grund = null, email_unzustellbar_quelle = null where adrnr = ${FRIDA}`;
+  await sql`delete from tco.email_sperren`;
+  await sql`delete from core.mail_protokoll where anwendung = 'TEST'`;
 });
 
 test('Funktionsschalter „Rundschreiben senden“: abgeschaltet hält ein laufender Versand an', async () => {
@@ -1057,7 +1135,7 @@ test('Rollen: Rundschreiben an Hallennutzer ohne Mitgliedschaft – Kundenstamm,
   assert.equal(mailAn('hanna@rs.example').length, 1);
   assert.equal(mails.length, 3);
   const p = await protokoll(id);
-  assert.deepEqual(p.zaehler, { gesamt: 3, offen: 0, gesendet: 3, fehler: 0, ohne_mail: 0 });
+  assert.deepEqual(p.zaehler, { gesamt: 3, offen: 0, gesendet: 3, fehler: 0, ohne_mail: 0, unzustellbar: 0 });
   mails.length = 0;
 });
 

@@ -178,7 +178,9 @@ nicht erreichbar, Anmeldung am Mailserver, alle 4xx-Antworten (vorübergehend), 
 (`5.7.x`), Postfach voll (`5.2.2`), Nachricht zu groß. Im Zweifel bleibt es ohne Vermerk.
 
 Vermerkt wird bei **allen Mitgliedern mit dieser Adresse** (Familie); Mitglieder ohne eigene Adresse werden über den EP3-Kundenstamm
-(gleicher Name) gefunden. Hallenkunden ohne Mitgliedssatz bekommen keinen Vermerk – ihr Rückläufer steht wie bisher im E-Mail-Protokoll.
+(gleicher Name) gefunden. Hallenkunden ohne Mitgliedssatz, Kontoinhaber und Benutzerkonten bekommen keinen Vermerk; ihre Adresse steht
+in `tco.email_sperren` und ist damit nur für Rundschreiben gesperrt (docs/tco/rundschreiben.md).
+Als „Adresse gibt es nicht“ zählen auch Outlook (`5.5.0 … mailbox unavailable`) und stillgelegte Konten (`5.2.1 … disabled`).
 Nennt die Fehlermeldung beim Senden keinen Empfänger und hatte die E-Mail mehrere, wird niemand vermerkt.
 
 **Rückläufer – was ausgewertet wird**

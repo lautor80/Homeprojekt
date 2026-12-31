@@ -14,15 +14,17 @@
  * Push: Ist am Rundschreiben „push“ gesetzt, bekommen nach dem Abschluss alle erreichten Empfänger mit Portal-Zugang einen
  * kurzen Hinweis aufs Handy (pushNachVersand) – ergänzend, die E-Mail bleibt der verlässliche Kanal.
  *
- * Jedes Ergebnis des zentralen Versands, das nicht „gesendet“ lautet (auch eine abgelehnte, als unzustellbar vermerkte
- * Adresse), gilt als „nicht erreicht“ – mit dem gelieferten Grund.
+ * Unzustellbare Adressen (emailsperre.ts) werden übersprungen (Stand UNZUSTELLBAR) – beim Auslösen, vor jeder einzelnen
+ * E-Mail und beim erneuten Senden –, bis die Adresse geändert oder die Sperre aufgehoben ist. Jedes andere Ergebnis des
+ * zentralen Versands, das nicht „gesendet“ lautet, gilt als „nicht erreicht“ – mit dem gelieferten Grund.
  */
 import { BusinessError } from '../../../../server/src/errors.js';
 import { withChange } from '../../../../server/src/db.js';
 import { appAktiv, funktionAktiv, modulId } from '../../../../server/src/funktionsschalter.js';
 import { DB, plAktiv, vereinLesen, type Db } from '../verein.js';
 import { mailSenden, type MailAnhang } from '../kommunikation.js';
-import { adressenLesen, auswahlAus, benutzerAdressenLesen, einsetzen, empfaengerLesen, type Empfaenger } from './empfaenger.js';
+import { rundschreibenGesperrt, type RundschreibenSperre } from '../emailsperre.js';
+import { adressenLesen, auswahlAus, benutzerAdressenLesen, einsetzen, empfaengerLesen, type Auswahl, type Empfaenger, type Ergebnis } from './empfaenger.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
 import { bildIds, bildIdsErsetzen } from '../vorstand/format.js';
 import { rundschreibenHtml, veranstaltungenAnhaengen, type Bild } from './html.js';
@@ -65,6 +67,20 @@ export const mailHtml = (betreff: string, text: string, t: MailTeile, verein: st
  */
 export function mailInhalt(rs: { betreff: string; text: string; html: string | null }, werte: Pick<Empfaenger, 'anrede' | 'vorname' | 'nachname'>, t: MailTeile, verein: string, betreff = einsetzen(rs.betreff, werte, verein)): string {
   return rs.html ? veranstaltungenAnhaengen(htmlEinsetzen(rs.html, werte, verein), t.veranstaltungen) : mailHtml(betreff, einsetzen(rs.text, werte, verein), t, verein);
+}
+
+/**
+ * Empfänger eines Rundschreibens ohne die unzustellbaren Adressen: „empfaenger“ bekommen eine E-Mail, „gesperrt“ werden
+ * übersprungen, bis die Adresse geändert oder die Sperre aufgehoben ist.
+ */
+export async function empfaengerOhneGesperrte(db: Db, auswahl: Auswahl): Promise<Ergebnis & { gesperrt: (Empfaenger & RundschreibenSperre)[] }> {
+  const erg = await empfaengerLesen(db, auswahl);
+  const sperren = await rundschreibenGesperrt(db, erg.empfaenger.map((e) => e.email));
+  const sperre = (e: Empfaenger) => sperren.get(e.email.toLowerCase());
+  return {
+    ...erg, empfaenger: erg.empfaenger.filter((e) => !sperre(e)),
+    gesperrt: erg.empfaenger.flatMap((e) => { const s = sperre(e); return s ? [{ ...e, ...s }] : []; }),
+  };
 }
 
 export const F_VERSAND = 'tco.rundschreiben.versand';
@@ -129,6 +145,12 @@ export async function versandLauf(id: number): Promise<void> {
       await abschliessen(id);
       return;
     }
+    // seit dem Auslösen als unzustellbar vermerkt (Rückläufer, von Hand): überspringen
+    const sperre = (await rundschreibenGesperrt(DB, [e.email as string])).get((e.email as string).toLowerCase());
+    if (sperre) {
+      await DB`update tco.rundschreiben_empfaenger set status = 'UNZUSTELLBAR', versuche = versuche - 1, fehler = ${sperre.grund} where id = ${e.id} and status = 'SENDET'`;
+      continue;
+    }
     let fehler: string | null = null;
     // eine als unzustellbar vermerkte Adresse ist kein Zeichen für einen gestörten Mailversand
     let stoerung = true;
@@ -147,7 +169,8 @@ export async function versandLauf(id: number): Promise<void> {
       });
       if (r.status !== 'gesendet') {
         fehler = r.fehler || r.hinweis || `Der Versand meldet „${r.status}“.`;
-        stoerung = !(r as { unzustellbar?: string[] }).unzustellbar?.length;
+        // (Adressen ohne Mitglied meldet der zentrale Versand nicht – sie stehen nach dem Fehler in der Sperrliste)
+        stoerung = !(r as { unzustellbar?: string[] }).unzustellbar?.length && !(await rundschreibenGesperrt(DB, [e.email as string])).size;
       }
     } catch (err) {
       fehler = (err as Error).message || 'Versand fehlgeschlagen';
@@ -326,7 +349,7 @@ export async function geplanteAusloesen(log?: { warn: (o: unknown, t: string) =>
         const wer = { name: (letzter.geplant_von as string) || 'system', email: (letzter.geplant_email as string) || null };
         const [rest] = await tx`select count(*)::int as n from tco.rundschreiben_termine where rundschreiben_id = ${id}`;
         const ziel = rest.n > 0 ? await rundschreibenKopieren(tx, id, wer.name, { terminAus: true }) : id;
-        const erg = await empfaengerLesen(tx, auswahlAus((await tx`select auswahl from tco.rundschreiben where id = ${ziel}`)[0]?.auswahl));
+        const erg = await empfaengerOhneGesperrte(tx, auswahlAus((await tx`select auswahl from tco.rundschreiben where id = ${ziel}`)[0]?.auswahl));
         await versandAusloesen(tx, ziel, wer, erg.empfaenger.length);
         if (ziel === id) await tx`update tco.rundschreiben set geplant_am = null, geplant_von = null, geplant_email = null where id = ${id}`;
         else await naechsterTerminSetzen(tx, id);
@@ -396,7 +419,7 @@ export async function versandPlanen(tx: Db, id: number, zeitpunkt: string | null
 export interface Ausloeser { name: string; email: string | null }
 
 /** Empfängerliste festschreiben und das Rundschreiben in den Versand geben; erwartet = Zahl der E-Mails aus der bestätigten Vorschau */
-export async function versandAusloesen(tx: Db, id: number, wer: Ausloeser, erwartet: number): Promise<{ mails: number; ohneMail: number }> {
+export async function versandAusloesen(tx: Db, id: number, wer: Ausloeser, erwartet: number): Promise<{ mails: number; ohneMail: number; unzustellbar: number }> {
   const [rs] = await tx`select betreff, text, html, auswahl, status from tco.rundschreiben where id = ${id} for update`;
   if (!rs) throw new BusinessError('Das Rundschreiben gibt es nicht (mehr).', 404);
   if (rs.status !== 'ENTWURF') throw new BusinessError('Dieses Rundschreiben wurde bereits gesendet.', 409);
@@ -404,13 +427,16 @@ export async function versandAusloesen(tx: Db, id: number, wer: Ausloeser, erwar
   if (!rs.html && !String(rs.text).trim()) throw new BusinessError('Bitte einen Text eingeben.');
   const v = await vereinLesen(tx);
   if (!v.n8n_mail_url) throw new BusinessError('Der Mailversand ist nicht eingerichtet (Administration → Schnittstellen → E-Mail).');
-  const erg = await empfaengerLesen(tx, auswahlAus(rs.auswahl));
+  const erg = await empfaengerOhneGesperrte(tx, auswahlAus(rs.auswahl));
+  if (!erg.empfaenger.length && erg.gesperrt.length) throw new BusinessError('Alle gewählten E-Mail-Adressen sind als unzustellbar vermerkt – bitte zuerst die Adressen berichtigen.');
   if (!erg.empfaenger.length) throw new BusinessError('Kein Empfänger mit E-Mail-Adresse – bitte die Empfängerauswahl prüfen.');
   if (erg.empfaenger.length !== erwartet) {
     throw new BusinessError(`Die Empfängerliste hat sich geändert (jetzt ${erg.empfaenger.length} statt ${erwartet} E-Mails) – bitte die Empfänger noch einmal prüfen.`, 409);
   }
+  const zeile = (e: Empfaenger, status: string, fehler: string | null) => ({ email: e.email, adrnrs: e.adrnrs, benutzer: e.benutzer, namen: e.namen, anrede: e.anrede, vorname: e.vorname, nachname: e.nachname, weg: e.weg as string, status, fehler });
   const zeilen = [
-    ...erg.empfaenger.map((e) => ({ email: e.email, adrnrs: e.adrnrs, benutzer: e.benutzer, namen: e.namen, anrede: e.anrede, vorname: e.vorname, nachname: e.nachname, weg: e.weg, status: 'OFFEN', fehler: null as string | null })),
+    ...erg.empfaenger.map((e) => zeile(e, 'OFFEN', null)),
+    ...erg.gesperrt.map((e) => zeile(e, 'UNZUSTELLBAR', e.grund)),
     ...erg.ohneMail.map((o) => {
       const [vorname, ...rest] = o.name.split(' ');
       return { email: null, adrnrs: o.adrnr ? [o.adrnr] : [], benutzer: o.benutzer ? [o.benutzer] : [], namen: o.name, anrede: `Hallo ${vorname}`, vorname, nachname: rest.join(' '), weg: '', status: 'OHNE_MAIL', fehler: o.grund };
@@ -426,7 +452,7 @@ export async function versandAusloesen(tx: Db, id: number, wer: Ausloeser, erwar
               set status = 'VERSAND', hinweis = null, gesendet_am = now(), gesendet_von = ${wer.name}, absender = ${wer.email},
                   absender_name = ${wer.email ? `${wer.name} | ${v.name}` : null}, geaendert_am = now(), geaendert_von = ${wer.name}
             where id = ${id}`;
-  return { mails: erg.empfaenger.length, ohneMail: erg.ohneMail.length };
+  return { mails: erg.empfaenger.length, ohneMail: erg.ohneMail.length, unzustellbar: erg.gesperrt.length };
 }
 
 /** angehaltenen Versand fortsetzen */
@@ -445,7 +471,7 @@ export async function versandAnhalten(tx: Db, id: number, wer: string): Promise<
 /**
  * Fehlgeschlagene Empfänger erneut zum Versand vormerken. Wurde die Adresse im Mitgliederstamm inzwischen berichtigt
  * oder nachgetragen, gilt die neue – auch für Personen, die beim ersten Versand keine Adresse hatten. Eine Adresse, die
- * in diesem Rundschreiben schon eine Zeile hat, bekommt keine zweite E-Mail.
+ * in diesem Rundschreiben schon eine Zeile hat, bekommt keine zweite E-Mail; wessen Adresse unzustellbar bleibt, wird übersprungen.
  */
 export async function erneutVormerken(tx: Db, id: number, nur?: number[]): Promise<{ vorgemerkt: number; nachgetragen: number }> {
   const [rs] = await tx`select status from tco.rundschreiben where id = ${id} for update`;
@@ -453,14 +479,22 @@ export async function erneutVormerken(tx: Db, id: number, nur?: number[]): Promi
   if (rs.status !== 'FERTIG' && rs.status !== 'ANGEHALTEN') throw new BusinessError('Erneut senden geht erst, wenn der Versand abgeschlossen oder angehalten ist.', 409);
   const alle = await tx`select id, email, adrnrs, benutzer_ids::text[] as benutzer, status from tco.rundschreiben_empfaenger where rundschreiben_id = ${id} order by id for update`;
   const vergeben = new Set(alle.filter((z) => z.email).map((z) => String(z.email).toLowerCase()));
-  const offen = alle.filter((z) => (z.status === 'FEHLER' || z.status === 'OHNE_MAIL') && (!nur || nur.includes(Number(z.id))));
+  const offen = alle.filter((z) => ['FEHLER', 'OHNE_MAIL', 'UNZUSTELLBAR'].includes(z.status as string) && (!nur || nur.includes(Number(z.id))));
   const aktuell = await adressenLesen(tx, [...new Set(offen.flatMap((z) => z.adrnrs as string[]))]);
   const konten = await benutzerAdressenLesen(tx, [...new Set(offen.flatMap((z) => (z.benutzer as string[] | null) ?? []))]);
-  let vorgemerkt = 0, nachgetragen = 0;
+  const sperren = await rundschreibenGesperrt(tx, [...offen.map((z) => (z.email as string | null) ?? ''), ...[...aktuell.values(), ...konten.values()].map((a) => a ?? '')]);
+  let vorgemerkt = 0, nachgetragen = 0, gesperrt = 0;
   for (const z of offen) {
     const neu = [...new Set([...(z.adrnrs as string[]).map((a) => aktuell.get(a) ?? ''), ...((z.benutzer as string[] | null) ?? []).map((b) => konten.get(b) ?? '')])];
     // nur übernehmen, wenn alle Personen der Zeile jetzt dieselbe, in diesem Rundschreiben noch nicht verwendete Adresse haben
     const adresse = neu.length === 1 && neu[0] && !vergeben.has(neu[0].toLowerCase()) ? neu[0] : null;
+    const ziel = adresse ?? (z.email as string | null);
+    const sperre = ziel ? sperren.get(ziel.toLowerCase()) : undefined;
+    if (sperre) {
+      gesperrt++;
+      if (z.email) await tx`update tco.rundschreiben_empfaenger set status = 'UNZUSTELLBAR', email = ${ziel}, fehler = ${sperre.grund} where id = ${z.id}`;
+      continue;
+    }
     if (z.status === 'OHNE_MAIL') {
       if (!adresse) continue;
       await tx`update tco.rundschreiben_empfaenger set email = ${adresse}, weg = ${(z.adrnrs as string[]).length ? 'EIGEN' : 'BENUTZER'}, status = 'OFFEN', fehler = null where id = ${z.id}`;
@@ -472,31 +506,32 @@ export async function erneutVormerken(tx: Db, id: number, nur?: number[]): Promi
     }
     vorgemerkt++;
   }
+  if (!vorgemerkt && gesperrt) throw new BusinessError('Die Adressen der nicht Erreichten sind weiterhin als unzustellbar vermerkt – bitte zuerst die E-Mail-Adressen berichtigen.');
   if (!vorgemerkt) throw new BusinessError('Es gibt keinen fehlgeschlagenen Empfänger zum erneuten Senden.');
   await tx`update tco.rundschreiben set status = 'VERSAND', hinweis = null, geaendert_am = now() where id = ${id}`;
   return { vorgemerkt, nachgetragen };
 }
 
 // ---------------------------------------------------------------- Protokoll
-export interface Zaehler { gesamt: number; offen: number; gesendet: number; fehler: number; ohne_mail: number }
+export interface Zaehler { gesamt: number; offen: number; gesendet: number; fehler: number; ohne_mail: number; unzustellbar: number }
 
 export async function zaehlerLesen(db: Db, ids: number[]): Promise<Map<number, Zaehler>> {
   const out = new Map<number, Zaehler>();
   if (!ids.length) return out;
   for (const r of await db`
-    select rundschreiben_id as id, count(*) filter (where status <> 'OHNE_MAIL')::int as gesamt, count(*) filter (where status in ('OFFEN', 'SENDET'))::int as offen,
+    select rundschreiben_id as id, count(*) filter (where status not in ('OHNE_MAIL', 'UNZUSTELLBAR'))::int as gesamt, count(*) filter (where status in ('OFFEN', 'SENDET'))::int as offen,
            count(*) filter (where status = 'GESENDET')::int as gesendet, count(*) filter (where status = 'FEHLER')::int as fehler,
-           count(*) filter (where status = 'OHNE_MAIL')::int as ohne_mail
+           count(*) filter (where status = 'OHNE_MAIL')::int as ohne_mail, count(*) filter (where status = 'UNZUSTELLBAR')::int as unzustellbar
       from tco.rundschreiben_empfaenger where rundschreiben_id = any(${ids}) group by rundschreiben_id`) {
-    out.set(Number(r.id), { gesamt: r.gesamt, offen: r.offen, gesendet: r.gesendet, fehler: r.fehler, ohne_mail: r.ohne_mail });
+    out.set(Number(r.id), { gesamt: r.gesamt, offen: r.offen, gesendet: r.gesendet, fehler: r.fehler, ohne_mail: r.ohne_mail, unzustellbar: r.unzustellbar });
   }
   return out;
 }
-export const ZAEHLER_LEER: Zaehler = { gesamt: 0, offen: 0, gesendet: 0, fehler: 0, ohne_mail: 0 };
+export const ZAEHLER_LEER: Zaehler = { gesamt: 0, offen: 0, gesendet: 0, fehler: 0, ohne_mail: 0, unzustellbar: 0 };
 
 export interface NichtErreicht { name: string; strasse: string; plz: string; ort: string; email: string; grund: string }
 
-/** Personen, die das Rundschreiben nicht per E-Mail erreicht hat (Fehler oder ohne Adresse) – mit Anschrift für Brief oder Aushang */
+/** Personen, die das Rundschreiben nicht per E-Mail erreicht hat (Fehler, unzustellbare oder keine Adresse) – mit Anschrift für Brief oder Aushang */
 export async function nichtErreichtLesen(db: Db, id: number): Promise<NichtErreicht[]> {
   // Mitglieder mit Anschrift aus dem Mitgliederstamm, Benutzer ohne Mitgliedschaft mit der aus dem Kundenstamm
   const rows = await db`
@@ -506,7 +541,7 @@ export async function nichtErreichtLesen(db: Db, id: number): Promise<NichtErrei
              case when e.status = 'OHNE_MAIL' then coalesce(e.fehler, 'keine E-Mail-Adresse') else coalesce(e.fehler, 'nicht gesendet') end as grund,
              lower(coalesce(m.nachname, '')) as s1, lower(coalesce(m.vorname, '')) as s2, a.adrnr as s3
         from tco.rundschreiben_empfaenger e cross join lateral unnest(e.adrnrs) as a(adrnr) left join tco.mitglieder m on m.adrnr = a.adrnr
-       where e.rundschreiben_id = ${id} and e.status in ('FEHLER', 'OHNE_MAIL')
+       where e.rundschreiben_id = ${id} and e.status in ('FEHLER', 'OHNE_MAIL', 'UNZUSTELLBAR')
       union all
       select coalesce(nullif(trim(concat_ws(' ', k.vorname, k.nachname)), ''), u.display_name, b.id::text), coalesce(k.strasse, ''), coalesce(k.plz, ''),
              coalesce(k.wohnort, ''), coalesce(e.email, ''),
@@ -514,7 +549,7 @@ export async function nichtErreichtLesen(db: Db, id: number): Promise<NichtErrei
              lower(coalesce(k.nachname, u.display_name, '')), lower(coalesce(k.vorname, '')), b.id::text
         from tco.rundschreiben_empfaenger e cross join lateral unnest(e.benutzer_ids) as b(id)
         left join core.users u on u.id = b.id left join tco.kunden k on k.benutzer_id = b.id
-       where e.rundschreiben_id = ${id} and e.status in ('FEHLER', 'OHNE_MAIL')
+       where e.rundschreiben_id = ${id} and e.status in ('FEHLER', 'OHNE_MAIL', 'UNZUSTELLBAR')
     ) x order by s1, s2, s3`;
   return rows.map((r) => ({ name: r.name as string, strasse: (r.strasse as string).trim(), plz: (r.plz as string).trim(), ort: (r.ort as string).trim(), email: r.email as string, grund: r.grund as string }));
 }

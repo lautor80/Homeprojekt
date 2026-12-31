@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 80
 apps: /tco/rundschreiben
 fuer: Vorstand
-stand: 2026-12-22
+stand: 2026-12-31
 ---
 Mit Rundschreiben schickst du E-Mails an alle Mitglieder, an einzelne Gruppen oder an Benutzerrollen wie die Hallennutzer – direkt aus dem Portal, sofort oder zu einem Termin, und mit Protokoll, wer sie bekommen hat.
 
@@ -71,12 +71,23 @@ Nicht alle lesen E-Mails. Mit **Aushang mit Anmeldeliste** (im Entwurf oben, bei
 
 ### 5. Empfänger prüfen und senden
 
-1. Klicke **Empfänger prüfen**. Die Zahlen zeigen, wie viele Personen erreicht werden, wie viele E-Mails hinausgehen und wer keine gültige Adresse hat.
-2. Die Liste zeigt **Empfänger**, **E-Mail-Adresse**, **Anrede** und **Hinweis** (z. B. unzustellbar, gemeinsame Adresse). **Vorschau** zeigt die fertige E-Mail für diese Person; darunter eine Vorschau für ein Beispiel.
+1. Klicke **Empfänger prüfen**. Die Zahlen zeigen, wie viele Personen erreicht werden, wie viele E-Mails hinausgehen und wer keine gültige Adresse hat. Unzustellbare Adressen stehen darunter mit Name und Grund; sie werden übersprungen (siehe „Unzustellbare Adressen“).
+2. Die Liste zeigt **Empfänger**, **E-Mail-Adresse**, **Anrede** und **Hinweis** (z. B. gemeinsame Adresse, Adresse des Zahlers). **Vorschau** zeigt die fertige E-Mail für diese Person; darunter eine Vorschau für ein Beispiel.
 3. Schick eine **Testmail an mich** und prüfe sie.
 4. **Senden** (mit Rückfrage „An n Adressen senden“) – oder unter **Oder später senden – Sendedatum** einen Zeitpunkt wählen und den Sendetermin anlegen. Mehrere Termine sind möglich, z. B. für eine Erinnerung; jeder lässt sich wieder entfernen.
 
 Senden darf, wer die Berechtigung „Rundschreiben senden“ hat.
+
+### Unzustellbare Adressen
+
+Kommt eine E-Mail zurück, weil es die Adresse nicht (mehr) gibt, bekommt sie kein Rundschreiben mehr. Das gilt für Mitglieder, Kontoinhaber, Hallennutzer und Benutzerkonten. Sobald die E-Mail-Adresse geändert ist, geht das nächste Rundschreiben von selbst wieder hin, du musst nichts freigeben.
+
+![Empfänger prüfen: oben die Zahl der E-Mails, darunter die übersprungenen unzustellbaren Adressen mit Name, Grund und „Sperre aufheben“ (erfundene Namen, Testdaten)](bilder/rundschreiben-unzustellbar.png)
+
+- **Wer fehlt?** Vor dem Senden zeigt **Empfänger prüfen** die Übersprungenen, danach das Versandprotokoll mit dem Status **unzustellbar**. **Nicht erreicht (CSV)** enthält sie mit Anschrift, so kannst du anrufen oder einen Brief schreiben.
+- **Adresse ändern:** Das Mitglied unter **Meine Daten** oder du in der App [Mitglieder](kapitel:tco-mitglieder). Danach erreicht **Fehlgeschlagene erneut senden** auch diese Personen.
+- **Adresse stimmt doch?** Beim Mitglied den Vermerk „unzustellbar“ zurücknehmen. Gehört die Adresse zu keinem Mitglied, steht in der Prüfung **Sperre aufheben**.
+- Ein volles Postfach oder eine kurze Störung sperrt niemanden.
 
 ```ablauf
 Vorstand: Rundschreiben verfassen
@@ -103,7 +114,7 @@ Kopf: Betreff, Nummer, wer gesendet hat. Knöpfe:
 
 Hatte das Rundschreiben Veranstaltungen verlinkt, stehen sie unter **Verlinkte Veranstaltungen**.
 
-Das **Versandprotokoll** zeigt je Empfänger **E-Mail-Adresse**, **Status** (offen, wird gesendet, gesendet, Fehler, ohne E-Mail-Adresse), **Grund**, **Gesendet** und **Versuche**; filtern nach Alle, Gesendet, Fehler, Ohne E-Mail-Adresse, Offen. Darunter die **Nachricht** mit Anhängen.
+Das **Versandprotokoll** zeigt je Empfänger **E-Mail-Adresse**, **Status** (offen, wird gesendet, gesendet, Fehler, unzustellbar, ohne E-Mail-Adresse), **Grund**, **Gesendet** und **Versuche**; filtern nach Alle, Gesendet, Fehler, Unzustellbar, Ohne E-Mail-Adresse, Offen. Darunter die **Nachricht** mit Anhängen.
 
 ## Funktionen im Einzelnen
 
@@ -146,6 +157,11 @@ Drei Rechte steuern die App (Administration → Rollen): **Rundschreiben ansehen
 - **Wer darf:** Recht *Rundschreiben verfassen* oder *Rundschreiben senden*.
 - **Danach:** Du siehst, wie viele Personen und E-Mails es werden, wer keine gültige Adresse hat und wie die E-Mail für diese Person aussieht. Es wird nichts gesendet.
 
+### Sperre aufheben
+- **So geht es:** **Empfänger prüfen**, bei der übersprungenen Adresse **Sperre aufheben** und kurz begründen. Der Link steht nur bei Adressen, die keinem Mitglied als eigene Adresse gehören; bei Mitgliedern nimmst du den Vermerk in der App Mitglieder zurück.
+- **Wer darf:** Recht *Rundschreiben senden*.
+- **Danach:** Die Adresse bekommt wieder Rundschreiben. Kommt erneut eine E-Mail zurück, wird sie wieder gesperrt.
+
 ### Testmail an mich
 - **So geht es:** Betreff und Text sichern, dann **Testmail an mich**.
 - **Wer darf:** Recht *Rundschreiben verfassen*.
@@ -179,7 +195,7 @@ Drei Rechte steuern die App (Administration → Rollen): **Rundschreiben ansehen
 ### Fehlgeschlagene erneut senden
 - **So geht es:** Beim gesendeten oder angehaltenen Rundschreiben **Fehlgeschlagene erneut senden**.
 - **Wer darf:** Recht *Rundschreiben senden*.
-- **Danach:** Alle Empfänger mit Fehler werden erneut beschickt. Wurde eine Adresse im Mitgliederstamm inzwischen berichtigt oder nachgetragen, gilt die neue, auch für Personen, die vorher keine hatten. Niemand bekommt die E-Mail doppelt.
+- **Danach:** Alle Empfänger mit Fehler werden erneut beschickt; wessen Adresse weiter unzustellbar ist, wird übersprungen. Wurde eine Adresse im Mitgliederstamm inzwischen berichtigt oder nachgetragen, gilt die neue, auch für Personen, die vorher keine hatten. Niemand bekommt die E-Mail doppelt.
 
 ### Ausdruck
 - **So geht es:** **Ausdruck**.

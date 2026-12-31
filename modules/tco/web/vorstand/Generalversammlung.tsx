@@ -70,7 +70,7 @@ export function SitzungZusatz({ s, onGeaendert }: { s: SitzungDetail; onGeaender
             {rs.geplant_am && <div>Versand am {zeit(rs.geplant_am)} Uhr{rs.geplant_von ? ` (geplant von ${rs.geplant_von})` : ''}</div>}
             {rs.gesendet_am && <div>gesendet {zeit(rs.gesendet_am)} Uhr{rs.gesendet_von ? ` von ${rs.gesendet_von}` : ''}</div>}
             {rs.zaehler && rs.zaehler.gesamt > 0 && (
-              <div className="portal-muted">{rs.zaehler.gesendet} gesendet · {rs.zaehler.offen} offen · {rs.zaehler.fehler} Fehler · {rs.zaehler.ohne_mail} ohne E-Mail-Adresse</div>
+              <div className="portal-muted">{rs.zaehler.gesendet} gesendet · {rs.zaehler.offen} offen · {rs.zaehler.fehler} Fehler · {rs.zaehler.ohne_mail} ohne E-Mail-Adresse{rs.zaehler.unzustellbar ? ` · ${rs.zaehler.unzustellbar} unzustellbar (übersprungen)` : ''}</div>
             )}
             {rs.hinweis && <MessageStrip design="Critical" hideCloseButton style={{ marginTop: '0.25rem' }}>{rs.hinweis}</MessageStrip>}
             <div style={{ marginTop: '0.25rem', display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
