@@ -28,12 +28,12 @@ interface Firma {
   paperless?: boolean;
 }
 interface Produkt { prod_key: string; text: string; preis: number; gueltig_bis: string | null; sort: number }
-interface MailText { art: 'T' | 'L' | 'R'; sprache: 'D' | 'E'; text: string }
+interface MailText { art: 'T' | 'L' | 'R' | 'U'; sprache: 'D' | 'E'; text: string }
 
 const WERTE_TITEL: Record<keyof Werte, string> = {
   FAHRZEUGTYP: 'Fahrzeugtypen', LADEGUT: 'Ladegut', LADEWEISE: 'Ladeweisen', PALETTENTAUSCH: 'Palettentausch',
 };
-const ART_TITEL = { T: 'Transportauftrag', L: 'Lieferschein', R: 'Rechnung' };
+const ART_TITEL = { T: 'Transportauftrag', L: 'Lieferschein', R: 'Rechnung', U: 'Erinnerung an Frachtführer' };
 
 /** Karten nebeneinander, auf schmalen Bildschirmen untereinander */
 const raster = (min: string) => ({ display: 'grid', gridTemplateColumns: `repeat(auto-fit, minmax(min(${min}, 100%), 1fr))`, gap: '0 1rem', alignItems: 'start' });
@@ -406,7 +406,8 @@ export function MailtexteTab() {
       <SperrHinweis s={sperre} />
       {error && <MessageStrip design="Negative" style={{ marginBottom: '1rem' }}>{error}</MessageStrip>}
       <MessageStrip hideCloseButton style={{ marginBottom: '1rem' }}>
-        Platzhalter: {'{ANREDE}'} (z. B. „Sehr geehrter Herr Müller“), {'{AUFTRAG}'}, {'{RECHNUNG}'}.
+        Platzhalter: {'{ANREDE}'} (z. B. „Sehr geehrter Herr Müller“), {'{AUFTRAG}'}, {'{RECHNUNG}'}; in der Erinnerung an
+        Frachtführer {'{ANREDE}'} und {'{TERMINE}'} (die heutigen Lade- und Entladetermine, je Fahrt eine Zeile).
         Deutsch wird verwendet, wenn der Empfänger in Deutschland sitzt, sonst Englisch.
       </MessageStrip>
       <div style={raster('26rem')}>

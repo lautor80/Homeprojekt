@@ -126,6 +126,12 @@ export const RECHNUNG_STANDARD: RechnungEinstellungen = { absender: '', bcc: '' 
  */
 export interface DatevEinstellungen { an: string; absender: string; modus: 'entwurf' | 'senden' }
 export const DATEV_STANDARD: DatevEinstellungen = { an: '', absender: '', modus: 'entwurf' };
+/**
+ * Erinnerung an die Frachtführer (erinnerung.ts): an welchen Tagen, als Entwurf oder direkt, aus welchem Postfach. Ohne Absender ruht
+ * sie – der Job läuft ohne angemeldeten Benutzer und hat deshalb kein eigenes Postfach.
+ */
+export interface ErinnerungEinstellungen { laden: boolean; entladen: boolean; modus: 'entwurf' | 'senden'; absender: string }
+export const ERINNERUNG_STANDARD: ErinnerungEinstellungen = { laden: true, entladen: true, modus: 'entwurf', absender: '' };
 /** Funktionsschalter „Versand: Absender-Postfach je Dokumentart und BCC“ (früher nur für Rechnungen) */
 export const F_RECHNUNG = 'transport.versand.rechnung';
 
@@ -175,10 +181,14 @@ const artSchema = z.object({
   absender: emailFeld('Absender').default(''), bcc: bccFeld.default(''),
 });
 const datevSchema = z.object({ an: emailFeld('DATEV-Upload-Adresse').default(''), absender: emailFeld('Absender (DATEV)').default(''), modus: z.enum(['entwurf', 'senden']).default('entwurf') });
+const erinnerungSchema = z.object({
+  laden: z.boolean().default(true), entladen: z.boolean().default(true), modus: z.enum(['entwurf', 'senden']).default('entwurf'),
+  absender: emailFeld('Absender (Erinnerung an Frachtführer)').default(''),
+});
 const versandSchema = z.object({ T: artSchema, L: artSchema, R: artSchema });
 
 /** Gespeicherte Werte über die Standardwerte legen – fehlende oder ungültige Felder fallen auf den Standard zurück */
-export function einstellungenMischen(eingang: unknown, versand: unknown, rechnung?: unknown): { eingang: EingangEinstellungen; versand: VersandEinstellungen; rechnung: RechnungEinstellungen; datev: DatevEinstellungen } {
+export function einstellungenMischen(eingang: unknown, versand: unknown, rechnung?: unknown, erinnerung?: unknown): { eingang: EingangEinstellungen; versand: VersandEinstellungen; rechnung: RechnungEinstellungen; datev: DatevEinstellungen; erinnerung: ErinnerungEinstellungen } {
   const e = { ...EINGANG_STANDARD, ...(typeof eingang === 'object' && eingang ? eingang : {}) };
   const ep = eingangSchema.safeParse(e);
   const rp = rechnungSchema.safeParse({ ...RECHNUNG_STANDARD, ...(typeof rechnung === 'object' && rechnung ? rechnung : {}) });
@@ -198,16 +208,17 @@ export function einstellungenMischen(eingang: unknown, versand: unknown, rechnun
   }
   const vp = versandSchema.safeParse(v);
   const versandOk = vp.success ? vp.data : VERSAND_STANDARD;
+  const ep2 = erinnerungSchema.safeParse(erinnerung ?? {});
   const dp = datevSchema.safeParse((versand as { datev?: unknown } | null)?.datev ?? {});
   return {
     eingang: ep.success ? ep.data : EINGANG_STANDARD, versand: versandOk, rechnung: { absender: versandOk.R.absender, bcc: versandOk.R.bcc },
-    datev: dp.success ? dp.data : DATEV_STANDARD,
+    datev: dp.success ? dp.data : DATEV_STANDARD, erinnerung: ep2.success ? ep2.data : ERINNERUNG_STANDARD,
   };
 }
 
 export async function workflowEinstellungen(): Promise<ReturnType<typeof einstellungenMischen>> {
-  const [r] = await sql`select eingang, versand, rechnung from transport.workflow_einstellungen where id = 1`;
-  return einstellungenMischen(r?.eingang, r?.versand, r?.rechnung);
+  const [r] = await sql`select eingang, versand, rechnung, erinnerung from transport.workflow_einstellungen where id = 1`;
+  return einstellungenMischen(r?.eingang, r?.versand, r?.rechnung, r?.erinnerung);
 }
 
 /** Absender und BCC je Dokumentart (leer = Postfach des Benutzers, kein BCC); alles leer bei ausgeschalteter Funktion F_RECHNUNG */
@@ -225,20 +236,35 @@ export async function rechnungsVersand(): Promise<{ absender: string | null; bcc
 
 /** Einstellungen der Mail-Workflows (Administration → Einstellungen → Euroflex → Mail-Workflows) */
 export async function mailworkflowRoutes(app: FastifyInstance, stammdaten: string) {
-  app.get('/workflow-einstellungen', { preHandler: requireAuth(stammdaten) }, async () => workflowEinstellungen());
+  app.get('/workflow-einstellungen', { preHandler: requireAuth(stammdaten) }, async () => {
+    const [j] = await sql`select eingeplant, plan from core.jobs where id = 'transport.erinnerung'`;
+    // Uhrzeit = Plan des Jobs: nur eine Stelle, ob hier oder unter Administration → System → Jobs geändert
+    return { ...await workflowEinstellungen(), erinnerungPlan: { eingeplant: !!j?.eingeplant, uhrzeit: (j?.plan as { uhrzeit?: string } | undefined)?.uhrzeit ?? null } };
+  });
 
   app.put('/workflow-einstellungen', { preHandler: requireAuth(stammdaten) }, async (req) => {
     // rechnung fehlt bei älteren Oberflächen: dann bleiben die gespeicherten Werte
     // rechnung (ältere Oberfläche): Absender/BCC der Rechnung, wenn versand.R sie nicht mitbringt
     const roh = req.body as { versand?: { R?: Record<string, unknown> } };
-    const b = z.object({ eingang: eingangSchema, versand: versandSchema, rechnung: rechnungSchema.optional(), datev: datevSchema.optional() }).parse(req.body);
+    const b = z.object({ eingang: eingangSchema, versand: versandSchema, rechnung: rechnungSchema.optional(), datev: datevSchema.optional(),
+      erinnerung: erinnerungSchema.optional(), erinnerungUhrzeit: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, 'Uhrzeit bitte als HH:MM angeben.').optional() }).parse(req.body);
     if (b.rechnung && !(roh.versand?.R && 'absender' in roh.versand.R)) b.versand.R = { ...b.versand.R, absender: b.rechnung.absender, bcc: b.rechnung.bcc };
     // datev fehlt bei älteren Oberflächen: gespeicherte Werte behalten
-    const versand = { ...b.versand, datev: b.datev ?? (await workflowEinstellungen()).datev };
+    const alt = await workflowEinstellungen();
+    const versand = { ...b.versand, datev: b.datev ?? alt.datev };
     const rechnung = { absender: b.versand.R.absender, bcc: b.versand.R.bcc };
     await change(req, async (tx) => {
       await tx`update transport.workflow_einstellungen set eingang = ${tx.json(b.eingang as never)}, versand = ${tx.json(versand as never)},
-                      rechnung = ${tx.json(rechnung as never)} where id = 1`;
+                      rechnung = ${tx.json(rechnung as never)}, erinnerung = ${tx.json((b.erinnerung ?? alt.erinnerung) as never)} where id = 1`;
+      if (b.erinnerungUhrzeit) {
+        const [j] = await tx`select eingeplant, plan from core.jobs where id = 'transport.erinnerung'`;
+        const plan = j?.plan as { art: string; uhrzeit?: string; wochentage?: number[] } | undefined;
+        if (plan?.uhrzeit !== b.erinnerungUhrzeit) {
+          // erst hier laden: jobs.ts kennt alle Module und damit auch dieses (Ringbezug)
+          const { planSetzen } = await import('../../../server/src/jobs.js');
+          await planSetzen(tx, 'transport.erinnerung', j?.eingeplant ?? true, { art: 'taeglich', uhrzeit: b.erinnerungUhrzeit, wochentage: plan?.wochentage ?? [] }, req.user?.username ?? 'system');
+        }
+      }
     });
     return { ok: true };
   });

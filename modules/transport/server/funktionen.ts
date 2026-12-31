@@ -93,6 +93,13 @@ export const TRANSPORT_FUNKTIONEN: FunktionDef[] = [
     hinweis: 'Abgeschaltet gehen alle E-Mails aus dem Postfach des Benutzers und ohne BCC hinaus.',
   },
   {
+    id: 'transport.erinnerung', app: 'Aufträge', text: 'Erinnerung an Frachtführer',
+    beschreibung: 'Täglich um 11:30 bittet das Portal jeden Frachtführer, der heute lädt oder entlädt, per E-Mail um ein kurzes Update. In der Auftragsliste und im Auftrag '
+      + 'lässt sich je Fahrt abhaken, ob die Rückmeldung da ist. Absender-Postfach, Uhrzeit und Entwurf oder Senden: Administration → Einstellungen → Euroflex → Mail-Workflows.',
+    routen: ['POST /erinnerungen', 'PUT /auftraege/:nr/fahrten/:pos/rueckmeldung/:art'],
+    hinweis: 'Abgeschaltet gehen keine Erinnerungen hinaus, und der Filter „Rückmeldung“ und seine Spalten fehlen; gespeicherte Rückmeldungen bleiben erhalten.',
+  },
+  {
     id: 'transport.eingang', app: 'Posteingang', text: 'Posteingang',
     beschreibung: 'App „Posteingang“: eingegangene E-Mails prüfen und am Auftrag ablegen.',
     permissions: ['transport.eingang:display', 'transport.eingang:edit'],

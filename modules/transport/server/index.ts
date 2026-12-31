@@ -13,6 +13,8 @@ import {
 } from './data.js';
 import { fahrtenBereinigen, routenSchluessel, unternehmerText, zusammenfuehrenPruefen, type Kandidat } from './fahrten.js';
 import { hakenNachziehen, hakenSchreiben } from './fahrtrechnung.js';
+import { ERINNERUNG_JOBS, erinnerungRoutes, F_ERINNERUNG, rueckmeldungenAuftrag, rueckmeldungenListe, rueckmeldungenNachziehen, rueckmeldungenUmziehen } from './erinnerung.js';
+import { letzteEntladung } from './erinnerung-logik.js';
 import { condense, heute, netto } from './format.js';
 import { abrechnungsStatus, ladeTermine } from './abrechnung.js';
 import { belegeJeAuftrag } from './belege.js';
@@ -104,6 +106,7 @@ const auftragSchema = z.object({
   steuerrelevant: z.boolean(),
   steuerbefreiung: z.enum(['RC', 'DRITTLAND']).nullish(),
   dok_fehlen: z.boolean(),
+  nicht_erinnern: z.boolean().optional(),
   kennzeichen: txt(20),
   fahrzeugtyp: txt(10),
   ladegut: txt(10),
@@ -121,6 +124,7 @@ const auftragSchema = z.object({
   fahrten: z.array(z.object({
     unternehmer: z.coerce.number().int().positive().nullish().transform((v) => v ?? null),
     kennzeichen: txt(20), fahrzeugtyp: txt(10), frachtpreis_vk: betragS, ladedatum: datum,
+    entladedatum: datum,
     /** bisherige Position der Fahrt (null = neu), damit der Haken „Rechnung da“ mitwandert; fehlt sie, gilt die Reihenfolge */
     posAlt: z.coerce.number().int().min(2).max(99).nullish(),
   })).max(30).optional(),
@@ -171,6 +175,7 @@ async function auftragSchreiben(tx: Tx, nr: string, d: AuftragInput, typ: 'F' | 
     steuerrelevant: d.steuerrelevant,
     steuerbefreiung: d.steuerrelevant ? null : d.steuerbefreiung ?? null,
     dok_fehlen: d.dok_fehlen,
+    ...(d.nicht_erinnern === undefined ? {} : { nicht_erinnern: d.nicht_erinnern }),
     kennzeichen: d.kennzeichen,
     fahrzeugtyp: d.fahrzeugtyp,
     ladegut: d.ladegut,
@@ -212,7 +217,9 @@ async function auftragSchreiben(tx: Tx, nr: string, d: AuftragInput, typ: 'F' | 
   if (typ === 'H' || d.fahrten !== undefined) {
     const eingabe = typ === 'H' ? [] : d.fahrten ?? [];
     const fahrten = fahrtenBereinigen(eingabe.map(({ posAlt: _posAlt, ...f }) => f));
-    await hakenNachziehen(tx, nr, eingabe.map((f, i) => (f.posAlt === undefined ? i + 2 : f.posAlt)));
+    const herkunft = eingabe.map((f, i) => (f.posAlt === undefined ? i + 2 : f.posAlt));
+    await hakenNachziehen(tx, nr, herkunft);
+    await rueckmeldungenNachziehen(tx, nr, herkunft);
     for (const f of fahrten) {
       if (f.unternehmer && !(await adresseLesen(f.unternehmer, tx))) throw new BusinessError(`Adresse ${f.unternehmer} existiert nicht.`);
     }
@@ -314,6 +321,7 @@ async function routes(app: FastifyInstance) {
     const [papiere, mailOffen] = offeneNrs.length
       ? await Promise.all([papiereJeAuftrag(offeneNrs), workflowEinstellungen().then((e) => auftraegeMitOffenerMail(e.eingang.schwelle))])
       : [null, null];
+    const rueckmeldungen = funktionAktiv(F_ERINNERUNG) ? await rueckmeldungenListe() : null;
     const tag = heute();
     return rows.map((r) => {
       const w = weitere.get(r.auftragsnr);
@@ -354,6 +362,7 @@ async function routes(app: FastifyInstance) {
         abgeschlossenAm: isoDate(r.abgeschlossen_am),
         abgeschlossenGrund: r.abgeschlossen_grund ?? null,
         dokFehlen: r.dok_fehlen,
+        ...(rueckmeldungen?.has(r.auftragsnr) ? { rueckmeldungen: rueckmeldungen.get(r.auftragsnr) } : {}),
         ...(termine ? { laden: termine.laden, entladen: termine.entladen } : {}),
         ...(belege ? { belege: belege.get(r.auftragsnr) ?? { eingang: 0, eigen: 0 } } : {}),
         ...(belege ? { bereit: bereitZurRechnung({ faktura: r.faktura, inKorrektur: !!r.faktura_reserviert, abgeschlossen: !!r.abgeschlossen_am, dokFehlen: !!r.dok_fehlen, alleRechnungenDa: fahrtenListe?.every((f) => f.rechnungDa) }, papiere?.get(r.auftragsnr), !!mailOffen?.has(r.auftragsnr)) } : {}),
@@ -372,7 +381,7 @@ async function routes(app: FastifyInstance) {
     const a = await auftragLesen(nr);
     // Holzträger: Produktliste ergänzen, falls noch keine Träger erfasst sind
     if (a.typ === 'H' && !a.traeger.length) a.traeger = await traegerVorschlag();
-    return a;
+    return { ...a, ...(funktionAktiv(F_ERINNERUNG) ? { rueckmeldungen: await rueckmeldungenAuftrag(nr) } : {}) };
   });
 
   /** Vorlage für einen neuen Auftrag (F = Fracht, H = Holzträger) – Nummer nur als Vorschau */
@@ -387,6 +396,7 @@ async function routes(app: FastifyInstance) {
       steuerrelevant: true,
       steuerbefreiung: null,
       dok_fehlen: false,
+      nicht_erinnern: false,
       kennzeichen: 'Bitte angeben',
       ladeweise: '001',
       fahrzeugtyp: '001',
@@ -510,9 +520,10 @@ async function routes(app: FastifyInstance) {
       for (const q of auftraege.filter((a) => quellen.includes(a.auftragsnr))) {
         // Fahrt 1 der Quelle (ihre Auftragsfelder, Ladedatum = Termin ihres ersten Stops) und ihre weiteren Fahrten
         const fahrten = [
-          { unternehmer: q.unternehmer, kennzeichen: q.kennzeichen, fahrzeugtyp: q.fahrzeugtyp, frachtpreis_vk: q.frachtpreis_vk, ladedatum: q.stops[0]?.datum ?? null },
-          ...q.fahrten.map((f) => ({ unternehmer: f.unternehmer, kennzeichen: f.kennzeichen, fahrzeugtyp: f.fahrzeugtyp, frachtpreis_vk: f.frachtpreis_vk, ladedatum: f.ladedatum })),
+          { unternehmer: q.unternehmer, kennzeichen: q.kennzeichen, fahrzeugtyp: q.fahrzeugtyp, frachtpreis_vk: q.frachtpreis_vk, ladedatum: q.stops[0]?.datum ?? null, entladedatum: q.stops[letzteEntladung(q.stops)]?.datum_e ?? null },
+          ...q.fahrten.map((f) => ({ unternehmer: f.unternehmer, kennzeichen: f.kennzeichen, fahrzeugtyp: f.fahrzeugtyp, frachtpreis_vk: f.frachtpreis_vk, ladedatum: f.ladedatum, entladedatum: f.entladedatum })),
         ];
+        await rueckmeldungenUmziehen(tx, q.auftragsnr, ziel, pos);
         for (const h of await haken(q)) await hakenSchreiben(tx, ziel, pos + h.pos, h.dokument, h.eingegangen_am);
         for (const f of fahrten) await tx`insert into transport.fahrten ${tx({ auftragsnr: ziel, pos: ++pos, ...f })}`;
         ek += q.frachtpreis_ek;
@@ -1017,6 +1028,7 @@ async function routes(app: FastifyInstance) {
   await eingangRoutes(app);
   await belegRoutes(app);
   await sammelversandRoutes(app);
+  await erinnerungRoutes(app, { display: P.display, edit: P.edit, versand: P.versand, versandSenden: P.versandSenden });
   /**
    * Vorschläge für die Stops (#Stop-Vorschläge): bekannte Lade- und Entladestellen aus allen Aufträgen, je Firma + Straße + PLZ/Ort
    * einmal (Schreibweise der jüngsten Verwendung), jüngste zuerst; dazu die häufigsten Zeitvorgaben. Gefiltert wird im Browser.
@@ -1244,7 +1256,7 @@ async function routes(app: FastifyInstance) {
     sql`select art, sprache, text from transport.mailtexte order by art, sprache`);
 
   app.put('/mailtexte', { preHandler: requireAuth(P.stammdaten) }, async (req) => {
-    const list = z.array(z.object({ art: z.enum(['T', 'L', 'R']), sprache: z.enum(['D', 'E']), text: z.string().max(10000) })).parse(req.body);
+    const list = z.array(z.object({ art: z.enum(['T', 'L', 'R', 'U']), sprache: z.enum(['D', 'E']), text: z.string().max(10000) })).parse(req.body);
     await change(req, async (tx) => {
       for (const t of list) {
         await tx`insert into transport.mailtexte ${tx(t)} on conflict (art, sprache) do update set text = excluded.text`;
@@ -1366,7 +1378,7 @@ const mod: ServerModule = {
   migrationsDir: path.join(APP_ROOT, 'modules', 'transport', 'server', 'migrations'),
   // Baum der Tabellenansicht (#641): Bereich und App wie in der Rollenpflege
   tabellenBereiche: [
-    { bereich: 'Euroflex', app: 'Aufträge', tabellen: ['auftr*', 'fahrt*', 'stops', 'traeger'] },
+    { bereich: 'Euroflex', app: 'Aufträge', tabellen: ['auftr*', 'fahrt*', 'rueckmeldungen', 'stops', 'traeger'] },
     { bereich: 'Euroflex', app: 'Kontakte', tabellen: ['adressen'] },
     { bereich: 'Euroflex', app: 'Posteingang', tabellen: ['eing_*', 'paperless_belege', 'beleg_profile'] },
     { bereich: 'Euroflex', app: 'Produkte und Wertelisten', tabellen: ['produkte', 'werte'] },
@@ -1417,6 +1429,7 @@ const mod: ServerModule = {
     { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'transport.kiverbrauch:display', text: 'Claude-Verbrauch von Euroflex ansehen: verbrauchte Tokens je API-Schlüssel, Modell und Tag (Administration → Einstellungen → Euroflex)' },
     { area: 'Einstellungen', app: 'Claude-Verbrauch', id: 'transport.kiverbrauch:edit', text: 'Claude-Verbrauch von Euroflex: Admin-Schlüssel von Anthropic und OpenAI und Auswahl der API-Schlüssel pflegen, Verbrauch jetzt abrufen' },
   ],
+  jobs: ERINNERUNG_JOBS,
   auditObjects: [
     { type: 'AUFTRAG', text: 'Auftrag', permission: P.display },
     { type: 'ADRESSE', text: 'Kontakt', permission: P.display },

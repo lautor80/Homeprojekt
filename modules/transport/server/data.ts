@@ -79,6 +79,8 @@ export interface Auftrag {
   /** ohne MwSt: RC = Reverse Charge, DRITTLAND = steuerfreier Transport in ein Drittland (#121); null = aus dem Land abgeleitet */
   steuerbefreiung: 'RC' | 'DRITTLAND' | null;
   dok_fehlen: boolean;
+  /** von der Erinnerung an die Frachtführer ausgenommen */
+  nicht_erinnern: boolean;
   leistungsdatum: string | null;
   /** ohne Rechnung abgeschlossen (ersetzt das frühere Ausbuchen mit 0 Euro); null = nicht abgeschlossen */
   abgeschlossen_am: string | null;
@@ -181,6 +183,7 @@ function mapAuftrag(r: Record<string, unknown>): Auftrag {
     steuerrelevant: !!r.steuerrelevant,
     steuerbefreiung: (r.steuerbefreiung as 'RC' | 'DRITTLAND' | null) ?? null,
     dok_fehlen: !!r.dok_fehlen,
+    nicht_erinnern: !!r.nicht_erinnern,
     leistungsdatum: isoDate(r.leistungsdatum),
     abgeschlossen_am: isoDate(r.abgeschlossen_am),
     abgeschlossen_grund: (r.abgeschlossen_grund as string | null) ?? null,
@@ -268,10 +271,10 @@ export async function auftragLesen(nr: string, db: Db = DB): Promise<AuftragKomp
   const s1 = stops.find((s) => s.pos === 1) ?? leererStop(1);
   const s2 = stops.find((s) => s.pos === 2) ?? leererStop(2);
   const fahrten: FahrtKomplett[] = [];
-  for (const f of await db`select pos, unternehmer, kennzeichen, fahrzeugtyp, frachtpreis_vk, ladedatum from transport.fahrten where auftragsnr = ${nr} order by pos`) {
+  for (const f of await db`select pos, unternehmer, kennzeichen, fahrzeugtyp, frachtpreis_vk, ladedatum, entladedatum from transport.fahrten where auftragsnr = ${nr} order by pos`) {
     fahrten.push({
       pos: Number(f.pos), unternehmer: (f.unternehmer as number) ?? null, kennzeichen: f.kennzeichen as string | null, fahrzeugtyp: f.fahrzeugtyp as string | null,
-      frachtpreis_vk: num(f.frachtpreis_vk), ladedatum: isoDate(f.ladedatum), unternehmerAdr: await adresseLesen((f.unternehmer as number) ?? null, db),
+      frachtpreis_vk: num(f.frachtpreis_vk), ladedatum: isoDate(f.ladedatum), entladedatum: isoDate(f.entladedatum), unternehmerAdr: await adresseLesen((f.unternehmer as number) ?? null, db),
     });
   }
   return {
