@@ -55,6 +55,8 @@ export interface Buchung {
 }
 export interface Person {
   kunde: string; name: string; offeneBuchungen: number; betragBuchungen: number;
+  /** davon schon gespielt, also abrechenbar */
+  gespielteBuchungen: number; betragGespielt: number;
   rechnungen: { rgnr_txt: string; status: string; betrag: number; offen: number; versendet: string | null; online?: OnlineZahlweg | null }[]; offenRechnungen: number; betrag: number; gruppe: string;
   probleme: Problem[]; vorkasseOffen?: number;
 }
