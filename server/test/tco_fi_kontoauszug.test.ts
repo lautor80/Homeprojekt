@@ -16,7 +16,7 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
-const { auszugLesen, zuordnen } = await import('../../modules/tco/server/fi/auszug-lesen.js');
+const { auszugLesen, mitJahr, zuordnen } = await import('../../modules/tco/server/fi/auszug-lesen.js');
 const { fotoAuszuegeLesen, ibanGueltig } = await import('../../modules/tco/server/fi/auszug-foto.js');
 const { luecken, auszugSpeichern, abgleichen, auszuegeZurBuchung, nachziehen } = await import('../../modules/tco/server/fi/auszug.js');
 const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
@@ -50,6 +50,21 @@ test('Lesen: Jahreswechsel, Blätter, Text ohne Bankverbindung, Entgelte mit Pos
   assert.deepEqual(a.zeilen.map((z) => [z.datum, z.betrag, z.blatt, z.gebuehr]), [['2025-12-31', -200, 1, false], ['2026-01-05', 12, 1, false], ['2026-01-05', 12, 2, false], ['2026-01-07', 90, 2, false], ['2026-01-08', -0.81, 2, true], ['2026-01-30', -4.3, 2, true]]);
   assert.deepEqual([a.zeilen[0].art, a.zeilen[0].text, a.zeilen[5].wert], ['SEPA-UEBERWEISUNG', 'Muster Gartenbau GmbH RE 4711 SecureGo plus', '2026-01-31']);
   assert.deepEqual(a.zeilen[5].posten, [{ text: 'Überweis. nicht bed.', anzahl: 14, betrag: -2.8 }, { text: 'Kontoführung Grundpreis', anzahl: null, betrag: -1.5 }]);
+});
+
+test('Lesen: Auszug über ein ganzes Jahr (Darlehen) – jede Zeile liegt im Zeitraum', () => {
+  const tage = ['30.01.', '27.02.', '17.03.', '30.06.', '31.07.', '30.11.', '30.12.'];
+  const text = [...kopf('1/2026', 1), '                                      alter Kontostand vom 30.12.2025                      1.000,00 S',
+    ...tage.flatMap((t) => zeile([t, t, 'Teilzahlung Darlehen', '10,00 H', []])),
+    '                                      neuer Kontostand vom 30.12.2026                        930,00 S'].join('\n');
+  const a = auszugLesen(text)!;
+  assert.equal(a.fehler, null);
+  const soll = ['2026-01-30', '2026-02-27', '2026-03-17', '2026-06-30', '2026-07-31', '2026-11-30', '2026-12-30'];
+  assert.deepEqual(a.zeilen.map((z) => [z.datum, z.wert]), soll.map((d) => [d, d]));
+  // knapp vor dem Zeitraum: der nächste Tag am Anfang, nicht am Ende; 29.02. nur im Schaltjahr
+  assert.equal(mitJahr('29.12.', '2026-06-30', '2025-12-30'), '2025-12-29');
+  assert.equal(mitJahr('29.02.', '2028-12-30', '2027-12-30'), '2028-02-29');
+  assert.equal(mitJahr('31.12.', '2026-01-02'), '2025-12-31');
 });
 
 test('Lesen: Summe muss aufgehen, Anlage muss zur Buchung passen, eine Rechnung ist kein Auszug', () => {

@@ -34,11 +34,16 @@ const BETRAG = String.raw`(\d{1,3}(?:\.\d{3})*,\d{2}) ([HS])`;
 const ZEILE = new RegExp(String.raw`^\s*(\d\d\.\d\d\.)\s+(\d\d\.\d\d\.)\s+(\S.*?)\s{2,}${BETRAG}\s*$`);
 const POSTEN = new RegExp(String.raw`^\s+(\S.*?)(?:\s{2,}(\d+))?\s+bis \d\d\.\d\d\.\s+${BETRAG}\s*$`);
 
-/** Jahr zu „TT.MM.“: der Tag, der am nächsten am Bezugstag liegt (Auszug über den Jahreswechsel) */
-export function mitJahr(tm: string, bezug: string): string {
-  const b = Date.parse(bezug), j = Number(bezug.slice(0, 4));
-  return [j - 1, j, j + 1].map((x) => `${x}-${tm.slice(3, 5)}-${tm.slice(0, 2)}`)
-    .sort((p, q) => Math.abs(Date.parse(p) - b) - Math.abs(Date.parse(q) - b))[0];
+/**
+ * Jahr zu „TT.MM.“: der Tag im Zeitraum `von` bis `bezug`, sonst der nächste daran; passt der Tag zweimal (Auszug über ein ganzes Jahr),
+ * gilt der spätere. Ohne `von` zählt nur der Abstand zum Bezugstag. Der Abstand zum Ende allein reicht nicht: Beim Jahresauszug des
+ * Darlehens lagen Januar bis Juni sonst im Folgejahr.
+ */
+export function mitJahr(tm: string, bezug: string, von = bezug): string {
+  const b = Date.parse(bezug), a = Math.min(Date.parse(von), b), j = Number(bezug.slice(0, 4));
+  const ausserhalb = (t: string) => Math.max(a - Date.parse(t), Date.parse(t) - b, 0);
+  return [j - 2, j - 1, j, j + 1].map((x) => `${x}-${tm.slice(3, 5)}-${tm.slice(0, 2)}`)
+    .sort((p, q) => ausserhalb(p) - ausserhalb(q) || Math.abs(Date.parse(p) - b) - Math.abs(Date.parse(q) - b))[0];
 }
 /** Bankverbindungen und technische Angaben gehören nicht in die Datenbank – zum Erkennen reichen Name und Zweck */
 export const kuerzen = (s: string) => s.replace(/\s+/g, ' ').replace(/\s*\b(EREF|MREF|CRED|IBAN|BIC|ABWA|TAN\d?):.*$/, '').replace(/\b[A-Z]{2}\d{2}(?: ?[0-9A-Z]{4}){3,}[0-9A-Z ]*/g, '').trim().slice(0, 300);
@@ -73,7 +78,7 @@ export function auszugLesen(text: string): Auszug | null {
       if (ende) continue;
       const m = ZEILE.exec(l);
       if (m) {
-        const datum = mitJahr(m[1], bis);
+        const datum = mitJahr(m[1], bis, von);
         zeilen.push({ pos: zeilen.length + 1, datum, wert: mitJahr(m[2], datum), betrag: vz(m[4], m[5]), art: m[3].replace(/\s*PN:\d+\s*$/, '').replace(/\s+/g, ' '), text: '', roh: '', blatt: i + 1, gebuehr: false, anlage: null, posten: null });
       } else if (zeilen.length && /^\s{12,}\S/.test(l) && !/Übertrag von Blatt|alter Kontostand|─/.test(l)) zeilen.at(-1)!.roh += ` ${l.trim()}`;
     }
