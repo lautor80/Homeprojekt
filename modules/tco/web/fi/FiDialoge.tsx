@@ -22,6 +22,7 @@ import { PortalTabelle } from '@core/components/ResponsiveTable';
 import { DIALOG_BREITE } from '@core/geraet';
 import { ScanKnopf, useAblage } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
+import { TKontoEinbettung } from './FiTKonten';
 import { auszugNr, auszugPdf, type BuchungAuszug } from './auszug';
 
 const portal = (n: React.ReactNode) => createPortal(n, document.body);
@@ -307,6 +308,7 @@ export function BelegeDialog({ internenr, rgnr, edit: darf, onClose, onChanged }
               {b?.projekt && <><br /><Label>Projekt: </Label>{b.projekt.id ? <Link href={`/tco/projekte?id=${b.projekt.id}`}>{b.projekt.bezeichnung}</Link> : <Text>{b.projekt.projektnr}</Text>}</>}
             </div>
           )}
+          {k && internenr && <TKontoEinbettung internenr={internenr} buchungstext={k.text} />}
           <List headerText="Paperless-Dokumente" noDataText="Keine Belege zugeordnet" selectionMode="Single"
                 onItemClick={(e) => setAkt(Number((e.detail.item as HTMLElement).dataset.id))}>
             {(b?.belege ?? []).map((id) => (
