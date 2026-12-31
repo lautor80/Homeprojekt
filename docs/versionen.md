@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 53 | 10 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 54 | 11 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 31.12.2026 · KW 53 · 53 Änderungen
+28.12.2026 – 31.12.2026 · KW 53 · 54 Änderungen
 
-Schwerpunkte: TC Oberthal 46 · Euroflex 6 · Portalbasis 1
+Schwerpunkte: TC Oberthal 47 · Euroflex 6 · Portalbasis 1
 
 ### TC Oberthal
 
@@ -77,6 +77,7 @@ Schwerpunkte: TC Oberthal 46 · Euroflex 6 · Portalbasis 1
 - 30.12.2026 [#1092](https://github.com/lautor80/Homeprojekt/pull/1092) fix(zahlung): Weg des Geldes zeigt sofort gebuchte Zahlungen in FI vor dem Vereinskonto
 - 31.12.2026 [#1098](https://github.com/lautor80/Homeprojekt/pull/1098) fix(fi): Clubhausabrechnung erneut lesen, ohne dass alles doppelt gilt; FI-Belegnummer statt interner Nummer
 - 31.12.2026 [#1102](https://github.com/lautor80/Homeprojekt/pull/1102) fix(halle): Kachel „Rechnungen verwalten“ zeigt nur Stunden bis heute
+- 31.12.2026 [#1118](https://github.com/lautor80/Homeprojekt/pull/1118) fix(fi): Kontoauszug über ein ganzes Jahr – Zeilen bekommen das Jahr aus dem Auszugszeitraum
 
 ### Euroflex
 
