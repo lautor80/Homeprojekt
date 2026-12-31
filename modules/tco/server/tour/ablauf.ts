@@ -11,6 +11,7 @@ import type { FormatId } from '../../web/tennis/logik/zaehlen.js';
 import { DB, type Db } from '../verein.js';
 import { echtesTennis } from './echt.js';
 import { forderungenWerten } from './forderung.js';
+import { gegnerMelden } from './melden.js';
 import { punkteStand } from './rangliste.js';
 import { CPU_NAMEN, berlinTag, berlinZeit, meldeschluss, nachSpiel, plusTage, tageZwischen, wocheVon } from './regeln.js';
 
@@ -24,6 +25,7 @@ import { CPU_NAMEN, berlinTag, berlinZeit, meldeschluss, nachSpiel, plusTage, ta
  *     Kraft und Form fortschreiben. Mit dem Finale ist das Turnier fertig. Auch das Spiel einer angenommenen Forderung
  *     (forderung.ts) ist ein solches Spiel – ohne Turnier: halbe Kraft, Form als Fleißpunkte, keine Ranglistenpunkte.
  *  4a. Forderungen: unbeantwortete verfallen lassen, Trainingspunkte gutschreiben, sobald das Ergebnis sichtbar ist.
+ *  4b. Feststehende Paarungen per Push melden (melden.ts) – je Spiel genau einmal, nie vor dem sichtbaren Ergebnis.
  *  5. Echtes Tennis gutschreiben (echt.ts) – je Spieler höchstens einmal am Tag.
  * Dazu der Taktikwechsel im laufenden Spiel (`planWechseln`): hängt den Wechsel an die eingefrorenen Eingaben, rechnet das
  * Spiel neu und ersetzt alles, was das erste Rechnen bewirkt hat. Er reiht sich in dieselbe Kette ein wie die Läufe.
@@ -360,6 +362,8 @@ async function schritte(jetzt: Date, opt: LaufOpt): Promise<LaufErgebnis> {
   const ausgelost = await auslosen(jetzt);
   const { gerechnet, fertig } = await spieleRechnen(jetzt, opt);
   await forderungenWerten(jetzt);
+  // Push ist Beigabe: Ein Fehler dabei hält den Lauf nicht auf (gemeldet wird dann beim nächsten Mal)
+  await gegnerMelden(jetzt).catch((e: unknown) => opt.log?.(`Push zum nächsten Gegner nicht möglich: ${e instanceof Error ? e.message : String(e)}`));
   // zuletzt: Ein Fehler in einer fremden Quelle (Buchungen, Spielberichte) hält die Turniere nicht auf
   const echt = (await echtesTennis(jetzt)).gutschriften;
   if (opt.log && (angelegt || ausgelost || gerechnet || echt)) opt.log(`${angelegt} Turnier(e) angelegt, ${ausgelost} ausgelost, ${gerechnet} Spiel(e) gerechnet, ${fertig} Turnier(e) beendet, ${echt} Gutschrift(en) aus echtem Tennis.`);

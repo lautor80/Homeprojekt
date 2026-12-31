@@ -7,6 +7,7 @@ import { ALLE_WERTE, COACH_IDS, ECHT_WOCHE, FORDERUNG, coachesFrei, trainingWoch
 import { anstossen, einfrieren, kraftAm, planVorSpiel, planWechseln, uhr } from './ablauf.js';
 import { echtLesen } from './echt.js';
 import { ablehnen, absagen, annehmen, fordern, forderungStand, forderungenLesen, forderungenPflege, forderungenWerten, zurueckziehen } from './forderung.js';
+import { annahmeMelden } from './melden.js';
 import { profilLesen, vorbereitungLesen, type Vorbereitung } from './profil.js';
 import { kurven, rangliste } from './rangliste.js';
 import { FELD_MAX, PLAN_IDS, P_TOUR, SPIEL_MINUTEN, berlinTag, meldeschluss, plusTage, spielerSchema, wocheVon } from './regeln.js';
@@ -257,6 +258,7 @@ export async function tourRoutes(app: FastifyInstance) {
   app.post('/tour/forderung/:id/annehmen', recht, async (req) => {
     const { id } = pId.parse(req.params), b = planBody.parse(req.body), s = await ichSpieler(req), jetzt = uhr();
     const r = await trans((tx) => annehmen(tx, s.id, id, b.plan, jetzt));
+    await annahmeMelden(r.spiel).catch(() => undefined);   // Push ist Beigabe – die Forderung ist angenommen
     return { ok: true, spiel: r.spiel, termin: r.termin.toISOString() };
   });
   app.post('/tour/forderung/:id/ablehnen', recht, async (req) => {

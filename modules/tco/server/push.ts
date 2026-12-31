@@ -9,6 +9,7 @@
  *  - Geburtstage und Jubiläen: der Glückwunsch des Vereins – an das Mitglied selbst, zusätzlich zur E-Mail bzw. statt ihrer,
  *    wenn keine E-Mail-Adresse hinterlegt ist (jubilaeen/gruss.ts).
  *  - Platz buchen: Bestätigung, Erinnerung, Absage durch den Verein – an den Buchenden (platz/benachrichtigung.ts).
+ *  - Club-Tour: der nächste Gegner steht fest bzw. die Forderung ist angenommen – an den Benutzer selbst (tour/melden.ts).
  *  - Hallenwart (tco.platzbuchung:verwalten): Hallen-Einzelbuchung einer Person ohne Hallenschlüssel – sofort beim Buchen.
  *  - Rundschreiben (rundschreiben/versand.ts): nach dem Versand ein kurzer Hinweis an die erreichten Empfänger mit Portal-Zugang
  *    (bei Kindern auch an den Zahler), sofern am Rundschreiben „auch als Push“ gesetzt ist.
@@ -31,6 +32,7 @@ export const PUSH = {
   verleih: 'tco:VERLEIH', verleihVerwalter: 'tco:VERLEIH_UEBERFAELLIG',
   fundsachen: 'tco:FUNDSACHEN', fundMein: 'tco:FUND_MEIN',
   ueberwiesen: 'tco:UEBERWIESEN',
+  tourGegner: 'tco:TOUR_GEGNER',
   platzBuchung: 'tco:PLATZ_BUCHUNG', platzErinnerung: 'tco:PLATZ_ERINNERUNG', platzAbsage: 'tco:PLATZ_ABSAGE', platzFrei: 'tco:PLATZ_FREI', platzAngebot: 'tco:PLATZ_ANGEBOT',
 } as const;
 
@@ -52,6 +54,8 @@ export const TCO_PUSH_ARTEN: PushArt[] = [
   { id: PUSH.fundMein, gruppe: 'Mein Bereich', text: 'Fundsachen: mein „Gehört mir“ bestätigt oder abgelehnt', recht: 'tco.fundsachen:melden' },
   { id: PUSH.fundsachen, gruppe: 'Clubhaus', text: 'Fundsachen: neuer Fund, „Gehört mir“, Frist abgelaufen', recht: 'tco.fundsachen:edit' },
   { id: PUSH.ueberwiesen, gruppe: 'Mein Bereich', text: 'Upload „Überweisung an Einreicher“: der Verein hat das Geld überwiesen', recht: 'tco.upload:execute' },
+  // Club-Tour (tour/melden.ts): derselbe Schalter steht in der Karte „Dein nächstes Spiel“ (web/tennis/tour/MeinSpieler.tsx)
+  { id: PUSH.tourGegner, gruppe: 'Mein Bereich', text: 'Club-Tour: mein nächster Gegner steht fest', recht: 'tco.tour:edit' },
   { id: PUSH.umfrage, gruppe: 'Mein Bereich', text: 'Umfrage: Einladung und Erinnerung', recht: 'tco.umfragemein:edit' },
   // Rundschreiben (rundschreiben/versand.ts): an Mitglieder und an Hallennutzer ohne Mitgliedschaft – beide pflegen „Meine Daten“
   { id: PUSH.rundschreiben, gruppe: 'Mein Bereich', text: 'Neues Rundschreiben des Vereins (die E-Mail ist unterwegs)', recht: 'tco.meinedaten:edit' },
