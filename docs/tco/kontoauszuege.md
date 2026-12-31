@@ -36,4 +36,6 @@ Per FinTS abgerufene PDF-Auszüge (siehe [Bankabruf](bankabruf.md)) werden wie b
 - **Entgelte:** „Entgeltabrechnung“ und Kartenentgelt der Sparkasse sind mit dem Auszug belegt. Die Posten stammen aus der Anlage, die nach Betrag und Abrechnungstag zugeordnet wird.
 - **Alte Stornos** aus der Altdatenbank („Storno 36583: …“, ohne Verweis) heben sich mit ihrer Buchung auf.
 
+Den Dialog öffnet auch der Knopf **Kontoauszüge** in „Bankumsätze buchen“ und im bisherigen Bankimport (Torsten, 31.12.2026), für alle Konten mit Auszügen.
+
 **Aus Paperless wählen** liest ein Dokument, das schon in Paperless liegt (`dok` statt `inhalt`). Es wird nicht noch einmal abgelegt. Zulässig sind FI-Belege und der Dokumenttyp „Kontoauszug“.

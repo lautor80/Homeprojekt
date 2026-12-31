@@ -107,6 +107,7 @@ export function Bankumsaetze({ init, konto, rechnungen, onZurueck, onDone }: {
                <Button icon="nav-back" onClick={onZurueck}>Zurück zur Liste</Button>
                {im.abrufAn && im.abrufZiel && <Button icon="download" disabled={im.busy} onClick={() => im.abgerufeneLaden(true)}>Von der Bank abrufen</Button>}
                {datei && <Button icon="upload" onClick={() => setQuelle(!quelle)}>Datei oder Zeitraum</Button>}
+               {init.paperless && <Button icon="monitor-payments" onClick={() => auszuegeOeffnen(null)}>Kontoauszüge</Button>}
              </>}
              footer={datei && neue.length > 0 ? <>
                <Text className="fi-n__leise">Angefangene Kontierungen bleiben gespeichert.</Text>

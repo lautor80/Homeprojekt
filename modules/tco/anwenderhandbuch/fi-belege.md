@@ -81,7 +81,7 @@ Den Filter und die Angaben gibt es auch in der bisherigen Ansicht. Wie die Buchu
 
 ### Kontoauszüge ablegen und zuordnen
 
-Zieh die PDF-Kontoauszüge der Bank einfach in die FI-Belege, auch mehrere auf einmal und egal auf welche Stelle. Das Portal erkennt sie und öffnet **Kontoauszüge**. Am Rechner kommst du auch über **Mehr**, **Kontoauszüge** dorthin.
+Zieh die PDF-Kontoauszüge der Bank einfach in die FI-Belege, auch mehrere auf einmal und egal auf welche Stelle. Das Portal erkennt sie und öffnet **Kontoauszüge**. Am Rechner kommst du auch über **Mehr**, **Kontoauszüge** dorthin, ebenso mit **Kontoauszüge** oben in **Bankumsätze buchen**. Das gilt für die Auszüge der Volksbank wie für die der Sparkasse.
 
 1. Je Auszug siehst du Zeitraum, Endsaldo und wie viele Zeilen zu einer Buchung passen.
 2. Liegt das Buchungsdatum mehrere Tage daneben, fragt das Portal nach: Hake **Passt** an, wenn es dieselbe Zahlung ist. Zeilen mit **noch nicht gebucht** fehlen in den FI-Belegen.
@@ -161,6 +161,7 @@ Als Einzug gelten mindestens fünf Zahlungseingänge auf einem Geldkonto mit gle
 3. Klicke einen Umsatz an und kontiere ihn rechts: Rechnung, Gegenkonto, **Betrag aufteilen**, Buchungstext, Notiz, Beleg. **Passt, weiter** macht ihn bereit und öffnet den nächsten.
 4. Unten bucht **… Umsätze buchen** alles, was bereit ist. Der Rest bleibt stehen.
 5. Gebuchtes wandert nach **Schon gebucht**. Ist nichts mehr übrig, steht dort **Alle Umsätze sind gebucht** und der Knopf verschwindet.
+6. Hast du den Auszug der Bank als PDF, klicke oben auf **Kontoauszüge**: ablegen oder aus Paperless wählen, und das Portal verknüpft ihn mit den Buchungen. Umsätze, die du erst danach buchst, ordnet es dem Auszug von selbst zu.
 
 Jeder Umsatz lässt sich nur einmal buchen, auch wenn du zweimal klickst oder zwei Kassenwarte gleichzeitig arbeiten. Kommt die Meldung **Schon gebucht**, hat das Portal nichts gebucht, auch die übrigen Umsätze der Auswahl nicht: Lade die Umsätze neu und buche den Rest. Nach einem Storno kannst du den Umsatz wieder buchen.
 

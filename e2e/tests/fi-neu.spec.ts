@@ -184,6 +184,14 @@ test('Bankumsätze: ohne Automatik geladen, nach Handlungsbedarf sortiert, gebuc
   expect(gesendet.find((g) => g.url === 'eingang')!.body.automatik).toBe(false);
   await expect(page.locator('.fi-n__gruppe')).toHaveText([/Gegenkonto fehlt \(1\)/, /Bitte prüfen \(1\)/, /Bereit zum Buchen \(1\)/]);
   await page.locator('.fi-n__umsatz', { hasText: 'Karin Theis' }).click();
+  await page.screenshot({ path: 'test-results/fi-neu-bankumsaetze.png' });
+  // Kontoauszug der Bank gleich hier ablegen; die begonnene Kontierung bleibt stehen
+  await page.route(`${F}/auszuege`, (r) => r.fulfill({ json: { hinweise: [], auszuege: [] } }));
+  await page.locator('ui5-button:visible', { hasText: 'Kontoauszüge' }).click();
+  const auszuege = page.locator('ui5-dialog[open][header-text="Kontoauszüge"]');
+  await expect(auszuege.locator('ui5-button', { hasText: 'Aus Paperless wählen' })).toBeVisible();
+  await auszuege.locator('ui5-button', { hasText: 'Schließen' }).click();
+  await expect(auszuege).toHaveCount(0);
   await page.locator('.fi-n__detail label', { hasText: '2026_127' }).click();
   await page.locator('.fi-n__detail ui5-button', { hasText: 'Passt, weiter' }).click();
   await expect(page.locator('.fi-n__gruppe').last()).toContainText('Bereit zum Buchen (2)');
