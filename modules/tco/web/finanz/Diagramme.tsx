@@ -58,11 +58,14 @@ export function BalkenDiagramm({ titel, name1, name2, punkte, schmal = false, zu
 }
 
 /** offen: bis Monatsende fällige, nicht bezahlte Rechnungen (#28) – gestrichelte Linie „inkl. fälliger Rechnungen“; erwartet: Ausblick */
-export interface VerlaufPunkt { label: string; einnahmen: number; ausgaben: number; bestand: number; zukunft: boolean; offen?: number; erwartet?: number }
+export interface VerlaufPunkt { label: string; einnahmen: number; ausgaben: number; bestand: number; zukunft: boolean; offen?: number; erwartet?: number;
+  /** geschätzter Monat (Vorschau) mit Spanne des Kontostands */
+  vorschau?: { von: number; bis: number } }
 
 /**
  * Monatsverlauf über mehrere Jahre: Säulen Einnahmen/Ausgaben (linke Achse) und Linie Kontostand
  * der gewählten Geldkonten zum Monatsende (rechte Achse). Zukünftige Monate werden blass gezeichnet.
+ * Geschätzte Monate (`vorschau`) sind hinterlegt, ihre Linie gestrichelt, die Spanne als Band.
  */
 export function VerlaufDiagramm({ punkte, schmal = false, zurFolie }: { punkte: VerlaufPunkt[]; schmal?: boolean; zurFolie?: ZurFolieInfo | false }) {
   if (!punkte.length) return null;
@@ -72,7 +75,9 @@ export function VerlaufDiagramm({ punkte, schmal = false, zurFolie }: { punkte: 
   const inkl = (p: VerlaufPunkt) => (p.zukunft ? p.erwartet ?? null : p.bestand + (p.offen ?? 0));
   const ausblick = punkte.flatMap((p, i) => (p.erwartet !== undefined ? [i] : []));
   const mitOffen = ausblick.length > 0 || punkte.some((p) => !p.zukunft && (p.offen ?? 0) !== 0);
-  const werte = punkte.flatMap((p) => [p.bestand, inkl(p) ?? p.bestand]);
+  const vorschau = punkte.flatMap((p, i) => (p.vorschau ? [i] : []));
+  const v0 = vorschau[0] ?? punkte.length;
+  const werte = punkte.flatMap((p) => [p.bestand, inkl(p) ?? p.bestand, ...(p.vorschau ? [p.vorschau.von, p.vorschau.bis] : [])]);
   const bMin = Math.min(0, ...werte), bMax = Math.max(1, ...werte);
   const bRange = bMax - bMin || 1;
   const slot = pw / punkte.length, bw = Math.max(2, slot * 0.3);
@@ -88,13 +93,15 @@ export function VerlaufDiagramm({ punkte, schmal = false, zurFolie }: { punkte: 
     daten: () => festwerte(titel, 'KOMBI', punkte.map((p) => p.label), [
       { name: 'Einnahmen', typ: 'saeulen', werte: punkte.map((p) => p.einnahmen), farbe: FOLIEN_FARBE.blau },
       { name: 'Ausgaben', typ: 'saeulen', werte: punkte.map((p) => p.ausgaben), farbe: FOLIEN_FARBE.orange },
-      { name: 'Kontostand Monatsende', typ: 'linie', werte: punkte.map((p) => p.bestand), farbe: FOLIEN_FARBE.gruen },
+      { name: 'Kontostand Monatsende', typ: 'linie', werte: punkte.map((p) => (p.vorschau ? null : p.bestand)), farbe: FOLIEN_FARBE.gruen },
+      // beginnt am letzten gebuchten Monat, damit die Linie anschließt
+      ...(vorschau.length ? [{ name: 'Kontostand Vorschau', typ: 'linie' as const, werte: punkte.map((p, i) => (i >= v0 - 1 ? p.bestand : null)), farbe: FOLIEN_FARBE.gruen, gestrichelt: true }] : []),
       ...(mitOffen ? [{ name: 'inkl. fälliger Rechnungen', typ: 'linie' as const, werte: punkte.map(inkl), farbe: FOLIEN_FARBE.gruen, gestrichelt: true }] : []),
     ]),
   });
   return (
     <FolienEcke zurFolie={folie} maxWidth={820}>
-    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxWidth: 820 }} fontFamily="var(--sapFontFamily)" role="img" aria-label="Monatsverlauf">
+    <svg viewBox={`0 0 ${W} ${H}`} style={{ width: '100%', maxWidth: 820 }} fontFamily="var(--sapFontFamily)" role="img" aria-label={titel}>
       {[0, 1, 2, 3, 4].map((k) => {
         const y = MT + (ph * k) / 4;
         return (
@@ -106,7 +113,7 @@ export function VerlaufDiagramm({ punkte, schmal = false, zurFolie }: { punkte: 
         );
       })}
       {punkte.map((p, i) => (
-        <g key={i} opacity={p.zukunft ? 0.35 : 1}>
+        <g key={i} opacity={p.vorschau ? 0.55 : p.zukunft ? 0.35 : 1}>
           {p.einnahmen > 0 && <rect x={x(i) - bw - 0.5} y={y0 - hb(p.einnahmen)} width={bw} height={hb(p.einnahmen)} fill={C1} rx={1}><title>{`Einnahmen ${p.label}: ${fmt(p.einnahmen, 2)} €`}</title></rect>}
           {p.ausgaben > 0 && <rect x={x(i) + 0.5} y={y0 - hb(p.ausgaben)} width={bw} height={hb(p.ausgaben)} fill={C2} rx={1}><title>{`Ausgaben ${p.label}: ${fmt(p.ausgaben, 2)} €`}</title></rect>}
           {(!dicht || i % 3 === 0) && <text x={x(i)} y={y0 + 14} textAnchor="middle" fontSize={9} fill={TEXT}>{p.label.slice(0, 2)}</text>}
@@ -121,16 +128,23 @@ export function VerlaufDiagramm({ punkte, schmal = false, zurFolie }: { punkte: 
           </circle>
         ))}
       </>}
+      {vorschau.length > 0 && <>
+        <rect x={ML + slot * v0} y={MT} width={slot * vorschau.length} height={ph} fill={C3} opacity={0.06} />
+        <polygon points={[...vorschau.map((i) => `${x(i)},${yl(punkte[i].vorschau!.bis)}`), ...[...vorschau].reverse().map((i) => `${x(i)},${yl(punkte[i].vorschau!.von)}`)].join(' ')}
+                 fill={C3} opacity={0.18}><title>Spanne: Verlauf wie im schwächeren bzw. besseren der beiden Jahre</title></polygon>
+        <text x={W - MR} y={y0 + 42} textAnchor="end" fontSize={10} fill={TEXT}>Vorschau (Schätzung)</text>
+      </>}
       {jahre.map((j) => (
         <g key={j.i}>
           {j.i > 0 && <line x1={ML + slot * j.i} y1={MT} x2={ML + slot * j.i} y2={y0} stroke={GRID} strokeDasharray="3 3" />}
           <text x={ML + slot * j.i + 4} y={y0 + 30} fontSize={11} fontWeight="bold" fill={TEXT}>{j.jahr}</text>
         </g>
       ))}
-      <polyline points={punkte.map((p, i) => `${x(i)},${yl(p.bestand)}`).join(' ')} fill="none" stroke={C3} strokeWidth={2.5} strokeLinejoin="round" />
+      <polyline points={punkte.slice(0, v0).map((p, i) => `${x(i)},${yl(p.bestand)}`).join(' ')} fill="none" stroke={C3} strokeWidth={2.5} strokeLinejoin="round" />
+      {vorschau.length > 0 && <polyline points={punkte.flatMap((p, i) => (i >= v0 - 1 ? [`${x(i)},${yl(p.bestand)}`] : [])).join(' ')} fill="none" stroke={C3} strokeWidth={2.5} strokeDasharray="6 4" strokeLinejoin="round" />}
       {punkte.map((p, i) => (
-        <circle key={i} cx={x(i)} cy={yl(p.bestand)} r={dicht ? 2 : 3.5} fill="#fff" stroke={C3} strokeWidth={2} opacity={p.zukunft ? 0.35 : 1}>
-          <title>{`Kontostand ${p.label}: ${fmt(p.bestand, 2)} €`}</title>
+        <circle key={i} cx={x(i)} cy={yl(p.bestand)} r={dicht ? 2 : 3.5} fill="#fff" stroke={C3} strokeWidth={2} opacity={p.zukunft && !p.vorschau ? 0.35 : 1}>
+          <title>{`${p.vorschau ? 'Vorschau ' : ''}Kontostand ${p.label}: ${fmt(p.bestand, 2)} €${p.vorschau ? ` (Spanne ${fmt(p.vorschau.von)} bis ${fmt(p.vorschau.bis)} €)` : ''}`}</title>
         </circle>
       ))}
       {mitOffen && (
@@ -141,7 +155,7 @@ export function VerlaufDiagramm({ punkte, schmal = false, zurFolie }: { punkte: 
       )}
       <line x1={ML} y1={y0} x2={W - MR} y2={y0} stroke={TEXT} />
       <line x1={ML} y1={MT} x2={ML} y2={y0} stroke={TEXT} />
-      {!schmal && <text x={ML} y={20} fontSize={13} fontWeight="bold" fill={TITLE}>Monatsverlauf Geldkonten</text>}
+      {!schmal && <text x={ML} y={20} fontSize={13} fontWeight="bold" fill={TITLE}>{titel}</text>}
       <rect x={ML} y={schmal ? 12 : 28} width={14} height={9} fill={C1} rx={2} />
       <text x={ML + 20} y={schmal ? 20 : 36} fontSize={11} fill={TEXT}>Einnahmen</text>
       <rect x={ML + 110} y={schmal ? 12 : 28} width={14} height={9} fill={C2} rx={2} />
