@@ -468,7 +468,7 @@ Die Zeilen der Summenzettel sind die Positionen. Einzelne Zettel und Bons belege
 
 ![Das PDF der Abrechnung: Ergebnis, Einzelposten und Kassenabgleich im Vereinslayout (Testdaten)](bilder/fi-zettel-pdf.png)
 
-Mit **Weitere Zettel** reichst du etwas nach. Alle Dokumente werden dann zusammen neu gelesen, und deine Änderungen an gelesenen Positionen gehen verloren. Hängt ein Dokument schon an einer Buchung, warnt dich das Portal, damit du nichts doppelt buchst.
+Mit **Weitere Zettel** reichst du etwas nach. Alle Dokumente werden dann zusammen neu gelesen, und deine Änderungen an gelesenen Positionen gehen verloren. Hängt ein Dokument schon an einer Buchung, warnt dich das Portal, damit du nichts doppelt buchst. Zum Prüfen kannst du es trotzdem lesen: Seine eigenen Buchungen gelten dann nicht als doppelt. Hake dafür unter **Zum Vergleich** die Abrechnung davor an.
 
 ![Am Handy: oben die offenen Stellen, darunter die Positionen als Karten (Testdaten)](bilder/fi-zettel-handy.png)
 

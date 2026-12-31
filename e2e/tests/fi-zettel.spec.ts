@@ -26,10 +26,10 @@ async function oeffnen(page: Page, ki: boolean) {
     bankkonten: [], manuellKonten: ['1000'], paperless: true, paperlessUrl: null, abgeschlossenBis: null, projekte: [] } }));
   await page.route('**/api/m/tco/fi/kontostand*', (r) => r.fulfill({ json: { betrag: 100, letzteBuchung: null } }));
   await page.route('**/api/m/tco/fi/zettel?*', (r) => r.fulfill({ json: { ki, paperless: true, einnahmenKonto: '8005', bankKonto: '1200', vorbilder: [],
-    zaehlung: { stichtag: '2026-11-01', bestand: 5000, seit: -90000 }, einzahlungen: [{ nr: '0000000009', datum: '2026-11-20', betrag: 90000 }], fruehere: [{ dok: 700, datum: '2026-08-01', betrag: 500 }] } }));
+    zaehlung: { stichtag: '2026-11-01', bestand: 5000, seit: -90000 }, einzahlungen: [{ nr: '0000036769', beleg: '9', datum: '2026-11-20', betrag: 90000 }], fruehere: [{ dok: 700, datum: '2026-08-01', betrag: 500 }] } }));
   await page.route('**/api/m/tco/fi/belege/offen*', (r) => r.fulfill({ json: [{ id: 801, titel: 'Auslagenzettel', korrespondent: '', datum: null, betrag: null }] }));
   await page.route('**/api/m/tco/fi/belege/801/pdf*', (r) => r.fulfill({ status: 404, json: { error: 'im Test ohne Datei' } }));
-  await page.route('**/api/m/tco/fi/zettel/lesen', (r) => r.fulfill({ json: { abrechnung, seiten: [{ dok: 801, von: 1, bis: 2 }], schonGebucht: [] } }));
+  await page.route('**/api/m/tco/fi/zettel/lesen', (r) => r.fulfill({ json: { abrechnung, seiten: [{ dok: 801, von: 1, bis: 2 }], fruehere: [700], schonGebucht: [] } }));
   await page.goto('/tco/fi');
   await seiteFertig(page);
   // am Handy steckt der Knopf im Menü „…“ des Kopfes
@@ -80,7 +80,7 @@ test('Belege aus Paperless: erst klären und bestätigen, dann buchen', async ({
   await expect(dialog(page)).toContainText('Alles geklärt');
   await buchen(page).click();
   await expect(page.getByText('Clubhausabrechnung gebucht: 2 Belege (10 bis 11)').first()).toBeVisible();
-  expect(gesendet).toMatchObject({ konto: '1000', doks: [801], fruehere: [700], eingaben: { bar: 100000, verrechnet: true, bestaetigt: true, bank: { nr: '0000000009' } } });
+  expect(gesendet).toMatchObject({ konto: '1000', doks: [801], fruehere: [700], eingaben: { bar: 100000, verrechnet: true, bestaetigt: true, bank: { nr: '0000036769' } } });
   expect(gesendet.abrechnung.positionen[3]).toMatchObject({ konto: '4980', status: 'verrechnen' });
 });
 

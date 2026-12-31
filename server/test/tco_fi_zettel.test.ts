@@ -113,7 +113,7 @@ test('Buchungssätze: Einnahme brutto, je Aufwandskonto eine Zeile, Bankeinzahlu
 });
 
 test('Notiz nach Vorlage; leere Abschnitte entfallen', () => {
-  const n = notizBilden(lesen(), eingaben({ bank: { betrag: 90000, nr: '0000000009', datum: '2026-11-20' } }));
+  const n = notizBilden(lesen(), eingaben({ bank: { betrag: 90000, nr: '0000036769', beleg: '9', datum: '2026-11-20' } }));
   assert.equal(n, `Clubhausabrechnung Erika Muster, 01.12.2026
 
 Einnahme 1.058,00 € = 1.000,00 € bar + 58,00 € verrechnete Ausgaben.
@@ -280,7 +280,7 @@ test('Lesen, Buchen, Notiz und PDF; der nächste Lauf kennt frühere Abrechnung 
   r = await call('POST', `${F}/zettel/buchen`, { konto: '1000', doks: [805], abrechnung, eingaben: eingabe({ bank: { betrag: 90000, nr: null } }) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.gebucht.length, 3);
-  assert.match(r.body.text, /3 Belege \(1 bis 3\), PDF an Dokument 805 angehängt/);
+  assert.match(r.body.text, /3 FI-Belege \(1 bis 3\), PDF an Dokument 805 angehängt/);
   const zeilen = await sql`select konto, soll::float8 as soll, haben::float8 as haben from tco.fibuchungen order by internenr, konto`;
   assert.deepEqual(zeilen.map((z) => [z.konto, z.soll, z.haben]), [['1000', 1058, 0], ['8005', 0, 1058], ['1000', 0, 58], ['3200', 20.5, 0], ['4650', 30, 0], ['4980', 7.5, 0], ['1000', 0, 900], ['1200', 900, 0]]);
   const [n] = await sql`select notiz from tco.finotiz where internenr = ${r.body.gebucht[0].internenr}`;
@@ -296,7 +296,7 @@ test('Lesen, Buchen, Notiz und PDF; der nächste Lauf kennt frühere Abrechnung 
   await sql`insert into tco.fikassensturz (konto, stichtag, soll, gezaehlt, differenz, gezaehlt_von, erfasst_von) values ('1000', '2026-11-30', 20, 20, 0, 'Test', 'Test')`;
   const v = (await call('GET', `${F}/zettel?konto=1000`)).body;
   assert.deepEqual(v.zaehlung, { stichtag: '2026-11-30', bestand: 2000, seit: 10000 });
-  assert.deepEqual(v.einzahlungen, [{ nr: '0000000003', datum: '2026-12-01', betrag: 90000 }]);
+  assert.deepEqual(v.einzahlungen, [{ nr: '0000000003', beleg: '3', datum: '2026-12-01', betrag: 90000 }]);
   assert.deepEqual(v.fruehere, [{ dok: 805, datum: '2026-12-01', betrag: 1058 }]);
 
   r = await call('POST', `${F}/zettel/lesen`, { konto: '1000', doks: [801], fruehere: [805] });
@@ -306,9 +306,16 @@ test('Lesen, Buchen, Notiz und PDF; der nächste Lauf kennt frühere Abrechnung 
   assert.match(texte(), /Testsitzung → 4650/);
   assert.doesNotMatch(texte(), /4100 Löhne/, 'mit Verlauf nur die üblichen Konten und die der Anweisung');
 
+  // hängt ein weiteres Dokument an derselben Buchung, ist es keine frühere Abrechnung
+  await sql`insert into tco.fipapermap (internenr, konto, doknr) values ('0000000001', '', '802')`;
+  r = await call('POST', `${F}/zettel/lesen`, { konto: '1000', doks: [805], fruehere: [802, 801] });
+  assert.deepEqual(r.body.fruehere, [801]);
+  await sql`delete from tco.fipapermap where doknr = '802'`;
+
   // zweiter Lauf am selben Dokument: Warnung, Bericht wird ersetzt; gebuchte Einzahlung kommt aus der Buchung, nicht aus dem Dialog
   r = await call('POST', `${F}/zettel/lesen`, { konto: '1000', doks: [805] });
-  assert.deepEqual(r.body.schonGebucht, [{ dok: 805, buchungen: ['1', '2', '3'] }]);
+  assert.deepEqual(r.body.schonGebucht, [{ dok: 805, buchungen: ['FI-Beleg 1', 'FI-Beleg 2', 'FI-Beleg 3'] }]);
+  assert.doesNotMatch(texte(), /Clubhausabrechnung Auslagen: Testsitzung \|/, 'die eigenen Buchungen des Dokuments machen seine Positionen nicht doppelt');
   r = await call('POST', `${F}/zettel/buchen`, { konto: '1000', doks: [805], abrechnung, eingaben: eingabe({ bestand: 2000, stichtag: '2026-11-30', bank: { betrag: 1, nr: '0000000003' } }) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(r.body.gebucht.length, 2, 'Einzahlung nicht noch einmal');

@@ -11,13 +11,12 @@ import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
 import { dat } from '../format.js';
 import { C, kuerzen, LEFT, RIGHT } from '../pdf/layout.js';
 import { logoWeiss, paperless, plAktiv, type Db, type Verein } from '../verein.js';
-import { centEur, rechnen, type Abrechnung, type Buchungssatz, type Eingaben, type Position } from './zettel-logik.js';
+import { belegText, centEur, rechnen, type Abrechnung, type Buchungssatz, type Eingaben, type Position } from './zettel-logik.js';
 
 export interface AbrechnungKopf {
   konto: string; kontoName: string; benutzer: string; bankKonto: string; kontoNamen: Map<string, string>; notiz: string;
-  saetze: (Buchungssatz & { internenr: string })[];
+  saetze: (Buchungssatz & { /** „FI-Beleg 810“ */ beleg: string })[];
 }
-const nr = (n: string) => String(Number(n));
 export const abrechnungTitel = (e: Pick<Eingaben, 'name' | 'datum'>) => `Clubhausabrechnung ${[e.name.trim(), dat(e.datum)].filter(Boolean).join(', ')}`;
 const NACHWEIS: Record<Position['nachweis'], string> = { bon: 'Bon', zettel: 'Zettel', teilweise: 'teilweise', keiner: 'kein Beleg' };
 
@@ -146,9 +145,9 @@ export async function abrechnungPdf(v: Verein, k: AbrechnungKopf, a: Abrechnung,
     p.text(LEFT + 110, y, status, { size: 8.5, color: C.ink });
     p.text(RIGHT - 1.5, y, centEur(b), { size: 8.5, color: C.ink, align: 'R' }); y += 5;
   };
-  for (const s of k.saetze) for (const q of s.positionen) satz(q.betrag > 0 ? k.konto : q.konto, q.betrag > 0 ? q.konto : k.konto, `gebucht, FI-Beleg ${nr(s.internenr)}`, Math.abs(q.betrag));
+  for (const s of k.saetze) for (const q of s.positionen) satz(q.betrag > 0 ? k.konto : q.konto, q.betrag > 0 ? q.konto : k.konto, `gebucht, ${s.beleg}`, Math.abs(q.betrag));
   if (r.zuErstatten) for (const q of r.konten) satz(q.konto, k.konto, 'offen (Erstattung)', q.betrag);
-  if (e.bank?.nr) satz(k.bankKonto, k.konto, `war gebucht, FI-Beleg ${nr(e.bank.nr)}`, e.bank.betrag);
+  if (e.bank?.nr) satz(k.bankKonto, k.konto, `war gebucht, ${belegText(e.bank.beleg, e.bank.nr)}`, e.bank.betrag);
 
   ueberschrift(`${n++}. Kurzfazit`);
   absatz(k.notiz);
@@ -289,8 +288,7 @@ export async function abrechnungAblegen(db: Db, v: Verein, d: {
       frueher.push({ ...geladen.get(id)!, seite: s.seite, titel: `Frühere Abrechnung (Paperless ${id}), Seite ${s.seite}` });
     }
     const pdf = await abrechnungZusammensetzen(bericht, belege, frueher);
-    const nrn = d.saetze.map((s) => Number(s.internenr));
-    const task = await pl.uploadVersion(dok, pdf, `${datei.replace(/\.[A-Za-z0-9]{2,5}$/, '')}.pdf`, `Clubhausabrechnung zu FI-Beleg ${nrn[0]}${nrn.length > 1 ? ` bis ${nrn[nrn.length - 1]}` : ''}`);
+    const task = await pl.uploadVersion(dok, pdf, `${datei.replace(/\.[A-Za-z0-9]{2,5}$/, '')}.pdf`, `Clubhausabrechnung zu ${d.saetze[0].beleg}${d.saetze.length > 1 ? ` bis ${d.saetze[d.saetze.length - 1].beleg.replace('FI-Beleg ', '')}` : ''}`);
     await pl.warteAufDokument(task, 15).catch(() => null);
     return { text: `PDF an Dokument ${dok} angehängt (neue Version)`, warnungen: [] };
   } catch (e) {

@@ -27,7 +27,7 @@ import { notizAnlegen, umsaetzeBuchen } from './buchen.js';
 import { kontenLesen } from './daten.js';
 import { kassenstuerze } from './kassensturz.js';
 import { abrechnungAblegen, eigeneSeiten } from './zettel-aufstellung.js';
-import { abrechnungLesen, buchungenBilden, cent, notizBilden, offenePunkte, type Eingaben, type Preis, type Vorbild } from './zettel-logik.js';
+import { abrechnungLesen, belegText, buchungenBilden, cent, notizBilden, offenePunkte, type Eingaben, type Preis, type Vorbild } from './zettel-logik.js';
 
 export const ZETTEL_MODELL_STANDARD = 'claude-sonnet-5-6';
 const MAX_BYTES = 20 * 1024 * 1024;
@@ -76,22 +76,37 @@ export async function vorbilderLesen(db: Db, konto: string): Promise<Vorbild[]> 
   return z.map((r) => ({ konto: String(r.konto), text: String(r.text) }));
 }
 
-/** Kassenausgaben für die Doppelprüfung, je Gegenkonto-Zeile (12 Monate, ohne Storno und ohne Umbuchungen auf Geldkonten) */
-async function kassenausgaben(db: Db, konto: string): Promise<string> {
+/** interne Nummern der Buchungen, an denen eines der Dokumente hängt */
+const buchungenZu = (db: Db, doks: number[]) => db`select internenr from tco.fipapermap where ltrim(doknr, '0') in ${db(doks.map(String))}`;
+
+/** frühere Abrechnungen zum Vergleich: ohne die gelesenen Dokumente und ohne solche, die an denselben Buchungen hängen (deren eigene Abrechnung) */
+async function vergleichsDoks(db: Db, doks: number[], fruehere: number[]): Promise<number[]> {
+  const kandidaten = [...new Set(fruehere)].filter((d) => !doks.includes(d));
+  if (!doks.length || !kandidaten.length) return kandidaten;
+  const z = await db`select distinct ltrim(doknr, '0') as dok from tco.fipapermap where internenr in (${buchungenZu(db, doks)})`;
+  const eigene = new Set(z.map((r) => Number(r.dok)));
+  return kandidaten.filter((d) => !eigene.has(d));
+}
+
+/**
+ * Kassenausgaben für die Doppelprüfung, je Gegenkonto-Zeile (12 Monate, ohne Storno und ohne Umbuchungen auf Geldkonten). Buchungen,
+ * an denen die gelesenen Dokumente selbst hängen, zählen nicht: sonst wäre beim erneuten Lesen jede Position „doppelt“.
+ */
+async function kassenausgaben(db: Db, konto: string, doks: number[]): Promise<string> {
   const z = await db`
-    select k.internenr, k.datum::text as datum, coalesce(k.text, '') as kopf, coalesce(g.text, '') as text, g.konto, g.soll::float8 as betrag,
+    select k.internenr, k.belnr, k.datum::text as datum, coalesce(k.text, '') as kopf, coalesce(g.text, '') as text, g.konto, g.soll::float8 as betrag,
            (select string_agg(n.notiz, ' ' order by n.erstellt_am) from tco.finotiz n where n.internenr = k.internenr) as notiz
       from tco.fibuchungen k join tco.fibuchungen g on g.internenr = k.internenr and g.konto <> k.konto
       left join tco.fikonten s on s.konto = g.konto
      where k.konto = ${konto} and k.haben > 0 and coalesce(g.soll, 0) > 0 and coalesce(s.kennzahl, '') not in ('BA', 'BK')
-       and k.datum >= current_date - interval '12 months' and ${ohneStorno(db)}
+       and k.datum >= current_date - interval '12 months' and ${ohneStorno(db)} and k.internenr not in (${buchungenZu(db, doks)})
      order by k.datum desc, k.internenr desc, g.posnr limit 500`;
   const zeilen: string[] = [];
   let vorige = '';
   for (const r of z) {
     const was = r.text && r.text !== r.kopf ? `${r.kopf}: ${r.text}` : r.kopf;
     const notiz = r.notiz && r.internenr !== vorige ? ` | Notiz: ${String(r.notiz).replace(/\s+/g, ' ').slice(0, 1500)}` : '';
-    zeilen.push(`${dat(r.datum)} | ${was} | ${betragText(r.betrag)} € | FI-Beleg ${Number(r.internenr)} | Konto ${r.konto}${notiz}`);
+    zeilen.push(`${dat(r.datum)} | ${was} | ${betragText(r.betrag)} € | ${belegText(r.belnr, r.internenr)} | Konto ${r.konto}${notiz}`);
     vorige = r.internenr;
   }
   return zeilen.length ? `\n${zeilen.join('\n')}` : '';
@@ -119,12 +134,12 @@ async function fruehereAbrechnungen(db: Db, konto: string, einnahme: string) {
 /** gebuchte Einzahlungen von der Kasse auf ein Bankkonto (120 Tage) */
 async function einzahlungen(db: Db, konto: string, nr?: string) {
   const z = await db`
-    select k.internenr, k.datum::text as datum, k.haben::float8 as betrag
+    select k.internenr, k.belnr, k.datum::text as datum, k.haben::float8 as betrag
       from tco.fibuchungen k
      where k.konto = ${konto} and k.haben > 0 and ${ohneStorno(db)} ${nr ? db`and k.internenr = ${nr}` : db`and k.datum >= current_date - interval '120 days'`}
        and exists (select 1 from tco.fibuchungen g join tco.fikonten s on s.konto = g.konto and s.kennzahl in ('BA', 'BK') where g.internenr = k.internenr and g.konto <> k.konto)
      order by k.datum desc, k.internenr desc limit 20`;
-  return z.map((r) => ({ nr: String(r.internenr), datum: String(r.datum), betrag: cent(Number(r.betrag)) }));
+  return z.map((r) => ({ nr: String(r.internenr), beleg: (r.belnr as string | null) || null, datum: String(r.datum), betrag: cent(Number(r.betrag)) }));
 }
 
 /** Buchungen am Geldkonto nach dem Stichtag der letzten Zählung (Cent) */
@@ -187,7 +202,7 @@ export function zettelRoutes(app: FastifyInstance, recht: string) {
     if (!plAktiv(v)) throw new BusinessError('Paperless ist nicht eingerichtet (TC Oberthal → Stammdaten).');
     if (!liste(v.fi_manuell_konten).includes(b.konto)) throw new BusinessError(`Konto ${b.konto} ist nicht für manuelle Buchungen hinterlegt.`);
     const doks = [...new Set(b.doks)];
-    const fruehere = [...new Set(b.fruehere)].filter((d) => !doks.includes(d));
+    const fruehere = await vergleichsDoks(DB, doks, b.fruehere);
     const inhalt: KiInhalt[] = [];
     const seiten: { dok: number; von: number; bis: number }[] = [];
     let bytes = 0, seite = 0;
@@ -221,7 +236,7 @@ export function zettelRoutes(app: FastifyInstance, recht: string) {
     const beispiele = [...new Set(vorbilder.map((x) => `${x.text} → ${x.konto}`))].slice(0, 80);
     inhalt.push({ type: 'text', text: zettelAnweisung({
       VORHERIGE_ABRECHNUNGEN: fruehere.map((d, i) => `Frühere Abrechnung ${i + 1} (Paperless ${d}), oben nach den neuen Belegen angehängt; verweise darauf mit „Frühere Abrechnung ${i + 1}, Seite n“`).join('; '),
-      KASSENBUCHUNGEN: await kassenausgaben(DB, b.konto),
+      KASSENBUCHUNGEN: await kassenausgaben(DB, b.konto, doks),
       KONTENLISTE: erlaubt.map((k) => `${k.konto} ${k.name}`.trim()).join(', '),
       KONTIERUNGSBEISPIELE: beispiele.length ? `\n${beispiele.join('\n')}` : '',
       JAHR: String(b.jahr ?? h.slice(0, 4)),
@@ -233,8 +248,11 @@ export function zettelRoutes(app: FastifyInstance, recht: string) {
     try { roh = JSON.parse(antwort); } catch { throw new BusinessError(`Die Antwort der KI war nicht lesbar – bitte noch einmal versuchen oder ${AUSWEG}.`); }
     const abrechnung = abrechnungLesen(roh, { heute: h, konten: new Set(erlaubt.map((k) => k.konto)), seiten: seite, preise: await preiseLesen(DB) });
     if (!abrechnung.positionen.length) throw new BusinessError(`Auf dem Dokument wurden keine Auslagen gefunden – bitte Foto prüfen oder ${AUSWEG}.`);
-    const zu = await DB`select ltrim(doknr, '0') as dok, array_agg(distinct internenr order by internenr) as nrn from tco.fipapermap where ltrim(doknr, '0') in ${DB(doks.map(String))} group by 1 order by 1`;
-    return { abrechnung, seiten, schonGebucht: zu.map((r) => ({ dok: Number(r.dok), buchungen: (r.nrn as string[]).map((n) => String(Number(n))) })) };
+    const zu = await DB`
+      select distinct ltrim(m.doknr, '0') as dok, m.internenr, (select max(k.belnr) from tco.fibuchungen k where k.internenr = m.internenr and k.konto = ${b.konto}) as belnr
+        from tco.fipapermap m where ltrim(m.doknr, '0') in ${DB(doks.map(String))} order by 1, 2`;
+    const schonGebucht = doks.map((dok) => ({ dok, buchungen: zu.filter((r) => Number(r.dok) === dok).map((r) => belegText(r.belnr, r.internenr)) })).filter((s) => s.buchungen.length);
+    return { abrechnung, seiten, fruehere, schonGebucht };
   });
 
   /** Abrechnung buchen: alles wird hier noch einmal geprüft und gerechnet; danach Notiz am Beleg und PDF in Paperless */
@@ -244,13 +262,13 @@ export function zettelRoutes(app: FastifyInstance, recht: string) {
     const v = await vereinLesen();
     if (!liste(v.fi_manuell_konten).includes(b.konto)) throw new BusinessError(`Konto ${b.konto} ist nicht für manuelle Buchungen hinterlegt.`);
     const doks = [...new Set(b.doks)];
-    const fruehere = [...new Set(b.fruehere)].filter((d) => !doks.includes(d)); // wie beim Lesen, damit „Frühere Abrechnung n“ dasselbe Dokument meint
+    const fruehere = await vergleichsDoks(DB, doks, b.fruehere); // wie beim Lesen, damit „Frühere Abrechnung n“ dasselbe Dokument meint
     for (const id of [...doks, ...fruehere]) await fiDokumentPruefen(DB, v, id);
     let bank: Eingaben['bank'] = b.eingaben.bank ? { ...b.eingaben.bank, datum: b.eingaben.datum } : null;
     if (bank?.nr) {
       // schon gebucht: Betrag und Datum kommen aus der Buchung, nicht aus dem Dialog
       const [e] = await einzahlungen(DB, b.konto, bank.nr);
-      if (!e) throw new BusinessError(`FI-Beleg ${Number(bank.nr)} ist keine Bankeinzahlung von Konto ${b.konto}.`);
+      if (!e) throw new BusinessError(`Buchung ${Number(bank.nr)} ist keine Bankeinzahlung von Konto ${b.konto}.`);
       bank = e;
     }
     const eingaben: Eingaben = { ...b.eingaben, bank, erstattet: b.eingaben.verrechnet === false && b.eingaben.erstattet, seitZaehlung: await seitStichtag(DB, b.konto, b.eingaben.stichtag) };
@@ -270,11 +288,11 @@ export function zettelRoutes(app: FastifyInstance, recht: string) {
     }, { action: 'BUCHEN' });
     const warnungen = plAktiv(v) ? await belegeMelden(v, gebucht) : [];
     const pdf = await abrechnungAblegen(DB, v, { konto: b.konto, benutzer: wer, doks, fruehere, abrechnung: b.abrechnung, eingaben, notiz, bankKonto,
-      saetze: saetze.map((s, i) => ({ ...s, internenr: gebucht[i].internenr })) });
-    const nrn = gebucht.map((g) => Number(g.internenr));
+      saetze: saetze.map((s, i) => ({ ...s, beleg: belegText(gebucht[i].belnr, gebucht[i].internenr) })) });
+    const nrn = gebucht.map((g) => g.belnr);
     return {
       gebucht, notiz, warnungen: [...warnungen, ...pdf.warnungen],
-      text: `Clubhausabrechnung gebucht: ${gebucht.length === 1 ? `Beleg ${nrn[0]}` : `${gebucht.length} Belege (${nrn[0]} bis ${nrn[nrn.length - 1]})`}${pdf.text ? `, ${pdf.text}` : ''}`,
+      text: `Clubhausabrechnung gebucht: ${gebucht.length === 1 ? `FI-Beleg ${nrn[0]}` : `${gebucht.length} FI-Belege (${nrn[0]} bis ${nrn[nrn.length - 1]})`}${pdf.text ? `, ${pdf.text}` : ''}`,
     };
   });
 }
