@@ -10,6 +10,7 @@ export interface BuchungAuszug { id: number; konto: string; nummer: number | nul
 type Oeffnen = (files: File[] | null) => void;
 const oeffner = new Set<Oeffnen>();
 const fertig = new Set<() => void>();
+const bucher = new Set<(konto: string) => void>();
 
 export const istPdf = (f: File) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
 /** Dialog öffnen: mit Dateien zum Prüfen, ohne (null) die Übersicht */
@@ -30,5 +31,11 @@ export const useAuszuegeOeffnen = (f: Oeffnen) => useHoerer(oeffner, f);
 export const useAuszuegeGespeichert = (f: () => void) => useHoerer(fertig, f);
 
 export const auszugNr = (a: { nummer: number | null; jahr: number | null }) => `${a.nummer ?? '?'}/${a.jahr ?? '?'}`;
+/** offene Zeilen der Auszüge eines Kontos in „Bankumsätze buchen“ zeigen */
+export const auszugBuchen = (konto: string) => bucher.forEach((f) => f(konto));
+export const useAuszugBuchen = (f: (konto: string) => void) => useHoerer(bucher, f);
+/** gewünschtes Konto; `n` zählt hoch, damit derselbe Wunsch noch einmal wirkt */
+export interface AuszugWunsch { konto: string; n: number }
+
 /** PDF im neuen Tab, gleich auf der richtigen Seite */
 export const auszugPdf = (basis: string, dok: number, seite = 1) => `${basis}/belege/${dok}/pdf#page=${seite}`;

@@ -25,7 +25,7 @@ import { TKontenDialog, TKontenSicht } from '../FiTKonten';
 import { TrefferDialog } from '../FiTreffer';
 import { UeberweisungDialog } from '../FiUeberweisung';
 import { fiBelegZiel } from '../ablage';
-import { auszuegeOeffnen, useAuszuegeGespeichert } from '../auszug';
+import { auszuegeOeffnen, useAuszuegeGespeichert, useAuszugBuchen, type AuszugWunsch } from '../auszug';
 import { F, ZEITRAEUME, zeitraum, type FiInit, type Liste, type Zeile } from '../typen';
 import { blattStart, zeitraumAusWert } from '../zeitraumwert';
 import { Bankumsaetze } from './Bankumsaetze';
@@ -118,6 +118,8 @@ export function FiNeu() {
   useEffect(() => { if (!seite) ueberweisungenLaden(); }, [seite, ueberweisungenLaden]);
   const neuLaden = useCallback(() => { void laden(); aufgabenLaden(); }, [laden, aufgabenLaden]);
   useAuszuegeGespeichert(neuLaden);
+  const [auszugWunsch, setAuszugWunsch] = useState<AuszugWunsch | null>(null);
+  useAuszugBuchen((k) => { setAuszugWunsch((w) => ({ konto: k, n: (w?.n ?? 0) + 1 })); gehe('bank'); });
 
   const zeilen = useMemo(() => liste?.zeilen ?? [], [liste]);
   const rgStand = useMemo(() => liste?.rgStand ?? {}, [liste]);
@@ -169,7 +171,7 @@ export function FiNeu() {
   }
   if (seite === 'bank' && buchen && an('tco.fi.bankimport')) {
     if (!init || !liste) return <AppPage title="Bankumsätze buchen"><Text>{error ?? 'Lädt …'}</Text></AppPage>;
-    return <Bankumsaetze init={init} konto={konto} rechnungen={liste.rechnungen} onZurueck={() => gehe(null)} onDone={() => { void laden(); }} />;
+    return <Bankumsaetze init={init} konto={konto} auszugWunsch={auszugWunsch} rechnungen={liste.rechnungen} onZurueck={() => { setAuszugWunsch(null); gehe(null); }} onDone={() => { void laden(); }} />;
   }
 
   // ---------------------------------------------------------------- Aufgabenleiste

@@ -13,9 +13,8 @@ import {
   abrufen, abrufKonten, auftraegeLesen, BANK_VERBINDUNGEN, eingangIban, eingangLesen, einrichten, sendeDatenLesen, senden, verfahrenSpeichern,
   vorgangAntworten, vorgangStarten, zugaengeLesen,
 } from './bankabruf.js';
-import { mitEntwurf } from './entwurf.js';
 import { offeneBelege, type OffenerBeleg } from './belege.js';
-import { abgleichMitAutomatik, P_FI, sapNachziehen } from './routes.js';
+import { abgleichMitAutomatik, importAntwort, P_FI, sapNachziehen } from './routes.js';
 
 /**
  * Bankanbindung per FinTS (fi/bankabruf.ts): Bankzugang ansehen und einrichten, Umsätze abrufen, abgerufene Umsätze
@@ -112,11 +111,7 @@ export async function bankabrufRoutes(app: FastifyInstance) {
       try { offen = await sapNachziehen(v, await offeneBelege(v)); } catch (e) { hinweise.push(`Belegvorschlag ohne Paperless: ${(e as Error).message}`); }
     }
     const { r, automatik } = await abgleichMitAutomatik(req, b.konto, d, offen, b.automatik);
-    const sb = bankSchutz(req);
-    const alle = await mitEntwurf(DB, b.konto, r.umsaetze);
-    const umsaetze = sb.klar ? alle
-      : alle.map((u) => ({ ...u, zweck: sb.freitext(u.zweck), buchungsText: sb.freitext(u.buchungsText), zahlerIban: u.zahlerIban ? sb.iban(u.zahlerIban) : null }));
-    return { ...r, umsaetze, hinweise: [...r.hinweise, ...hinweise], automatik };
+    return { ...await importAntwort(req, r, hinweise), automatik };
   });
 
   /** Sendeprotokoll eines Laufs (Zahlungslauf bzw. Lastschriftlauf) */

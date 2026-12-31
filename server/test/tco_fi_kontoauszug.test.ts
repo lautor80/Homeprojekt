@@ -20,7 +20,7 @@ const { auszugLesen, zuordnen } = await import('../../modules/tco/server/fi/ausz
 const { fotoAuszuegeLesen, ibanGueltig } = await import('../../modules/tco/server/fi/auszug-foto.js');
 const { luecken, auszugSpeichern, abgleichen, auszuegeZurBuchung, nachziehen } = await import('../../modules/tco/server/fi/auszug.js');
 const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
-const { dauerbelege } = await import('../../modules/tco/server/fi/bank.js');
+const { auszugHistorie, dauerbelege } = await import('../../modules/tco/server/fi/bank.js');
 
 const IBAN = 'DE02120300000000202051';
 type B = [tag: string, wert: string, art: string, betrag: string, text: string[]];
@@ -244,4 +244,58 @@ test('Hineinziehen: erkennen, prüfen, ablegen, Übersicht; doppelt geht nicht',
   assert.equal((await call('POST', `${F}/auszuege/ablegen`, { datei: 'x.pdf', inhalt, konto: '1200', auszuege: [{ jahr: 2026, nummer: 1, zuordnung }] })).status, 409);
   assert.equal((await call('POST', `${F}/auszuege/pruefen`, { dateien: [{ datei: 'x.pdf', inhalt }] })).body.auszuege[0].vorhanden, true);
   assert.equal(mock.uploads, 1);
+});
+
+test('Offene Zeilen buchen: Vorschlag aus der Historie, Entgelt mit Auszug als Beleg, auch ohne Bankdatei, nie doppelt', async () => {
+  await grundbuchungen(false); await sql`delete from tco.fi_import_entwurf`;
+  await sql`insert into tco.fikonten (konto, name, kennzahl) values ('1210', 'Musterkasse', 'BA'), ('4970', 'Geldverkehr', '') on conflict do nothing`;
+  await sql`update tco.verein set fi_manuell_konten = '1210'`;
+  const zeile = (pos: number, datum: string, betrag: number, text: string, gebuehr = false) => ({ pos, datum, wert: datum, betrag, art: gebuehr ? 'Entgeltabrechnung' : 'Lastschrift', text, blatt: 1, seite: 2, gebuehr, anlage: null, posten: null });
+  const a = { nummer: 1, jahr: 2026, iban: 'DE02100500000000012345', von: '2025-12-31', bis: '2026-02-28', anfangssaldo: 100, endsaldo: 56, fehler: null,
+    zeilen: [zeile(1, '2026-01-10', -20, 'Muster Gartenbau GmbH RE 4712'), zeile(2, '2026-01-31', -2, '', true), zeile(3, '2026-01-31', -2, '', true), zeile(4, '2026-02-10', -20, 'Ganz Unbekannt')] };
+  // Vorbild für die Kontierung und eine Buchung, die nur vielleicht zu Zeile 4 gehört (12 Tage)
+  for (const [nr, datum, betrag, text] of [['40', '2025-11-10', -30, 'Muster Gartenbau GmbH RE 4600'], ['41', '2026-01-29', -20, 'Barabhebung']] as const) {
+    await sql`insert into tco.fibuchungen (internenr, konto, posnr, datum, text, soll, haben, gkonto) values (${nr}, '1210', 0, ${datum}, ${text}, 0, ${-betrag}, '4900'), (${nr}, '4900', 0, ${datum}, ${text}, ${-betrag}, 0, '1210')`;
+  }
+  const { id } = await sql.begin((tx) => auszugSpeichern(tx as never, a, { id: null, konto: '1210', docId: 701, datei: 'a.pdf', sha: 'z', wer: 'Test', wahl: [] }));
+  assert.deepEqual((await call('GET', `${F}/auszuege/offen`)).body.konten, [{ konto: '1210', anzahl: 4 }]);
+  let r = await call('POST', `${F}/bank/auszug`, { konto: '1210' });
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const u = r.body.umsaetze;
+  assert.deepEqual([r.body.info, r.body.bis, r.body.endsaldo], ['Kontoauszug 1/2026', '2026-02-28', 56]);
+  assert.deepEqual(u.map((x: any) => [x.status, x.sicher, x.positionen[0]?.gkonto ?? null]), [['neu', false, '4900'], ['neu', false, '4970'], ['neu', false, '4970'], ['neu', false, null]]);
+  assert.match(u[3].sicherGrund, /Vielleicht schon gebucht: Barabhebung/);
+  assert.equal(new Set(u.map((x: any) => x.schluessel)).size, 4);
+  // angefangene Kontierung bleibt erhalten
+  const entwurf = { text: 'Unbekannt', positionen: [{ gkonto: '4900', eingabe: '' }], hand: true, stand: 'spaeter' };
+  assert.equal((await call('PUT', `${F}/bank/entwurf`, { konto: '1210', schluessel: u[3].schluessel, daten: entwurf })).status, 200);
+  const buche = (l: any[], mit = true) => call('POST', `${F}/buchen`, { konto: '1210', modus: 'bank', umsaetze: l.map((x) => ({ datum: x.datum, text: x.buchungsText, betrag: x.betrag, positionen: x.positionen, schluessel: x.schluessel, auszug: mit ? x.auszug : null })) });
+  // ohne Auszug gibt es auf diesem Konto keinen Bankimport
+  assert.equal((await buche([u[0]], false)).status, 400);
+  r = await buche([u[0], u[2]]);
+  assert.equal(r.status, 200, JSON.stringify(r.body));
+  const v = await sql`select b.pos, b.internenr, exists (select 1 from tco.fipapermap m where m.internenr = b.internenr and m.doknr = '701') as beleg from tco.bank_auszug_buchung b where auszug_id = ${id} order by pos`;
+  assert.deepEqual(v.map((x) => [x.pos, x.beleg]), [[1, false], [3, true]]);
+  // dieselbe Zeile noch einmal: abgelehnt, nichts gebucht
+  const n = async () => (await sql`select count(distinct internenr)::int as n from tco.fibuchungen`)[0].n;
+  const vorher = await n();
+  assert.equal((await buche([u[1], u[2]])).status, 409);
+  assert.equal(await n(), vorher);
+  // die zweite, gleiche Gebühr vom selben Tag bleibt buchbar
+  r = await call('POST', `${F}/bank/auszug`, { konto: '1210' });
+  assert.deepEqual(r.body.umsaetze.map((x: any) => [x.auszug.pos, x.status, x.entwurf?.text ?? null]), [[2, 'neu', null], [4, 'neu', 'Unbekannt']]);
+  assert.equal((await buche([u[1]])).status, 200);
+  // „Passt“ mit der vorhandenen Buchung: danach ist nichts mehr zu buchen
+  assert.equal((await call('POST', `${F}/auszuege/${id}/zuordnen`, { pos: 4, internenr: ['41'] })).status, 200);
+  assert.equal((await call('POST', `${F}/bank/auszug`, { konto: '1210' })).body.leer, true);
+  assert.equal((await call('POST', `${F}/bank/auszug`, { konto: '4900' })).status, 400);
+  await sql`update tco.verein set fi_manuell_konten = ''`;
+});
+
+test('Historie zum Auszugstext: längster gemeinsamer Anfang aus ganzen Wörtern', () => {
+  const h = (text: string, gkonto: string, betrag = -5) => ({ text, gkonto, betrag });
+  const l = [h('MUSTER GARTENBAU GMBH RE 1', '4900'), h('MUSTER GARTENBAUER', '4901'), h('MUSTER GARTENBAU GMBH', '8000', 5), h('ANNA BEISPIEL MIETE', '4210')];
+  assert.deepEqual(auszugHistorie(l, { name: 'Muster Gartenbau GmbH RE 2', betrag: -9 }).map((x) => x.gkonto), ['4900']);
+  assert.deepEqual(auszugHistorie(l, { name: 'Anna Beispiel Strom', betrag: -9 }).map((x) => x.gkonto), ['4210']);
+  assert.deepEqual(auszugHistorie(l, { name: 'Anna Muster', betrag: -9 }), []);
 });

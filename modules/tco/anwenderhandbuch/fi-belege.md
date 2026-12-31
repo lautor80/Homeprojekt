@@ -89,6 +89,18 @@ Zieh die PDF-Kontoauszüge der Bank einfach in die FI-Belege, auch mehrere auf e
 
 An jeder Buchung steht danach rechts der **Kontoauszug** mit Nummer und Blatt; ein Klick öffnet das PDF. Der Auszug ersetzt keine Rechnung: Eine Zahlung ohne Rechnung bleibt unter **Ohne Beleg**. Bei Kontoführung und Rücklastschriftgebühren der Bank gilt der Auszug als Beleg, bei der Kontoführung siehst du auch die Einzelposten aus der Anlage. Reicht dir der Auszug auch sonst, z. B. bei einer Darlehensrate, klicke auf **Kontoauszug genügt**.
 
+#### Offene Zeilen buchen
+
+Zeilen ohne Buchung buchst du direkt aus dem Auszug, auch auf Konten ohne Bankdatei wie der Sparkasse (1210).
+
+1. Lege den Auszug ab. Klicke in **Kontoauszüge** auf **offene Zeilen buchen**. Du kannst auch in **Bankumsätze buchen** das Konto wählen: Bei Konten ohne Bankdatei erscheinen die Zeilen von selbst, bei den anderen klickst du im Hinweis auf **Anzeigen**.
+2. Das Portal schlägt Gegenkonto, Hallenrechnung und Beleg vor wie bei Bankumsätzen. Entgelte der Bank kommen auf das Konto, auf das du sie bisher gebucht hast, sonst auf 4970.
+3. Prüfe jede Zeile und klicke auf **Passt, weiter**. Gebucht wird erst mit **… Umsätze buchen**.
+
+![Bankumsätze buchen: offene Zeilen eines Kontoauszugs auf Konto 1210 mit Buchungsvorschlag (Testdaten)](bilder/fi-auszug-buchen.png)
+
+Die neue Buchung ist sofort mit dem Auszug verknüpft, bei Entgelten ist er auch der Beleg. Steht an einer Zeile **Vielleicht schon gebucht**, buche sie nicht neu: Bestätige die vorhandene Buchung in **Kontoauszüge** mit **Passt**. Bestehende Buchungen werden nur verknüpft und nicht geändert.
+
 In der Übersicht siehst du, welche Auszüge fehlen und welche Zeilen offen sind. Buchst du eine Zahlung später, wird sie dem Auszug von selbst zugeordnet.
 
 #### Fotografierte Auszüge der Sparkasse

@@ -224,8 +224,8 @@ export const TCO_FUNKTIONEN: FunktionDef[] = [
   },
   {
     id: F_BANKIMPORT, app: 'FI-Belege', text: 'Bankimport',
-    beschreibung: 'Umsätze aus der Bankdatei einlesen und als FI-Belege buchen.',
-    routen: ['POST /fi/bank/lesen'],
+    beschreibung: 'Umsätze aus der Bankdatei oder aus abgelegten Kontoauszügen einlesen und als FI-Belege buchen.',
+    routen: ['POST /fi/bank/lesen', 'POST /fi/bank/auszug'],
     hinweis: 'Im Bankimport werden auch Zahlungseingänge zu Hallenrechnungen und die Gutschrift der Sollstellungen verbucht.',
   },
   {

@@ -7,6 +7,7 @@ import { addTage, dat, heute } from '../format.js';
 import { altEinzuege, einzugAblegen } from './alteinzug.js';
 import { autoLesen } from './automatik.js';
 import { bankAbgleich } from './bank.js';
+import { offenJeKonto } from './auszug-buchen.js';
 import { abrufKonten, eingangLesen } from './bankabruf.js';
 import { belegListe } from './belegauto.js';
 import { dauerVorschlag, fehlendeBuchungen, keinBelegAufheben, keinBelegSetzen, rechnungsVorschlaege, vorschlaegeBilden, type Vorschlag } from './belegfehlt.js';
@@ -47,6 +48,9 @@ export async function fiAnsichtRoutes(app: FastifyInstance) {
         bank.push({ konto: k.konto!, neu: neu.length, sicher: neu.filter((u) => u.sicher).length });
       } catch (e) { if (!(e instanceof BusinessError)) throw e; }
     }
+    // Konten ohne Bankabruf: offene Zeilen ihrer Kontoauszüge (mit Abruf stehen dieselben Umsätze schon oben)
+    const abruf = new Set(bank.map((b) => b.konto));
+    for (const o of await offenJeKonto(DB)) if (!abruf.has(o.konto)) bank.push({ konto: o.konto, neu: o.anzahl, sicher: 0 });
     const zahlungen = (await autoLesen(DB, false)).eintraege.filter((e) => !(e.status === 'PROBE' && e.so_gebucht)).length;
     const belege = await belegListe(DB, false);
     return {

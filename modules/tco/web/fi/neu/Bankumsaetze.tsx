@@ -10,7 +10,7 @@ import { dat, eur } from '../../util';
 import { BankZugangDialog } from '../BankZugang';
 import { ZuordnenDialog } from '../FiDialoge';
 import { fiBelegZiel } from '../ablage';
-import { auszuegeOeffnen, istPdf } from '../auszug';
+import { auszuegeOeffnen, istPdf, type AuszugWunsch } from '../auszug';
 import { abzugText, onlinePositionText } from '../positionen';
 import { PositionFelder } from '../PositionFelder';
 import { GebuehrHinweis } from '../GebuehrHinweis';
@@ -25,13 +25,13 @@ const GRUPPEN: { key: Gruppe; text: string }[] = [
 ];
 
 /** Neue Ansicht des Bankimports: Umsätze nach Handlungsbedarf sortiert, bearbeitet wird nur der gewählte */
-export function Bankumsaetze({ init, konto, rechnungen, onZurueck, onDone }: {
-  init: FiInit; konto: string; rechnungen: OffeneRechnung[]; onZurueck: () => void; onDone: (text: string, warnungen: string[]) => void;
+export function Bankumsaetze({ init, konto, auszugWunsch, rechnungen, onZurueck, onDone }: {
+  init: FiInit; konto: string; auszugWunsch: AuszugWunsch | null; rechnungen: OffeneRechnung[]; onZurueck: () => void; onDone: (text: string, warnungen: string[]) => void;
 }) {
   const [meldung, setMeldung] = useState<string | null>(null);
   const [warnung, setWarnung] = useState<string | null>(null);
   const im = useBankimport({
-    open: true, modus: 'bank', start: konto, konten: init.konten, bankkonten: init.bankkonten, manuellKonten: init.manuellKonten, rechnungen, entwuerfe: true,
+    open: true, modus: 'bank', start: konto, konten: init.konten, bankkonten: init.bankkonten, manuellKonten: init.manuellKonten, auszugKonten: init.auszugKonten, auszugWunsch, rechnungen, entwuerfe: true,
     onClose: () => undefined, onDone: (t, w) => { setMeldung(t); setWarnung(w.length ? w.join('\n') : null); onDone(t, w); },
   });
   const { rows, datei } = im;
@@ -45,6 +45,7 @@ export function Bankumsaetze({ init, konto, rechnungen, onZurueck, onDone }: {
   useEffect(() => {
     if (!passt || !im.konto || geladen.current === im.konto) return;
     geladen.current = im.konto;
+    if (im.auszugGewuenscht) return;
     void im.abgerufeneLaden(false, false);
   }, [passt, im.konto]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -85,10 +86,11 @@ export function Bankumsaetze({ init, konto, rechnungen, onZurueck, onDone }: {
   const editor = akt && <Editor key={akt.r.uid} im={im} r={akt.r} g={akt.g} init={init} rechnungen={rechnungen} onWeiter={(s) => weiter(akt.r, s)} />;
   const quellen = (
     <div className="fi-n__karte fi-n__block">
-      <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${im.konto}`, annehmen: (fs) => { if (fs.some(istPdf)) { auszuegeOeffnen(fs.filter(istPdf)); return; } setQuelle(false); void im.dateiLaden(fs[0]); } }} groesse="Dot"
+      {im.nurAuszug ? <Text>Konto {im.konto} wird aus Kontoauszügen gebucht. Lege den Auszug unter „Kontoauszüge“ ab, seine offenen Zeilen erscheinen dann hier mit Buchungsvorschlag.</Text>
+        : <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${im.konto}`, annehmen: (fs) => { if (fs.some(istPdf)) { auszuegeOeffnen(fs.filter(istPdf)); return; } setQuelle(false); void im.dateiLaden(fs[0]); } }} groesse="Dot"
                      accept=".csv,.txt,.xml,.zip,.sta,.mt940,.940,.pdf,text/csv,text/plain,text/xml,application/xml,application/zip,application/pdf"
-                     titel="Bankdatei hier ablegen" text="CSV, camt oder MT940 hierher ziehen oder klicken; Kontoauszüge als PDF werden abgelegt und zugeordnet" />
-      {im.abrufAn && <div className="fi-n__knoepfe">
+                     titel="Bankdatei hier ablegen" text="CSV, camt oder MT940 hierher ziehen oder klicken; Kontoauszüge als PDF werden abgelegt und zugeordnet" />}
+      {im.abrufAn && !im.nurAuszug && <div className="fi-n__knoepfe">
         {!im.abrufPassend && im.abrufFrei.length > 1 && <Select onChange={(e) => im.setAbrufIban((e.detail.selectedOption as HTMLElement).dataset.i ?? '')}>
           <Option data-i="" selected={!im.abrufIban}>– Bankkonto wählen –</Option>
           {im.abrufFrei.map((k) => <Option key={k.iban} data-i={k.ibanRoh ?? k.iban} selected={im.abrufIban === (k.ibanRoh ?? k.iban)}>{k.iban}</Option>)}
@@ -105,8 +107,8 @@ export function Bankumsaetze({ init, konto, rechnungen, onZurueck, onDone }: {
     <AppPage title="Bankumsätze buchen" subtitle={datei?.info || 'Umsätze laden, prüfen und buchen'}
              actions={<>
                <Button icon="nav-back" onClick={onZurueck}>Zurück zur Liste</Button>
-               {im.abrufAn && im.abrufZiel && <Button icon="download" disabled={im.busy} onClick={() => im.abgerufeneLaden(true)}>Von der Bank abrufen</Button>}
-               {datei && <Button icon="upload" onClick={() => setQuelle(!quelle)}>Datei oder Zeitraum</Button>}
+               {im.abrufAn && im.abrufZiel && !im.nurAuszug && <Button icon="download" disabled={im.busy} onClick={() => im.abgerufeneLaden(true)}>Von der Bank abrufen</Button>}
+               {datei && !im.nurAuszug && <Button icon="upload" onClick={() => setQuelle(!quelle)}>Datei oder Zeitraum</Button>}
                {init.paperless && <Button icon="monitor-payments" onClick={() => auszuegeOeffnen(null)}>Kontoauszüge</Button>}
              </>}
              footer={datei && neue.length > 0 ? <>
@@ -134,6 +136,7 @@ export function Bankumsaetze({ init, konto, rechnungen, onZurueck, onDone }: {
         {datei?.automatik?.text && <MessageStrip design={datei.automatik.gebucht ? 'Positive' : 'Information'} hideCloseButton>{datei.automatik.text}.</MessageStrip>}
         {(datei?.automatik?.warnungen ?? []).map((h) => <MessageStrip key={h} design="Critical" hideCloseButton>{h}</MessageStrip>)}
         {(datei?.hinweise ?? []).map((h) => <MessageStrip key={h} design="Information" hideCloseButton>{h}</MessageStrip>)}
+        {!im.nurAuszug && !im.ausAuszug && im.auszugOffen > 0 && <MessageStrip design="Information" hideCloseButton>{im.auszugOffen === 1 ? '1 Zeile aus einem Kontoauszug ist' : `${im.auszugOffen} Zeilen aus Kontoauszügen sind`} noch nicht gebucht. <Link onClick={() => { setWahl(null); void im.auszugLaden(); }}>Anzeigen</Link></MessageStrip>}
         {!im.geldkonten.length && <MessageStrip design="Critical" hideCloseButton>Es ist kein Konto mit Bankdatei hinterlegt. Bitte unter Administration → Einstellungen → TC Oberthal → Finanzen → Konten und Bank eintragen.</MessageStrip>}
         {im.busy && !datei && <Text>Umsätze werden geladen …</Text>}
         {im.konto && ((!datei && !im.busy) || quelle) && quellen}
@@ -199,7 +202,7 @@ function Editor({ im, r, g, init, rechnungen, onWeiter }: {
   return (
     <>
       <div className="fi-n__kopf">
-        <div><Title level="H5" wrappingType="Normal">{r.name || '–'}</Title><span className="fi-n__leise">{dat(r.datum)} · {r.zweck}</span></div>
+        <div><Title level="H5" wrappingType="Normal">{r.name || '–'}</Title><span className="fi-n__leise">{[dat(r.datum), r.zweck].filter(Boolean).join(' · ')}</span></div>
         <Betrag konto="1200" betrag={r.betrag} gross />
       </div>
       {[r.sicherText, r.herkunft, r.zahlerText].filter(Boolean).map((t) => <Text key={t} className="fi-n__leise">{t}</Text>)}

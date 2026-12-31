@@ -8,7 +8,7 @@ export interface Konto { konto: string; name: string; kennzahl: string | null; g
 export interface FiProjekt { id: number; bezeichnung: string; projektnr: string | null; status_text: string }
 /** mit dem Beleg verknüpftes Projekt; id null = Projektnummer ohne Projekt im Haushaltsplan (ältere Buchung) */
 export interface BelegProjekt { projektnr: string; id: number | null; bezeichnung: string | null }
-export interface FiInit { projekte?: FiProjekt[]; konten: Konto[]; bankkonten: string[]; manuellKonten: string[]; paperless: boolean; /** Adresse der Paperless-Oberfläche */ paperlessUrl?: string | null; /** #3: letzter abgeschlossener Monat JJJJ-MM */ abgeschlossenBis: string | null }
+export interface FiInit { projekte?: FiProjekt[]; konten: Konto[]; bankkonten: string[]; manuellKonten: string[]; /** Konten mit Kontoauszügen */ auszugKonten?: string[]; paperless: boolean; /** Adresse der Paperless-Oberfläche */ paperlessUrl?: string | null; /** #3: letzter abgeschlossener Monat JJJJ-MM */ abgeschlossenBis: string | null }
 
 /** Konten, an denen eine Hallenrechnung gewählt bzw. nachträglich zugeordnet werden kann: Hallenmiete (8003) und Sonstige Erlöse (8009) */
 export const rechnungsKonto = (konto: string | null | undefined) => konto === '8003' || konto === '8009';
@@ -71,6 +71,8 @@ export interface BankUmsatz {
   /** Schlüssel des Umsatzes und angefangene Kontierung (neue Ansicht, server fi/entwurf.ts) */
   schluessel?: string;
   entwurf?: Entwurf | null;
+  /** Zeile eines abgelegten Kontoauszugs */
+  auszug?: { id: number; pos: number; /** vielleicht schon gebucht */ hinweis?: string | null };
 }
 export interface Entwurf {
   text: string; notiz: string; positionen: { gkonto: string; eingabe: string; text?: string | null; rgnr?: string | null; abzug?: boolean | null; oz?: number | null }[];

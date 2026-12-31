@@ -5,9 +5,9 @@ import { api } from '@core/api';
 import { AblageFlaeche } from '@core/ablage';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { DIALOG_BREITE } from '@core/geraet';
-import { useCan } from '@core/session';
+import { useCan, useFunktion } from '@core/session';
 import { dat, dateiLesen, eur } from '../util';
-import { auszuegeGespeichert, auszugNr, auszugPdf, istPdf, useAuszuegeOeffnen } from './auszug';
+import { auszuegeGespeichert, auszugBuchen, auszugNr, auszugPdf, istPdf, useAuszuegeOeffnen } from './auszug';
 import { ZuordnenDialog } from './FiDialoge';
 import { F } from './typen';
 import './neu/neu.css';
@@ -29,6 +29,7 @@ const warten = (ms: number) => new Promise((ok) => setTimeout(ok, ms));
 /** Dialog „Kontoauszüge“ (24.12.2026, docs/tco/kontoauszuege.md): hineingezogene Auszüge prüfen und ablegen, sonst die Übersicht */
 export function KontoauszuegeDialog() {
   const buchen = useCan()('tco.fi:buchen');
+  const importAn = useFunktion()('tco.fi.bankimport') && buchen;
   const [offen, setOffen] = useState(false);
   const [dateien, setDateien] = useState<Map<string, Quelle>>(new Map());
   const [geprueft, setGeprueft] = useState<Geprueft[] | null>(null);
@@ -119,6 +120,8 @@ export function KontoauszuegeDialog() {
     try { await api.post(`${F}/auszuege/${id}/zuordnen`, { pos: o.pos, internenr: o.treffer!.internenr }); auszuegeGespeichert(); await listeLaden(); } catch (e) { setFehler((e as Error).message); }
   }
 
+  /** Zeilen, die nicht schon sicher zu einer Buchung passen */
+  const zuBuchen = (l: Offen[]) => l.filter((o) => o.treffer?.stand !== 'sicher').length;
   const zeitraum = (a: { von: string | null; bis: string | null }) => `${dat(a.von)} – ${dat(a.bis)}`;
   const passtText = (t: Treffer) => `${t.text}, gebucht am ${dat(t.datum)}`;
   /** Zeilen ohne Zuordnung; in der Übersicht (auszug gesetzt) lässt sich ein Treffer noch bestätigen */
@@ -170,6 +173,7 @@ export function KontoauszuegeDialog() {
               );
             })}
           </div>
+          {bereit.some((a) => a.zeilen.some((z) => !z.treffer)) && <Text>Noch nicht gebuchte Zeilen kannst du nach dem Ablegen mit Buchungsvorschlag buchen.</Text>}
           {gebuehren > 0 && <Text>{gebuehren === 1 ? 'Für 1 Entgelt der Bank' : `Für ${gebuehren} Entgelte der Bank`} gilt der Auszug zugleich als Beleg.</Text>}
         </>}
 
@@ -187,6 +191,7 @@ export function KontoauszuegeDialog() {
                   {a.doc_id ? <Button design="Transparent" icon="pdf-attachment" onClick={() => window.open(auszugPdf(F, a.doc_id!), '_blank', 'noopener')}>Öffnen</Button> : <span className="fi-n__leise">Paperless verarbeitet noch</span>}
                 </div>
                 {offeneZeilen(a.offen, a.id)}
+                {importAn && a.konto && zuBuchen(a.offen) > 0 && <div><Button icon="add-document" onClick={() => { setOffen(false); auszugBuchen(a.konto!); }}>{zuBuchen(a.offen) === 1 ? 'Offene Zeile buchen' : `${zuBuchen(a.offen)} offene Zeilen buchen`}</Button></div>}
               </div>
             ))}
           </div>}

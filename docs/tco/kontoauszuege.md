@@ -36,6 +36,18 @@ Per FinTS abgerufene PDF-Auszüge (siehe [Bankabruf](bankabruf.md)) werden wie b
 - **Entgelte:** „Entgeltabrechnung“ und Kartenentgelt der Sparkasse sind mit dem Auszug belegt. Die Posten stammen aus der Anlage, die nach Betrag und Abrechnungstag zugeordnet wird.
 - **Alte Stornos** aus der Altdatenbank („Storno 36583: …“, ohne Verweis) heben sich mit ihrer Buchung auf.
 
+## Offene Zeilen buchen (31.12.2026)
+
+Torsten: „warum erweitern wir das nicht, dass er genau wie bei der Bank 1 Saar auch Buchungsvorschläge direkt erstellt?“ Bestehende Buchungen werden nur verknüpft, neue Zeilen bekommen Vorschlag und Verknüpfung.
+
+- `fi/auszug-buchen.ts` gibt offene Zeilen als `GeleseneDatei` an `bankAbgleich`. Kontierung, Rechnungen und Belege schlägt damit derselbe Code vor wie bei CSV, camt und FinTS. `POST /fi/bank/auszug` liefert sie, `GET /fi/auszuege/offen` zählt sie je Konto.
+- **Ohne eigenen Abgleich in `bankAbgleich`:** Die Zeilen sind schon mit den Buchungen abgeglichen. Unsichere Treffer stehen als „Vielleicht schon gebucht“ dabei und gelten nie als sicher.
+- **Schlüssel** aus Auszug und Position statt aus dem Inhalt: Zwei gleiche Entgelte am selben Tag bleiben einzeln buchbar. Beim Buchen wird der Auszug gesperrt; hat die Zeile inzwischen eine Buchung, wird nichts gebucht (409).
+- **Verknüpfung** in derselben Transaktion wie die Buchung (`verknuepfen`), bei Entgelten samt Beleg.
+- **Gegenkonto:** Entgelte auf das Konto, auf das verknüpfte Entgelte dieses Bankkontos bisher gingen, sonst 4970. Sonst zählt der längste gemeinsame Textanfang früherer Buchungen, weil der Auszug Name und Zweck nicht trennt.
+- **Keine Automatik:** Aus Auszügen wird nur auf Klick gebucht.
+- **Konten:** `bankkonten` und `auszugKonten` (`/fi/init`). Für Konten ohne Bankdatei nimmt `POST /fi/buchen` im Modus „bank“ nur Umsätze mit Auszugszeile an.
+
 Den Dialog öffnet auch der Knopf **Kontoauszüge** in „Bankumsätze buchen“ und im bisherigen Bankimport (Torsten, 31.12.2026), für alle Konten mit Auszügen.
 
 **Aus Paperless wählen** liest ein Dokument, das schon in Paperless liegt (`dok` statt `inhalt`). Es wird nicht noch einmal abgelegt. Zulässig sind FI-Belege und der Dokumenttyp „Kontoauszug“.
