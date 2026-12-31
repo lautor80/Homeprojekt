@@ -4,7 +4,7 @@ teil: 6
 reihenfolge: 10
 apps: /tco/uebersicht, /tco/cockpits
 fuer: Vorstand
-stand: 2026-12-16
+stand: 2026-12-31
 ---
 Die Vereinsübersicht zeigt die wichtigsten Zahlen des Vereins auf einen Blick. In Cockpits stellst du dir eigene Übersichten aus Kennzahlen, Diagrammen und Tabellen zusammen.
 
@@ -22,6 +22,16 @@ Du findest beide Apps im Menü unter **TC Oberthal**.
 4. Mit **Zur Präsentation** legst du eine Kennzahl, ein Diagramm oder eine Tabelle in den Sammelkorb für die nächsten Folien.
 
 Bereiche lassen sich auf- und zuklappen. Offene Aufgaben stehen nicht hier, sondern im Arbeitsvorrat auf der Startseite.
+
+### Bereich Finanzen: Saldo Konten
+
+![Karte „Saldo Konten“: Kontostand, Einnahmen und Ausgaben, Liquidität und die Kontenauswahl mit 1360 Geldtransit (erfundene Beträge)](bilder/uebersicht-saldo-konten.png)
+
+Die Karte zeigt den Stand aller Geldkonten: Kasse, Bankkonten, PayPal und **1360 Geldtransit**. Auf 1360 liegt Geld, das online bezahlt, von SumUp oder PayPal aber noch nicht ausgezahlt ist. Es zählt ab dem Tag der Zahlung mit. Kommt die Auszahlung, wandert es von 1360 auf das Bankkonto, die Summe bleibt gleich.
+
+- **Konten:** Nimm Konten heraus, um nur einen Teil zu sehen. Das Portal merkt sich deine Auswahl. Sind alle gewählt, kommen neue Konten von selbst dazu.
+- **Nur das Geld auf der Bank sehen:** Nimm **1360** aus der Auswahl. Die Zeile **Liquidität** rechnet immer mit allen Geldkonten.
+- **Ältere Jahre:** Auch die Darlehensraten liefen über 1360. 2024 wurden sie erst am 31.12. auf das Darlehen umgebucht, deshalb liegt der Kontostand in den Monaten davor höher als auf der Bank.
 
 ### Bereich Halle
 

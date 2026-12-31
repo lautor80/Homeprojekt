@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 50
 apps: /tco/finanz, /tco/forecast
 fuer: Kassenwart, Vorstand
-stand: 2026-12-15
+stand: 2026-12-31
 ---
 Zwei Auswertungen für den Überblick: **Einnahmen und Ausgaben** zeigt, wie der Verein finanziell steht – im Jahr, je Monat, je Konto und je Profit-Center. Der **Beitragsforecast** rechnet aus den laufenden Verträgen hoch, was an Beiträgen hereinkommt.
 
@@ -22,7 +22,7 @@ Die Seite ist von oben nach unten aufgebaut:
 
 | Bereich | Inhalt |
 | --- | --- |
-| Kacheln | **Einnahmen** (Konten 8001–8999), **Ausgaben** (Konten 2001–7999), **Gewinn** (Einnahmen − Ausgaben) und **Geldbestand** (Summe der Geldkonten mit Veränderung) |
+| Kacheln | **Einnahmen** (Konten 8001–8999), **Ausgaben** (Konten 2001–7999), **Gewinn** (Einnahmen − Ausgaben) und **Geldbestand** (Summe der Geldkonten 1000–1299 und 1360 Geldtransit mit Veränderung) |
 | Hinweis zum Gewinn | Gewinn gegen die Veränderung von Konten, Kasse und Darlehen: grün **stimmt**, sonst der Saldo. Der Link öffnet die Aufstellung je Konto im [Jahresabschluss](kapitel:tco-abschluss-kassenpruefung) |
 | **Kontostände Geldkonten** | jedes Geldkonto mit Stand und Datum der letzten Buchung, dazu die Liquidität: Kontostand inklusive noch nicht bezahlter Rechnungen aus Halle, Verzehr und Beitragsläufen |
 | **Verlauf** | Säulen Einnahmen und Ausgaben je Monat |
@@ -33,6 +33,8 @@ Die Seite ist von oben nach unten aufgebaut:
 | **Top 5 Konten** | die größten Einnahme- und Ausgabekonten mit Veränderung zum Vorjahr |
 | **Ergebnis je Profit-Center** | Halle, Clubhaus, Jugendarbeit, Vereinsbetrieb, Turniere … mit Einnahmen, Ausgaben, Ergebnis, Vorjahr und Veränderung, dazu zwei Diagramme |
 | **Einnahmen je Konto**, **Ausgaben je Konto** | jedes Konto mit Betrag im Jahr |
+
+> **1360 Geldtransit** zählt überall zu den Geldkonten: Online bezahltes Geld gehört zum Geldbestand, auch wenn SumUp oder PayPal es noch nicht ausgezahlt hat. Willst du nur die Bank sehen, wähle im **Monatsverlauf Geldkonten** die Bankkonten einzeln.
 
 ### Ergebnis je Profit-Center lesen
 

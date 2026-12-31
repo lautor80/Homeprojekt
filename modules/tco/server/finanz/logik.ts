@@ -8,7 +8,8 @@ import { monatsende, offeneRechnungen, offeneRechnungenJe, type OffeneRechnungen
  * Einnahmen & Ausgaben – Port von ZCL_TCO_FINANZEN (Fachlogik) für Z2UI5_CL_TCO_FINANZUEBERSICHT.
  *
  * Kontenbereiche (numerisch – KONTO ist Text, „650“ wäre als Zeichenvergleich sonst > „2000“):
- *   Geldkonten  1000 – 1299   Kontostand = Anfangsbestand + Soll − Haben
+ *   Geldkonten  1000 – 1299   Kontostand = Anfangsbestand + Soll − Haben, dazu 1360 Geldtransit (Torsten, 31.12.2026):
+ *               online bezahltes, noch nicht ausgezahltes Geld (SumUp, PayPal) gehört zum Geldbestand
  *   Ausgaben    2001 – 7999   Wert = Soll − Haben
  *   Einnahmen   8001 – 8999   Wert = Haben − Soll (ohne Bestandskonten Kennzahl BA, z. B. 8200)
  *
@@ -23,17 +24,19 @@ import { monatsende, offeneRechnungen, offeneRechnungenJe, type OffeneRechnungen
 
 export type Art = 'G' | 'E' | 'A' | '';
 const GELD: [number, number] = [1000, 1299];
+/** Geldtransit – zählt in allen Auswertungen zu den Geldkonten, obwohl er außerhalb des Nummernkreises liegt */
+const GELDTRANSIT = 1360;
 const AUSG: [number, number] = [2001, 7999];
 const EINN: [number, number] = [8001, 8999];
 
 export const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 
-/** Kontoart G/E/A ermitteln, '' = nicht relevant (KONTOART) */
-export function kontoart(konto: string, kennzahl: string | null | undefined): Art {
-  const k = konto.trim();
+/** Kontoart G/E/A ermitteln, '' = nicht relevant (KONTOART) – eine Regel für alle Auswertungen, auch die Vereinsübersicht */
+export function kontoart(konto: string | null | undefined, kennzahl?: string | null): Art {
+  const k = (konto ?? '').trim();
   if (!/^\d+$/.test(k)) return '';
   const n = Number(k);
-  if (n >= GELD[0] && n <= GELD[1]) return 'G';
+  if ((n >= GELD[0] && n <= GELD[1]) || n === GELDTRANSIT) return 'G';
   if (n >= AUSG[0] && n <= AUSG[1]) return 'A';
   if (n >= EINN[0] && n <= EINN[1] && kennzahl !== 'BA') return 'E';
   return '';
@@ -182,7 +185,7 @@ async function bestaende(db: Db, jahr: number, filter: (konto: string, kennzahl:
   return out.sort((a, b) => Number(a.konto) - Number(b.konto) || a.konto.localeCompare(b.konto));
 }
 
-/** Kontostände aller Geldkonten (1000–1299) im Geschäftsjahr (GELDKONTEN) */
+/** Kontostände aller Geldkonten (1000–1299 und 1360) im Geschäftsjahr (GELDKONTEN) */
 export const geldkonten = (db: Db, jahr: number) => bestaende(db, jahr, (k, kz) => kontoart(k, kz) === 'G');
 
 /** Salden der Kredit-/Darlehenskonten (Kennzahl BK) im Geschäftsjahr (KREDITKONTEN) */

@@ -73,7 +73,7 @@ Lies das Bild von oben nach unten. Orange sind die Jobs, die im Hintergrund lauf
 
 ## So wird eine Vorkasse gebucht (T-Konten)
 
-Jede Online-Zahlung ist auf **1360 Geldtransit** ein eigener Posten mit ihrer Rechnungsnummer: einmal eingebucht, einmal ausgeglichen. Der Saldo von 1360 zeigt, wie viel bezahlt, aber noch nicht ausgezahlt ist.
+Jede Online-Zahlung ist auf **1360 Geldtransit** ein eigener Posten mit ihrer Rechnungsnummer: einmal eingebucht, einmal ausgeglichen. Der Saldo von 1360 zeigt, wie viel bezahlt, aber noch nicht ausgezahlt ist. In der [Vereinsübersicht](kapitel:tco-uebersicht-cockpits) und in [Einnahmen und Ausgaben](kapitel:tco-finanzen-uebersicht) zählt er zum Geldbestand.
 
 ![Buchungsbeispiel in T-Konten: drei Vorkassen einzeln auf Geldtransit 1360 an Hallenmiete 8003, die Auszahlung gleicht jede mit ihrer Rechnungsnummer aus, dazu eine Kartenzahlung der Theke und die Gebühr, Geldtransit danach 0 € (erfundene Beträge)](bilder/vorkasse-t-konten.png)
 
