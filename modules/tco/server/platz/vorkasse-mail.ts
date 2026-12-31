@@ -108,7 +108,7 @@ export async function bezahltMelden(db: Db, bid: string, o: { halleZu?: boolean 
       anhaenge.length ? `Im Anhang findest du den Termin für deinen Kalender und ${anhaenge.length === 1 ? 'die Rechnung' : 'die Rechnungen'} (bezahlt).` : 'Im Anhang findest du den Termin für deinen Kalender.',
       ...(o.halleZu ? ['Die Halle ist verschlossen – der Hallenwart ist informiert und sperrt rechtzeitig auf.'] : []),
     ].join('\n'),
-    ics: await ics(db, t, false), anhaenge, pfad: `/tco/platz-buchen?datum=${t.datum}`,
+    ics: await ics(db, t, false), anhaenge, rechnung: anhaenge.length > 0, pfad: `/tco/platz-buchen?datum=${t.datum}`,
   });
 }
 

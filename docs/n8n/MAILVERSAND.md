@@ -158,7 +158,7 @@ Zum Test eine E-Mail an eine nicht existierende Adresse senden – spätestens f
 
 ## Unzustellbare Adressen: Vermerk im Mitgliederstamm, Versand unterdrücken
 
-Ist ein Mitglied per E-Mail nicht erreichbar, wird das im Mitgliederstamm vermerkt – und das Portal sendet nicht mehr an diese Adresse.
+Ist ein Mitglied per E-Mail nicht erreichbar, wird das im Mitgliederstamm vermerkt – und das Portal sendet nur noch Rechnungen an diese Adresse.
 In n8n ist dafür **nichts zusätzlich einzurichten**: Es genügen der Workflow „TCO Mailversand“ und, für die Rückläufer, der aktive
 Workflow „TCO Maileingang“ (siehe oben).
 
@@ -204,8 +204,13 @@ n8n fragt der Kern die Module nach gesperrten Empfängern (`ServerModule.mailGes
   steht „n Mitglieder per E-Mail nicht erreichbar“ im Arbeitsvorrat des Kassenwarts.
 - Sonst: Gesperrte Adressen fallen aus An, CC und BCC heraus, die E-Mail geht an die übrigen; `hinweis` und `unzustellbar` nennen die
   weggelassenen.
+- Ausnahme **Rechnungen** (Entscheidung Torsten, 31.12.2026): Sie gehen immer hinaus, auch an vermerkte Adressen
+  (`MailAuftrag.sperre_ignorieren: true`, bleibt bei „Erneut senden“ und der automatischen Wiederholung erhalten). Das gilt für Rechnungen
+  der App „Rechnungen verwalten“ einschließlich Sammelversand, Verzehrbelege, die Gutscheinbestellung und die Vorkasse-Bestätigung mit
+  Rechnung. **Nicht** für Mahnungen (sie stehen dann unter *Nicht erreichbar* mit Anschrift) und Nebenkostenabrechnungen.
+  Eine neue Stelle, die Rechnungen verschickt, setzt das Kennzeichen ebenfalls.
 - Ausnahme: die **Testmail** (Administration → Schnittstellen) geht immer hinaus – damit lässt sich prüfen, ob eine Adresse wieder erreichbar ist.
-- Das gilt für jede E-Mail des Portals an diese Adresse, auch für die des Kerns (Kennwort-Link, Einmal-Link, „Erneut senden“ im
+- Sonst gilt die Sperre für jede E-Mail des Portals an diese Adresse, auch für die des Kerns (Kennwort-Link, Einmal-Link, „Erneut senden“ im
   E-Mail-Protokoll). Der Euroflex-Versand hat einen eigenen Weg und ist nicht betroffen.
 
 Programme, die vorab wissen wollen, ob jemand erreichbar ist (Serienversand, Mahnlauf), fragen

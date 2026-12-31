@@ -240,6 +240,7 @@ export async function mailVersand(db: Db, v: Verein, w: Schreiber, d: {
     ergebnis = await mailSenden(v, {
       modus: d.entwurf ? 'entwurf' : 'senden', anwendung: 'HALLENRECHNUNG', objekt: d.rgnrs.join(','),
       an: d.an.trim(), cc: d.cc?.trim(), betreff: d.betreff, text: d.text, benutzer: d.benutzer, anhaenge,
+      sperre_ignorieren: true, // Rechnungen gehen immer hinaus, auch an als unzustellbar vermerkte Adressen
       folge: d.entwurf ? undefined : { art: 'HALLENRECHNUNG', rgnrs: d.rgnrs },
       ...(d.absender ? { persoenlich: false, absender: d.absender.email, absender_name: d.absender.name || v.name, antwort_an: d.absender.antwort_an || undefined } : {}),
     });

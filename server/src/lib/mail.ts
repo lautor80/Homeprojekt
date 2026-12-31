@@ -76,7 +76,10 @@ export interface MailAuftrag {
   folge?: MailFolge;
   /** Name der Organisation für „Anzeigename | Organisation“ (Standard: Einstellung org.name) */
   organisation?: string;
-  /** true = auch an als unzustellbar vermerkte Adressen senden (nur die Testmail der Administration: prüfen, ob eine Adresse wieder geht) */
+  /**
+   * true = auch an als unzustellbar vermerkte Adressen senden. Nur für Rechnungen (müssen immer hinaus, Torsten 31.12.2026; gilt auch bei
+   * „Erneut senden“ und der automatischen Wiederholung) und die Testmail der Administration (prüfen, ob eine Adresse wieder geht).
+   */
   sperre_ignorieren?: boolean;
 }
 
@@ -232,7 +235,7 @@ function wiederholDaten(m: MailAuftrag): unknown {
       html: !!m.html, antwort_an: m.antwort_an ?? '',
       // Absender wie beim ersten Versuch (wer gesendet hat), nicht wer wiederholt
       absender: m.absender ?? ich?.email ?? null, absender_name: m.absender ? m.absender_name ?? '' : ich?.email ? ich.displayName : null,
-      persoenlich: m.persoenlich ?? null, organisation: m.organisation ?? null,
+      persoenlich: m.persoenlich ?? null, organisation: m.organisation ?? null, sperre_ignorieren: !!m.sperre_ignorieren,
       anhaenge: m.anhaenge.map((a) => ({ ...a, inhalt: a.inhalt.toString('base64') })),
     },
   };
@@ -311,14 +314,14 @@ export async function mailSenden(m: MailAuftrag): Promise<MailErgebnis & { proto
     const r: MailErgebnis & { absender?: string } = await mailSendenIntern(v, m);
     const dauer_ms = Date.now() - start;
     if (ohne) { r.hinweis = [r.hinweis, ohne].filter(Boolean).join(' '); r.unzustellbar = sperre.weggelassen; }
-    // Der Mailserver lehnt den Empfänger dauerhaft ab (Adresse gibt es nicht): bei der Person vermerken, künftig nicht mehr senden.
+    // Der Mailserver lehnt den Empfänger dauerhaft ab (Adresse gibt es nicht): bei der Person vermerken, künftig nur noch Rechnungen senden.
     // Konfigurations- und vorübergehende Fehler erreichen diese Stelle nicht (Ausnahme) oder fallen durch die Einstufung.
     if (r.status === 'fehler' && m.modus === 'senden' && dauerhafterEmpfaengerfehler(r.fehler)) {
       const betroffen = betroffeneEmpfaenger(r.fehler, [...adressen(m.an), ...adressen(m.cc), ...adressen(m.bcc)]);
       const vermerkt = await unzustellbarMelden(betroffen, r.fehler ?? '', 'versand');
       if (vermerkt.length) {
         r.unzustellbar = [...new Set([...(r.unzustellbar ?? []), ...vermerkt])];
-        r.fehler = `${r.fehler} – ${vermerkt.join(', ')} wurde als unzustellbar vermerkt, weitere E-Mails dorthin werden nicht mehr gesendet.`;
+        r.fehler = `${r.fehler} – ${vermerkt.join(', ')} wurde als unzustellbar vermerkt, dorthin gehen nur noch Rechnungen.`;
       }
     }
     // Inhalt bzw. Anleitung zum Neuerzeugen auch bei Erfolg festhalten: E-Mail-Protokoll → „Erneut senden“ je Zeile (30 Tage, nie mit Zugangslinks)
@@ -396,6 +399,8 @@ async function mailSendenIntern(v: Verbindung, m: MailAuftrag): Promise<MailErge
 interface GespeicherteMail {
   modus: 'senden' | 'entwurf'; anwendung: string; objekt: string; an: string; cc: string; bcc: string; betreff: string; text: string;
   html: boolean; antwort_an: string; absender: string | null; absender_name: string | null; persoenlich: boolean | null; organisation?: string | null;
+  /** Rechnung: geht auch an als unzustellbar vermerkte Adressen (fehlt bei älteren Einträgen) */
+  sperre_ignorieren?: boolean;
   anhaenge: (Omit<MailAnhang, 'inhalt'> & { inhalt: string })[];
 }
 type Nachricht = { wiederholung: Wiederholung } | { mail: GespeicherteMail; folge: MailFolge | null };
@@ -468,7 +473,7 @@ export async function mailWiederholen(tx: Tx, id: number, wer: string, hooks: Wi
       const m = n.mail;
       const r = await imKontext(id, () => mailSenden({
         modus: m.modus, anwendung: m.anwendung, objekt: m.objekt, an: m.an, cc: m.cc, bcc: m.bcc, betreff: m.betreff, text: m.text,
-        html: m.html, antwort_an: m.antwort_an || undefined, benutzer: wer, organisation: m.organisation ?? undefined,
+        html: m.html, antwort_an: m.antwort_an || undefined, benutzer: wer, organisation: m.organisation ?? undefined, sperre_ignorieren: m.sperre_ignorieren,
         // Absender wie beim ersten Versuch; hatte der keinen persönlichen, auch jetzt nicht den des Wiederholenden
         ...(m.absender ? { absender: m.absender, absender_name: m.absender_name ?? '' } : { persoenlich: false }),
         anhaenge: m.anhaenge.map((a) => ({ ...a, inhalt: Buffer.from(a.inhalt, 'base64') })),
@@ -533,7 +538,7 @@ export async function mailErneutSenden(tx: Tx, id: number, wer: string, hooks: W
       const m = n.mail;
       const r = await imKontext(id, () => mailSenden({
         modus: m.modus, anwendung: m.anwendung, objekt: m.objekt, an: m.an, cc: ccMit(m.cc, cc), bcc: m.bcc, betreff: m.betreff, text: m.text,
-        html: m.html, antwort_an: m.antwort_an || undefined, benutzer: wer, organisation: m.organisation ?? undefined,
+        html: m.html, antwort_an: m.antwort_an || undefined, benutzer: wer, organisation: m.organisation ?? undefined, sperre_ignorieren: m.sperre_ignorieren,
         ...(m.absender ? { absender: m.absender, absender_name: m.absender_name ?? '' } : { persoenlich: false }),
         anhaenge: m.anhaenge.map((a) => ({ ...a, inhalt: Buffer.from(a.inhalt, 'base64') })),
         folge: offen ? n.folge ?? undefined : undefined,

@@ -71,7 +71,7 @@ export interface ListZeile {
   status_txt: string; state: 'Positive' | 'Negative' | 'Critical' | 'Information'; kunde: boolean; eltern: boolean; zahler: boolean;
   /** Kategorie Schnuppertraining (#86): offener Schnupperer ohne Eintritt */
   schnupper: boolean;
-  /** E-Mail-Adresse als unzustellbar vermerkt – das Portal sendet nicht mehr dorthin */
+  /** E-Mail-Adresse als unzustellbar vermerkt – das Portal sendet nur noch Rechnungen dorthin */
   email_unzustellbar: boolean;
 }
 

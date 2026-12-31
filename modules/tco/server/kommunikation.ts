@@ -126,6 +126,7 @@ export function absenderFuer(v: Pick<Verein, 'mail_absender'>, anwendung: string
  * E-Mail über den n8n-Workflow „TCO Mailversand“ – Absendername „Anzeigename | Vereinsname“.
  * Ist ein Empfänger im Mitgliederstamm als unzustellbar vermerkt, wird an ihn nicht gesendet: Gibt es keinen anderen Empfänger in „an“,
  * kommt { status: 'fehler', fehler, unzustellbar } zurück (Protokoll: nicht_gesendet); sonst wird ohne ihn gesendet (hinweis, unzustellbar).
+ * Rechnungen setzen sperre_ignorieren: true – sie gehen immer hinaus.
  */
 export function mailSenden(v: Pick<Verein, 'name'>, m: Omit<MailAuftrag, 'organisation'>): Promise<MailErgebnis & { protokoll?: number | null }> {
   return kernMailSenden({ ...m, organisation: v.name });

@@ -1179,6 +1179,9 @@ test('Sammelversand: Vorschlag „In Bearbeitung“, E-Mail-Adresse je Empfänge
 
   // Versand: je Empfänger eine E-Mail mit allen Rechnungen; ohne E-Mail bzw. anderer Status → Fehlerzeile
   const mails = mock.mails.length;
+  // als unzustellbar vermerkt: Rechnungen gehen trotzdem hinaus
+  const vm = await sql`update tco.mitglieder set email_unzustellbar_seit = now(), email_unzustellbar_grund = 'Test', email_unzustellbar_adresse = 'sven@example.org', email_unzustellbar_quelle = 'MANUELL' where adrnr = '0000000951'`;
+  assert.equal(vm.count, 1);
   assert.equal((await call('POST', `${H}/sammelversand`, { rgnrs: [] })).status, 400);
   r = await call('POST', `${H}/sammelversand`, { rgnrs: ['2026_951', '2026_952', '2026_953', '2026_954', '2026_955'] });
   assert.equal(r.status, 200, JSON.stringify(r.body));

@@ -134,7 +134,7 @@ export function MitgliedDetail({ adrnr, edit: darf, onChanged, onOpen }: { adrnr
           <MessageStrip design="Negative" hideCloseButton style={{ marginTop: '0.75rem' }}>
             Die E-Mail-Adresse {d.emailUnzustellbar.adresse} ist seit {dat(d.emailUnzustellbar.seit)} als unzustellbar vermerkt
             ({EMAIL_QUELLE[d.emailUnzustellbar.quelle] ?? d.emailUnzustellbar.quelle}{d.emailUnzustellbar.adrnr !== adrnr ? ` bei ${d.emailUnzustellbar.name}` : ''}).
-            Das Portal sendet keine E-Mails mehr an diese Adresse – bitte die Adresse berichtigen (Stammdaten → Bearbeiten) oder den Vermerk zurücknehmen.
+            Das Portal sendet nur noch Rechnungen an diese Adresse – bitte die Adresse berichtigen (Stammdaten → Bearbeiten) oder den Vermerk zurücknehmen.
           </MessageStrip>
         )}
         <SperrHinweis s={sperre} style={{ marginTop: '0.75rem', marginBottom: 0 }} />
@@ -241,7 +241,7 @@ function Stammdaten({ d, edit, onEdit, onAktion }: { d: Detail; edit: boolean; o
           <Feld label="Erreichbarkeit per E-Mail">
             {uz
               ? <Button icon="undo" design="Transparent" onClick={() => setMailFrage('aufheben')}>Vermerk „unzustellbar“ zurücknehmen</Button>
-              : <Button icon="email" design="Transparent" tooltip="Die Adresse ist falsch oder das Postfach gibt es nicht mehr: Das Portal sendet dann keine E-Mails mehr dorthin"
+              : <Button icon="email" design="Transparent" tooltip="Die Adresse ist falsch oder das Postfach gibt es nicht mehr: Das Portal sendet dann nur noch Rechnungen dorthin"
                         onClick={() => setMailFrage('setzen')}>Als unzustellbar vermerken</Button>}
           </Feld>
         )}
@@ -290,7 +290,7 @@ function Stammdaten({ d, edit, onEdit, onAktion }: { d: Detail; edit: boolean; o
                      title={mailFrage === 'aufheben' ? 'Vermerk zurücknehmen' : 'E-Mail-Adresse als unzustellbar vermerken'}
                      text={mailFrage === 'aufheben'
                        ? `An ${uz?.adresse ?? m.email} wird wieder gesendet. Bitte kurz begründen (z. B. „Postfach war voll, Mitglied hat bestätigt“).`
-                       : `Das Portal sendet keine E-Mails mehr an ${m.email}, bis die Adresse geändert oder der Vermerk zurückgenommen wird. Bitte den Grund angeben.`}
+                       : `Das Portal sendet nur noch Rechnungen an ${m.email}, bis die Adresse geändert oder der Vermerk zurückgenommen wird. Bitte den Grund angeben.`}
                      confirmText={mailFrage === 'aufheben' ? 'Zurücknehmen' : 'Vermerken'} onCancel={() => setMailFrage(null)}
                      onConfirm={(grund) => {
                        const pfad = mailFrage === 'aufheben' ? 'email-unzustellbar/aufheben' : 'email-unzustellbar';

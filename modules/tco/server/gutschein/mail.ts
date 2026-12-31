@@ -44,6 +44,8 @@ async function senden(db: Db, kaeuferId: string, p: Post, benutzer = 'system'): 
   const r = await mailSenden(v, {
     modus: 'senden', anwendung: 'Gutscheine', objekt: p.objekt, an: an.email, benutzer, persoenlich: false,
     betreff: t.betreff, text: t.text, anhaenge: p.anhaenge,
+    // Bestellung = Rechnung: geht immer hinaus, auch an als unzustellbar vermerkte Adressen
+    sperre_ignorieren: p.vorlage === 'gutschein.bestellt',
   });
   return r.status === 'fehler' ? { fehler: `Die E-Mail an ${an.email} ging nicht hinaus: ${r.fehler ?? 'siehe E-Mail-Protokoll'}` } : { an: an.email };
 }
