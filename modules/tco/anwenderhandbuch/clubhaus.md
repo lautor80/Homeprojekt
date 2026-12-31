@@ -47,7 +47,7 @@ Mit den Pfeilen wählst du den Monat. Die Seite rechnet bei jedem Öffnen neu; *
 - **Kartenzahlungen** zeigt, was im Monat bezahlt wurde, was SumUp davon schon ausgezahlt hat und was noch bei SumUp liegt.
 - **Bis Ende 2026** zählten Kartenzahlungen erst mit der Auszahlung. Was damals schon ausgezahlt war, bleibt in dem Monat, in dem es gebucht wurde.
 - Die SumUp-Gebühren trägt der Verein; der Wirtin wird der volle Betrag angerechnet.
-- **Drucken** schreibt die Forderungsliste fort und zeigt das PDF. Seite 1 ist die Abrechnung zum Unterschreiben, die Einzahlungsübersicht nach Bar, Karte und Überweisung beginnt immer auf Seite 2. Dort legst du sie mit **In Paperless ablegen** ab.
+- **Drucken** schreibt die Forderungsliste fort und zeigt das PDF. Seite 1 ist die Abrechnung zum Unterschreiben, die Einzahlungsübersicht nach Bar, Karte und Überweisung beginnt immer auf Seite 2. Dort legst du sie mit **In Paperless ablegen** ab. Drucken allein legt nichts ab. In Paperless heißt das Dokument „Clubhausabrechnung 2026_12“ und trägt als Datum den letzten Tag des Monats, auch wenn du erst im Folgemonat ablegst. Legst du denselben Monat noch einmal ab, entsteht eine neue Version.
 
 ### Geldeingang
 
@@ -169,7 +169,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Forderungsliste drucken / in Paperless ablegen
 - **So geht es:** Reiter **Forderungsliste** → **Drucken** oder **In Paperless ablegen**.
 - **Wer darf:** Drucken alle mit Leserecht, Ablegen mit Pflegerecht.
-- **Danach:** **In Paperless ablegen** speichert die Forderungsliste des Jahres als Dokument.
+- **Danach:** **In Paperless ablegen** speichert die Forderungsliste bis zum gewählten Monat als Dokument, mit dem letzten Tag dieses Monats als Datum. Nochmaliges Ablegen ergibt eine neue Version.
 
 ### Getränke und Zuordnungen pflegen
 - **So geht es:** Reiter **Getränke und Preise** → Gebinde und Preise ändern → **Speichern**; bei einer gemerkten Zuordnung Bearbeiten-Symbol oder **Löschen**.

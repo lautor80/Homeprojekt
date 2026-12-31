@@ -101,8 +101,9 @@ export const K = {
   clubhaus: {
     id: 'clubhaus.abrechnung', erzeugt: true, text: 'Clubhausabrechnung (Forderungsliste)',
     platzhalter: [{ name: 'titel', text: 'Titel laut Abrechnung', beispiel: 'Clubhausabrechnung 2026_10' }, { name: 'jahr', text: 'Jahr', beispiel: 2026 }, { name: 'monat', text: 'Monat', beispiel: 10 },
-      { name: 'kontostand', text: 'offener Betrag', beispiel: 1234.5 }, { name: 'wirt', text: 'Pächter (Korrespondent)', beispiel: 'Wirt Willi' }, PH.heute, PH.benutzer, PH_DOKID],
-    standard: { titel: '{titel}', korrespondent: '{wirt}', speicherpfad: 'Buchhaltung', datum: '{heute}', felder: { Betrag: '{kontostand}', DOKID: '{dokid}' } },
+      { name: 'kontostand', text: 'offener Betrag', beispiel: 1234.5 }, { name: 'wirt', text: 'Pächter (Korrespondent)', beispiel: 'Wirt Willi' },
+      { name: 'monatsende', text: 'letzter Tag des Abrechnungsmonats (JJJJ-MM-TT)', beispiel: '2026-10-31' }, PH.heute, PH.benutzer, PH_DOKID],
+    standard: { titel: '{titel}', korrespondent: '{wirt}', speicherpfad: 'Buchhaltung', datum: '{monatsende}', felder: { Betrag: '{kontostand}', DOKID: '{dokid}' } },
   },
   abschluss: {
     id: 'abschluss.jahr', erzeugt: true, text: 'Jahresabschluss',
