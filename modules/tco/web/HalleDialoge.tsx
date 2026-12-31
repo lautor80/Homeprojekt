@@ -450,11 +450,11 @@ export function VersionenDialog({ info, onClose }: { info: PaperlessInfo | null;
 }
 
 
-/** Im Portal angelegter Kunde (Adressnummer 99 + Kundennummer ab 90.000.000) – nur dessen Anschrift ist hier änderbar */
-export const istPortalKunde = (adrnr: string | null | undefined) => !!adrnr && /^99\d{8}$/.test(adrnr) && Number(adrnr.slice(2)) >= 90_000_000;
+/** Hallenkunde (Adressnummer 99 + Kundennummer) – nur dessen Anschrift ist hier änderbar, Mitglieder pflegt die Mitgliederverwaltung */
+export const istHallenkunde = (adrnr: string | null | undefined) => !!adrnr && /^99\d{8}$/.test(adrnr);
 
 /**
- * Anschrift eines im Portal angelegten Kunden (z. B. Einmalkunde) bearbeiten: Verein/Firma erscheint auf der Rechnung als
+ * Anschrift und Kontakt eines Hallenkunden bearbeiten (Rechnungen verwalten, Onlinezahlungen): Verein/Firma erscheint auf der Rechnung als
  * erste Zeile, darunter der Ansprechpartner. Nachname oder Firma ist Pflicht.
  */
 export function AnschriftDialog({ kontakt, onClose, onSaved }: { kontakt: Kontakt | null; onClose: () => void; onSaved: (t: string) => void }) {

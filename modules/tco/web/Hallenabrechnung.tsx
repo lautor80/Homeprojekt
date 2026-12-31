@@ -40,7 +40,7 @@ import { WinterKontrolleDialog } from './WinterKontrolle';
 import { SammelVersandDialog } from './SammelVersand';
 import { ZusammenfassenDialog } from './ZusammenfassenDialog';
 import './halle.css';
-import { AnschriftDialog, istPortalKunde, MailDialog, MailtextDialog, PositionAendernDialog, PositionDialog, VersionenDialog, WhatsAppDialog, ZahlungenDialog } from './HalleDialoge';
+import { AnschriftDialog, istHallenkunde, MailDialog, MailtextDialog, PositionAendernDialog, PositionDialog, VersionenDialog, WhatsAppDialog, ZahlungenDialog } from './HalleDialoge';
 import { DIALOG_BREITE } from '@core/geraet';
 import { HalleAnsichtKnopf, NaechsterSchritt, RechnungenNeu, VorratKacheln } from './halle/neu/RechnungenNeu';
 import { VORRAT, ersterVorrat, hatOffenes, naechsterSchritt, personZeile, vorratAbfrage, vorratBetrag, vorratKennzahlen, vorratListe, wirdGesucht, type Vorrat } from './halle/neu/regeln';
@@ -955,7 +955,7 @@ function PersonPanel(props: {
           {d.kanal === 'W' && <ObjectStatus icon={<Icon name="discussion" />} state="None">WhatsApp bevorzugt</ObjectStatus>}
         </>}
         actions={<>
-          {edit && k && istPortalKunde(k.adrnr) && <Button icon="edit" design="Transparent" onClick={() => setAnschrift(true)}>Anschrift bearbeiten</Button>}
+          {edit && k && istHallenkunde(k.adrnr) && <Button icon="edit" design="Transparent" onClick={() => setAnschrift(true)}>Anschrift bearbeiten</Button>}
           <Button icon="decline" design="Transparent" tooltip="Schließen" onClick={props.onSchliessen} />
         </>}
       >

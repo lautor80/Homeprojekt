@@ -22,6 +22,7 @@ import { dat, eur } from '../util';
 import { AnsichtKnopf } from './AnsichtKnopf';
 import { Auswertung } from './Auswertung';
 import { OZ } from './JetztBezahlen';
+import { KontaktBlock } from './KontaktBlock';
 import { VorkasseBestaetigenDialog, vorkasseBestaetigen } from './OnlineListen';
 import { GRUPPE_TEXT, KACHELN, ZEITRAEUME, filtern, kachelZahlen, linkUebersetzen, zeitraum, type Gruppe, type Kachel, type ZeitraumKey } from './regeln';
 import { ZahlungenBisher } from './Zahlungen';
@@ -220,6 +221,7 @@ function Einzelheiten({ v, admin, busy, lauf }: { v: Vorgang; admin: boolean; bu
       {v.stand === 'KLAEREN' && !admin && <p className="portal-small portal-muted">Erledigen darf den Fall, wer „Online-Zahlung einrichten“ darf.</p>}
       <div className="portal-oz__kopf"><h3>{v.titel}</h3><b>{eur(v.betrag)}</b></div>
       <div className="portal-muted">{wannText(v)} · {v.weg}{v.info ? ` · ${v.info}` : ''}</div>
+      {v.adrnr && <KontaktBlock adrnr={v.adrnr} titel={v.titel} betrag={v.betrag} />}
       <ul className="portal-oz__weg" aria-label="Weg des Geldes">
         {v.geldweg.map((g) => (
           <li key={g.titel} className={g.stand}><Icon name={WEG_ICON[g.stand]} accessibleName={g.stand === 'ok' ? 'erledigt' : g.stand === 'fehlt' ? 'fehlt' : 'offen'} />

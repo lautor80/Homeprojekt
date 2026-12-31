@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 35
 apps: /tco/zahlungen
 fuer: Kassenwart, Vorstand
-stand: 2026-12-30
+stand: 2026-12-31
 ---
 In **Onlinezahlungen** siehst du alle Karten- und Online-Zahlungen des Vereins: was am **SumUp-Kartenleser** an der Theke kassiert wurde, was Mitglieder und Hallennutzer mit **Jetzt bezahlen** über SumUp oder PayPal bezahlt haben, und wer eine Hallenstunde reserviert, aber noch nicht bezahlt hat (**Vorkasse**). Die App sagt dir bei jeder Zahlung, ob etwas zu tun ist und was.
 
@@ -27,7 +27,7 @@ Die Zahlungen des SumUp-Kontos werden **im Portal gespeichert**. Der Job **SumUp
 | **Kacheln** | was zu tun ist; ein Klick zeigt die Zahlungen dazu |
 | **Suche** | nach Name, Betrag, Belegnummer oder Transaktionscode |
 | **Liste** | **Wann**, **Betrag**, **Wofür**, **Weg**, **Stand**; über den Spaltenkopf sortieren und filtern |
-| **Rechts** | der **nächste Schritt** mit den passenden Knöpfen, der **Weg des Geldes** und die Einzelheiten (Gebühr, Karte, Transaktion, Beleg) |
+| **Rechts** | der **nächste Schritt** mit den passenden Knöpfen, der **Kontakt** der Person, der **Weg des Geldes** und die Einzelheiten (Gebühr, Karte, Transaktion, Beleg) |
 
 | Kachel | Bedeutung |
 | --- | --- |
@@ -101,7 +101,28 @@ Bei Vorkasse wird kein Gutschein verrechnet. Wie ein Gutschein gebucht wird, ste
 
 Eine Kartenzahlung findet ihren Thekenbeleg von selbst, wenn Betrag und Tag gleich sind. Kartenzahlungen aus der Zeit, bevor die Theke im Portal genutzt wurde, sind nicht zu klären.
 
+## Die Person hinter der Zahlung erreichen
+
+![Kontakt einer Person am Handy: Telefon, E-Mail und Anschrift, darunter „WhatsApp“, „E-Mail“, „Ändern“ und „Zum Hallenkunden“ (erfundene Daten)](bilder/onlinezahlungen-kontakt.png)
+
+Unter dem Betrag stehen Telefon, E-Mail und Anschrift. So fragst du zum Beispiel nach, wenn jemand eine Stunde reserviert, aber noch nicht bezahlt hat.
+
 ## Funktionen im Einzelnen
+
+### Person per WhatsApp oder E-Mail anschreiben
+- **So geht es:** Zahlung wählen → **WhatsApp** oder **E-Mail**. Zum Anrufen tippst du auf die Telefonnummer.
+- **Wer darf:** bei Mitgliedern alle mit *Mitglieder anzeigen*, bei Hallenkunden alle mit *Rechnungen verwalten anzeigen*, jeweils zusätzlich zu *Online-Zahlungen ansehen*.
+- **Danach:** WhatsApp oder dein E-Mail-Programm öffnet sich mit Anrede, Betrag und Zweck. Du ergänzt den Text und sendest selbst. **WhatsApp** erscheint nur mit einer Handynummer, **E-Mail** nur mit einer Adresse. Das Portal protokolliert diese Nachrichten nicht.
+
+### Kontaktdaten ändern
+- **So geht es:** Zahlung wählen → **Ändern** → Daten berichtigen → **Sichern**.
+- **Wer darf:** bei Mitgliedern, wer Mitglieder bearbeiten darf; bei Hallenkunden, wer in *Rechnungen verwalten* bearbeiten darf.
+- **Danach:** Die Daten gelten im ganzen Portal, auch für Rechnungen. Die E-Mail-Adresse für die Anmeldung ändert sich dabei nicht. Bearbeitet gerade jemand anderes das Mitglied, siehst du einen Hinweis.
+
+### Zur Person springen
+- **So geht es:** Zahlung wählen → **Zum Mitglied** oder **Zum Hallenkunden**.
+- **Wer darf:** wer die Kontaktdaten sehen darf.
+- **Danach:** Es öffnet sich die Person in [Mitglieder](kapitel:tco-mitglieder) oder in [Rechnungen verwalten](kapitel:tco-hallenabrechnung) mit ihren Buchungen und Rechnungen.
 
 ### Kartenzahlung und Thekenbeleg zuordnen
 - **So geht es:** **Zu klären** → Zahlung wählen. Gibt es ein Gegenstück mit gleichem Betrag, das höchstens 14 Tage entfernt ist, steht rechts **Passt vermutlich zusammen**. Bei mehreren wählst du das richtige aus → **Zuordnen**.
@@ -194,5 +215,6 @@ Eine Kartenzahlung findet ihren Thekenbeleg von selbst, wenn Betrag und Tag glei
 | --- | --- |
 | Der Reiter **Auswertung** fehlt | Das Recht *Zahlungsauswertung ansehen* fehlt. Ein Administrator gibt es in der Rollenpflege (Bereich Finanzen, App Onlinezahlungen). |
 | **Zuordnen**, **Erledigt …** und **Geklärt** fehlen | Dafür brauchst du *Online-Zahlung einrichten*. |
+| Der Kontakt fehlt | Zahlungen am Kartenleser und Gäste der Theke sind keiner Person zugeordnet. Sonst fehlt dir das Recht für Mitglieder oder *Rechnungen verwalten*. |
 | Gebühr und Auszahlungstag fehlen | Der SumUp-Schlüssel darf Auszahlungen nicht lesen (*payouts.read*). Oben steht dann ein Hinweis. |
 | Eine Zahlung vom Kartenleser fehlt | Zeitraum wählen und **Von SumUp abholen**. |
