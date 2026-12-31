@@ -4,6 +4,7 @@ import { requireAuth } from '../../../../server/src/auth.js';
 import { DB } from '../verein.js';
 import { abgleichLesen } from '../abschluss/logik.js';
 import { kontoart, jahreLesen, monatsverlauf, uebersicht } from './logik.js';
+import { vorschauLesen } from './vorschau.js';
 
 export const P_FINANZ = { display: 'tco.finanz:display' };
 
@@ -34,4 +35,7 @@ export async function finanzRoutes(app: FastifyInstance) {
     const konten = q.konten.split(',').map((x) => x.trim()).filter(Boolean);
     return monatsverlauf(DB, js, konten);
   });
+
+  /** Vorschau der nächsten zwölf Monate aus dem Durchschnitt der letzten beiden Jahre (nur Anzeige) */
+  app.get('/finanz/vorschau', { preHandler: requireAuth(P_FINANZ.display) }, async () => vorschauLesen(DB));
 }

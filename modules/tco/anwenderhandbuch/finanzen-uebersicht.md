@@ -27,6 +27,7 @@ Die Seite ist von oben nach unten aufgebaut:
 | **Kontostände Geldkonten** | jedes Geldkonto mit Stand und Datum der letzten Buchung, dazu die Liquidität: Kontostand inklusive fälliger, nicht bezahlter Rechnungen aus Halle, Verzehr und Beitragsläufen. Noch nicht fällige Rechnungen stehen mit Datum darunter |
 | **Verlauf** | Säulen Einnahmen und Ausgaben je Monat |
 | **Monatsverlauf Geldkonten** | Linien je Geldkonto; wähle **Jahre** und **Geldkonten** zum Vergleich. Der blasse **Ausblick** zeigt die nächsten zwei Monate mit den Rechnungen, die dann fällig werden |
+| **Vorschau** | Schätzung für die nächsten zwölf Monate aus dem Durchschnitt der letzten beiden Jahre, mit Kontostand und Spanne (siehe unten) |
 | **Einnahmen und Ausgaben je Monat** | Tabelle mit Monat, Einnahmen, Ausgaben, Ergebnis und kumuliert; unten die Gesamtzeile |
 | **Einnahmen und Ausgaben je Geschäftsjahr** | dieselben Werte über die letzten Jahre |
 | **Geldkonten** | je Geldkonto Anfangsbestand, Zugang, Abgang und Endbestand |
@@ -35,6 +36,23 @@ Die Seite ist von oben nach unten aufgebaut:
 | **Einnahmen je Konto**, **Ausgaben je Konto** | jedes Konto mit Betrag im Jahr |
 
 > **1360 Geldtransit** zählt überall zu den Geldkonten: Online bezahltes Geld gehört zum Geldbestand, auch wenn SumUp oder PayPal es noch nicht ausgezahlt hat. Willst du nur die Bank sehen, wähle im **Monatsverlauf Geldkonten** die Bankkonten einzeln.
+
+### Vorschau der nächsten zwölf Monate lesen
+
+![Vorschau: links die letzten zwölf Monate, rechts hinterlegt die Schätzung mit gestricheltem Kontostand und Spanne (Beispieldaten)](bilder/finanz-vorschau.png)
+
+Die Vorschau schreibt fort, was in den letzten beiden Jahren war. Jeder Monat ist je Konto der **Durchschnitt desselben Monats** aus beiden Jahren: Der Januar 2027 kommt aus Januar 2025 und Januar 2026. Sie beginnt immer nach dem letzten gebuchten Monat und hängt nicht vom gewählten Geschäftsjahr ab.
+
+- **Kontostand:** heutiger Stand plus Einnahmen, minus Ausgaben und Tilgung der Darlehen.
+- **Spanne** (grünes Band): So stehen die Konten, wenn es läuft wie im schwächeren oder im besseren der beiden Jahre.
+- **Tiefster Stand:** der Monat mit dem wenigsten Geld. Er wird rot, wenn er unter der Mindestreserve aus dem Haushaltsplan liegt.
+- **Konten anzeigen:** zeigt je Konto beide Jahre und den Wert der Vorschau. Steht dort *nur in einem der beiden Jahre gebucht*, zählt der Betrag zur Hälfte. Prüfe dann, ob er einmalig war.
+
+![Vorschau je Konto: beide Vergleichsjahre, Vorschau und Hinweis auf einen Sondereffekt (Beispieldaten)](bilder/finanz-vorschau-konten.png)
+
+**Einmaliges herausnehmen:** Markiere das Jahr eines Kontos im [Haushaltsplan](kapitel:tco-haushalt-projekte) als **Sondereffekt**. Es zählt dann dort und in der Vorschau nicht mehr mit. Buchungen auf Projekte zählen von vornherein nicht.
+
+> **Vorschau, Ausblick oder Haushaltsplan?** Der **Ausblick** im Monatsverlauf zeigt nur Rechnungen, die schon gestellt sind. Die **Vorschau** schätzt aus der Vergangenheit. Der **Haushaltsplan** enthält, was der Vorstand plant und beschließt, auch Vorhaben und Preissteigerungen.
 
 ### Ergebnis je Profit-Center lesen
 
@@ -71,6 +89,11 @@ Beide Apps lesen nur. **Wer darf** nennt die übliche Rolle; maßgeblich sind di
 - **Wer darf:** wie oben.
 - **Danach:** nur Anzeige.
 
+### Vorschau ansehen
+- **So geht es:** Einnahmen und Ausgaben → **Vorschau** → bei Bedarf **Konten anzeigen**.
+- **Wer darf:** wie oben. Den Link zum Haushaltsplan sieht nur, wer ihn öffnen darf.
+- **Danach:** nur Anzeige; nichts wird gespeichert oder gebucht.
+
 ### Profit-Center aufklappen
 - **So geht es:** **Ergebnis je Profit-Center** → Pfeil in der Zeile.
 - **Wer darf:** wie oben.
@@ -103,4 +126,5 @@ Beide Apps lesen nur. **Wer darf** nennt die übliche Rolle; maßgeblich sind di
 | --- | --- |
 | Ein Monat fehlt oder ist zu niedrig. | Die Kontoauszüge des Monats sind noch nicht importiert. Bankimport in den FI-Belegen nachholen. |
 | Ein Profit-Center fehlt. | Den Konten ist noch kein Profit-Center zugeordnet. Im Kontenstamm nachtragen. |
+| Die Vorschau ist unerwartet hoch oder niedrig. | **Konten anzeigen** und das auffällige Konto suchen. War ein Betrag einmalig, das Jahr im Haushaltsplan als Sondereffekt markieren. |
 | Der Forecast weicht von der Sollstellung ab. | Der Forecast rechnet mit heutigen Verträgen und Beträgen; spätere Eintritte, Austritte oder individuelle Beträge verändern den Einzug. |

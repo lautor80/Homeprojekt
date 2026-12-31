@@ -17,6 +17,7 @@ import { TCO, dat, eur } from '../util';
 import { mitAusblick, terminText } from '../dashboard/ausblick';
 import type { AusblickMonat } from '../dashboard/typen';
 import { BalkenDiagramm, ErgebnisDiagramm, VerlaufDiagramm } from './Diagramme';
+import { Vorschau } from './Vorschau';
 import { FolienEcke, ZurFolie, type ZurFolieInfo } from '../folien/ZurFolie';
 import { ZurPraesentation } from '../praesentation/ZurPraesentation';
 import { FIN_BEREICH, FIN_TOP_KEYS, TOP5_KOPF, eurVz, prozentText, top5, veraenderungFarbe, type TopKonto } from '../../server/finanz/folien-logik';
@@ -35,7 +36,7 @@ export const FZ = `${TCO}/finanz`;
 const MONATE = ['Januar', 'Februar', 'März', 'April', 'Mai', 'Juni', 'Juli', 'August', 'September', 'Oktober', 'November', 'Dezember'];
 const MON_KURZ = ['Jan', 'Feb', 'Mär', 'Apr', 'Mai', 'Jun', 'Jul', 'Aug', 'Sep', 'Okt', 'Nov', 'Dez'];
 
-type State = 'None' | 'Positive' | 'Negative' | 'Critical' | 'Information';
+export type State = 'None' | 'Positive' | 'Negative' | 'Critical' | 'Information';
 interface Monat { monat: number; einnahmen: number; ausgaben: number; ergebnis: number; kumuliert: number }
 interface Jahr { jahr: number; einnahmen: number; ausgaben: number; ergebnis: number; geld_eb: number }
 interface KontoWert { art: 'E' | 'A'; konto: string; name: string; wert: number; wert_vj: number }
@@ -63,11 +64,11 @@ interface Auswahl { jahre: number[]; geldkonten: { konto: string; name: string }
 interface Verlauf { jahr: number; monat: number; einnahmen: number; ausgaben: number; bestand: number; zukunft: boolean; offen?: number }
 
 /** Farbe nach Vorzeichen (STATE_OF) */
-const stateOf = (v: number): State => (v < -0.004 ? 'Negative' : v > 0.004 ? 'Positive' : 'None');
-const Betrag = ({ v, state, fett }: { v: number; state?: State; fett?: boolean }) => (
+export const stateOf = (v: number): State => (v < -0.004 ? 'Negative' : v > 0.004 ? 'Positive' : 'None');
+export const Betrag = ({ v, state, fett }: { v: number; state?: State; fett?: boolean }) => (
   <ObjectStatus state={state ?? 'None'} style={{ whiteSpace: 'nowrap' }}>{fett ? <b>{eur(v)}</b> : eur(v)}</ObjectStatus>
 );
-const spalte = (header: string, accessor: string, cell: (row: Record<string, any>) => ReactNode, extra: Partial<AnalyticalTableColumnDefinition> = {}): AnalyticalTableColumnDefinition => ({
+export const spalte = (header: string, accessor: string, cell: (row: Record<string, any>) => ReactNode, extra: Partial<AnalyticalTableColumnDefinition> = {}): AnalyticalTableColumnDefinition => ({
   Header: header, accessor, hAlign: 'End', minWidth: 110, Cell: ({ row }: Cell) => cell(row.original), ...extra,
 });
 
@@ -186,6 +187,8 @@ export function Finanz() {
             </div>
 
             <Monatsverlauf jahr={jahr} auswahl={aw} klein={klein} />
+
+            <Vorschau klein={klein} />
 
             <Section title={`Einnahmen und Ausgaben je Monat ${jahr}`} flush>
               <ResponsiveTable columns={monatSpalten} data={monate} visibleRows={monate.length} hervorheben={(r) => r.gesamt}
