@@ -18,6 +18,9 @@ import {
 import { VORKASSE_TEXT, ZIEL_TEXT, type Ziel } from './regeln.js';
 import { vorkasseBestaetigen, vorkassenListe } from '../platz/vorkasse.js';
 import { csvSchreiben, sumupAbholen, uebersichtLesen } from './uebersicht.js';
+import { istKunde, personKontakt } from './kontakt.js';
+import { P_HALLE } from '../halle/routes.js';
+import { P_GESPERRT, gesperrtPruefen } from '../mitglieder/logik.js';
 import { klaerungErledigen, klaerungZuordnen, klaerungZuruecknehmen, vorgaengeLesen } from './vorgaenge.js';
 import { MAX_JAHRE, auswertungLesen, bestandLesen } from './auswertung.js';
 
@@ -32,7 +35,7 @@ import { MAX_JAHRE, auswertungLesen, bestandLesen } from './auswertung.js';
  *    (nur Anstoß zur Abfrage beim Anbieter – der Inhalt zählt nicht).
  *  - Verwaltung (tco.onlinezahlung:display/admin): Übersicht, Stand jetzt prüfen, Klärung vermerken, Einstellungen.
  *  - App „Onlinezahlungen“ (seit 29.12.2026 eine App, Reiter Zahlungen und Auswertung): GET /zahlung/vorgaenge, POST /zahlung/klaerung/…
- *    (zahlung/vorgaenge.ts). Die beiden folgenden sind die bisherige Ansicht; /zahlung/auswertung nutzen beide.
+ *    (zahlung/vorgaenge.ts), GET /zahlung/kontakt/:adrnr (zahlung/kontakt.ts). Die beiden folgenden sind die bisherige Ansicht; /zahlung/auswertung nutzen beide.
  *  - App „Onlinezahlungen“ (tco.onlinezahlung:display): GET /zahlung/alle und /zahlung/alle.csv – gespeicherte SumUp-Transaktionen,
  *    Online-Zahlungen und Thekenbelege mit Karte/PayPal in einer Tabelle, abgeglichen; POST /zahlung/alle/abholen holt den
  *    Zeitraum jetzt von SumUp (zahlung/uebersicht.ts).
@@ -164,6 +167,14 @@ export async function zahlungRoutes(app: FastifyInstance) {
   });
   /** App „Onlinezahlungen“, Reiter Zahlungen: eine Liste aus Abgleich, Zahlversuchen und Vorkassen – offene Vorgänge immer alle, sonst der Zeitraum */
   app.get('/zahlung/vorgaenge', lesen, async (req) => ({ ...(await vorgaengeLesen(DB, zeitraum(req.query))), admin: can(req, P_OZ.admin) }));
+  /** Kontakt der Person hinter einer Zahlung – nur mit dem Recht der App, die diese Person pflegt (Mitglieder bzw. Rechnungen verwalten) */
+  app.get('/zahlung/kontakt/:adrnr', lesen, async (req) => {
+    const { adrnr } = z.object({ adrnr: z.string().regex(/^\d{10}$/) }).parse(req.params);
+    const recht = istKunde(adrnr) ? P_HALLE.display : 'tco.mitglieder:display';
+    if (!can(req, recht)) throw new BusinessError('Dir fehlt das Recht, die Kontaktdaten dieser Person zu sehen.', 403);
+    if (!istKunde(adrnr)) await gesperrtPruefen(DB, adrnr, can(req, P_GESPERRT));
+    return personKontakt(DB, adrnr);
+  });
   const kennung = z.string().regex(/^(su|vz|oz)-.{1,100}$/);
   app.post('/zahlung/klaerung/zuordnen', admin, async (req) => {
     const b = z.object({ zeile: kennung, beleg: z.string().min(1).max(40) }).parse(req.body);

@@ -372,6 +372,33 @@ test('Onlinezahlungen: eine Liste, Klärfälle zuordnen, abhaken und zurücknehm
   assert.ok(a.gruppen.theke > 0);
 });
 
+test('Kontakt zur Zahlung: Mitglied und Hallenkunde, nur mit dem Recht der pflegenden App', async () => {
+  await sql`update tco.mitglieder set telefon6 = '0171 2345678', email = 'gustav@example.org' where adrnr = ${GUSTAV}`;
+  await sql`insert into tco.kunden (zuid, zalias, vorname, nachname, telefonnummer) values ('7718', 'ep3-7718', 'Michael', 'Muster', '0160 1234567')`;
+  await sql`insert into tco.platz_vorkasse (bid, datum, adrnr, kunde, betrag, frist) values ('K-1', '2027-01-01', '9900007718', 'MICHAEL MUSTER', 24, now() + interval '1 hour')`;
+  const v = (await admin('GET', `${Z}/vorgaenge?von=2026-01-01&bis=2026-12-31`)).body.vorgaenge;
+  assert.equal(v.find((x: any) => x.id === 'vk-K-1').adrnr, '9900007718');
+  assert.ok(v.some((x: any) => x.beleg?.startsWith('TCO-OZ-') && x.adrnr === GUSTAV), 'Online-Zahlung kennt die Person');
+
+  let r = await admin('GET', `${Z}/kontakt/9900007718`);
+  assert.deepEqual([r.status, r.body.art, r.body.name, r.body.kontakt.mobil], [200, 'KUNDE', 'Michael Muster', '491601234567']);
+  r = await admin('GET', `${Z}/kontakt/${GUSTAV}`);
+  assert.deepEqual([r.body.art, r.body.kontakt.email, r.body.kontakt.mobil, r.body.unzustellbar], ['MITGLIED', 'gustav@example.org', '491712345678', false]);
+  assert.equal((await admin('GET', `${Z}/kontakt/9900009999`)).status, 404);
+  assert.equal((await gustav('GET', `${Z}/kontakt/9900007718`)).status, 403);
+
+  // Onlinezahlungen allein genügt nicht: die Kontaktdaten gehören zu Mitglieder bzw. Rechnungen verwalten
+  const [rolle] = await sql`insert into core.roles (id, name) values ('test-nur-oz', 'Nur Onlinezahlungen') returning id`;
+  await sql`insert into core.role_permissions (role_id, permission) values (${rolle.id}, 'tco.onlinezahlung:display')`;
+  await sql`insert into core.user_roles (user_id, role_id) select id, ${rolle.id} from core.users where username = 'oz-gustav'`;
+  assert.equal((await gustav('GET', `${Z}/vorgaenge?von=2026-01-01&bis=2026-01-02`)).status, 200);
+  assert.equal((await gustav('GET', `${Z}/kontakt/9900007718`)).status, 403);
+  assert.equal((await gustav('GET', `${Z}/kontakt/${GUSTAV}`)).status, 403);
+  await sql`delete from core.roles where id = ${rolle.id}`;
+  await sql`delete from tco.platz_vorkasse where bid = 'K-1'`;
+  await sql`delete from tco.kunden where zuid = '7718'`;
+});
+
 test('App Zahlungsauswertung: mehrere Jahre aus den gespeicherten Daten, ohne SumUp-Abruf, Rechte und Grenzen', async () => {
   historie = { ...historie, fremdeSeite: false, aufrufe: [] };
   assert.equal((await gustav('GET', `${Z}/auswertung`)).status, 403, 'nur mit Recht „Online-Zahlungen ansehen“');

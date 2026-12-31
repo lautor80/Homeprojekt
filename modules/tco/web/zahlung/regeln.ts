@@ -58,3 +58,10 @@ export function filtern(alle: Vorgang[], f: { kachel: Kachel; von: string; bis: 
     return worte.every((w) => text.includes(w));
   });
 }
+
+/** Vorbelegte Nachricht an die Person hinter einer Zahlung – im Titel steht der Name vorn („Name · Halle 01.01.2027, 12:00 Uhr“) oder hinten („Theke · Name“, „Erstattung · Name“) */
+export function nachrichtZu(vorname: string, titel: string, betrag: string): { betreff: string; text: string } {
+  const [vorn = '', ...rest] = titel.split(' · ');
+  const wofuer = rest.length && !/^(Theke|Erstattung)$/.test(vorn) ? rest.join(' · ') : vorn;
+  return { betreff: `Deine Zahlung: ${wofuer}`, text: `Hallo${vorname.trim() ? ` ${vorname.trim()}` : ''},\n\nes geht um deine Zahlung über ${betrag} (${wofuer}).\n\n` };
+}

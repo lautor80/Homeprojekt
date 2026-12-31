@@ -75,3 +75,27 @@ test('Umschalter: bisherige Ansicht und wieder zurück', async ({ page }) => {
   await page.locator('ui5-button', { hasText: 'Neue Ansicht' }).first().click();
   await expect(page.locator('.portal-oz')).toHaveCount(1);
 });
+
+test('Kontakt: Telefon und E-Mail sehen, WhatsApp anbieten und die Daten im vorhandenen Dialog ändern', async ({ page }) => {
+  await vorbereiten(page);
+  const gesichert: object[] = [];
+  const kontakt = () => ({ adrnr: '9990000001', firma: '', anrede: '', vorname: 'Jonas', nachname: 'Fuchs', strasse: 'Waldweg 3', plz: '66649', ort: 'Oberthal', email: 'jonas@example.org',
+    telefon: gesichert.length ? '0171 9999999' : '0171 2345678', mobil: '491712345678', geschlecht: '' });
+  await page.route(`${Z}/vorgaenge?*`, (r) => r.fulfill({ json: {
+    von: heute, bis: heute, heute, eingerichtet: true, hinweis: null, admin: true, abholung: null,
+    summen: { eingang: 0, halle: 0, theke: 0, sonstige: 0, erstattet: 0, gebuehren: 0, anzahl: 0, offen: 0 },
+    vorgaenge: [vorgang('vk-9', { stand: 'WARTET', stand_text: 'Wartet auf Zahlung', gruppe: 'halle', titel: 'Jonas Fuchs · Halle 02.01.2027', schritt: 'Wartet auf den Kunden', kandidaten: [], abhaken: false, adrnr: '9990000001' })],
+  } }));
+  await page.route(`${Z}/kontakt/*`, (r) => r.fulfill({ json: { art: 'KUNDE', name: 'Jonas Fuchs', unzustellbar: false, kontakt: kontakt() } }));
+  await page.route('**/api/m/tco/halle/kunde/*', (r) => { gesichert.push(r.request().postDataJSON()); return r.fulfill({ json: { text: 'Gesichert.' } }); });
+  await page.goto('/tco/zahlungen?tab=vorkasse');
+  const block = page.locator('.portal-oz__kontakt');
+  await expect(block).toContainText('jonas@example.org', { timeout: 20_000 });
+  await block.locator('ui5-button', { hasText: 'Ändern' }).click();
+  await page.locator('ui5-dialog[open] ui5-button', { hasText: 'Sichern' }).click();
+  await expect(block).toContainText('0171 9999999');
+  expect(gesichert).toMatchObject([{ nachname: 'Fuchs', email: 'jonas@example.org' }]);
+  // zuletzt: Direkt nach dem Start einer fremden App nimmt der Browser kurz keine Klicks an
+  await block.locator('ui5-button', { hasText: 'WhatsApp' }).click();
+  await expect(page.locator('.portal-whatsapp-leiste')).toContainText('WhatsApp');
+});

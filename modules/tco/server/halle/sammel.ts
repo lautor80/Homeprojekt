@@ -310,14 +310,12 @@ export async function kundeAnlegen(tx: Db, n: NeuerKunde): Promise<Kandidat> {
 }
 
 /**
- * Anschrift eines im Portal angelegten Kunden (Nummernkreis ab 90.000.000, z. B. Einmalkunde) ändern – EP3-Kunden kommen aus
- * dem Buchungssystem und Mitglieder aus der Mitgliederverwaltung, sie werden dort gepflegt. Der Name, unter dem die Person in
+ * Anschrift und Kontakt eines Hallenkunden ändern (seit 31.12.2026 auch der aus EP3 übernommenen – EP3 ist abgeschaltet, ein
+ * erneuter EP3-Import würde deren Daten wieder überschreiben). Mitglieder pflegt die Mitgliederverwaltung. Der Name, unter dem die Person in
  * der App „Rechnungen verwalten“ geführt wird (Rechnungen), bleibt; Rechnungen lesen die Anschrift beim Druck.
  */
 export async function kundeAendern(tx: Db, adrnr: string, n: NeuerKunde) {
-  if (!/^99\d{8}$/.test(adrnr) || Number(adrnr.slice(2)) < 90_000_000) {
-    throw new BusinessError('Die Anschrift lässt sich hier nur für Kunden ändern, die im Portal angelegt wurden. Mitglieder bitte in der Mitgliederverwaltung pflegen.');
-  }
+  if (!/^99\d{8}$/.test(adrnr)) throw new BusinessError('Hier lassen sich nur Hallenkunden ändern. Mitglieder bitte in der Mitgliederverwaltung pflegen.');
   const d = kundeBereinigen(n);
   const zuid = String(Number(adrnr.slice(2)));
   const r = await tx`update tco.kunden set firma = ${d.firma}, vorname = ${d.vorname}, nachname = ${d.nachname}, strasse = ${d.strasse}, plz = ${d.plz},

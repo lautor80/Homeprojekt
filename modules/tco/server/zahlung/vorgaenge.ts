@@ -5,6 +5,7 @@ import { dat, eur, heute } from '../format.js';
 import { vorkassenListe, type VorkasseZeile } from '../platz/vorkasse.js';
 import { VERBINDUNG } from './anbieter.js';
 import { bestandLesen } from './auswertung.js';
+import { personenLesen } from './kontakt.js';
 import { alleLesen, type Ausgabe } from './logik.js';
 import {
   OFFENE_ABGLEICHE, ZWECK_GRUPPE, abgleichenAb, gebuehrenErgaenzen, quellenLesen, summen, tagBerlin, thekeAbLesen, type Gruppe, type Klaerung, type Summen, type Zeile,
@@ -40,6 +41,8 @@ export interface Vorgang {
   abhaken: boolean; klaerung: Klaerung | null;
   /** vermutlich dasselbe Geld wie eine Kartenzahlung an einem Nachbartag – zählt nicht in Summen */
   doppelt?: boolean;
+  /** Adressnummer der Person (Kontakt anzeigen, zahlung/kontakt.ts); fehlt am Kartenleser und bei Gästen */
+  adrnr?: string;
 }
 
 /** so weit dürfen Kartenzahlung und Thekenbeleg für einen Vorschlag auseinanderliegen */
@@ -207,9 +210,11 @@ export async function vorgaengeLesen(db: Db, z: { von: string; bis: string }): P
     : eingerichtet && !holen?.am ? 'Noch nichts von SumUp abgeholt. Wähle „Von SumUp abholen“ oder warte auf den stündlichen Job.'
       : eingerichtet && /Auszahlungen nicht abgeholt/.test((holen?.ergebnis as string | null) ?? '') ? 'Der SumUp-API-Schlüssel darf die Auszahlungen nicht lesen (Recht payouts.read). Deshalb fehlen Gebühren und Auszahlungstage.'
         : a.sumupAb && z.von < a.sumupAb ? `SumUp-Zahlungen sind erst ab ${dat(a.sumupAb)} gespeichert. Davor wird nicht abgeglichen. Ältere holst du mit „Von SumUp abholen“ nach.` : null;
+  const vorgaengeDrin = alle.filter((v) => v.stand === 'KLAEREN' || v.stand === 'WARTET' || v.stand === 'UNTERWEGS' || drin(v.tag));
+  const personen = await personenLesen(db, vorgaengeDrin);
   return {
     ...z, heute: heute(), eingerichtet, hinweis, summen: summen(zeilen.filter((x) => drin(x.tag))),
-    vorgaenge: alle.filter((v) => v.stand === 'KLAEREN' || v.stand === 'WARTET' || v.stand === 'UNTERWEGS' || drin(v.tag)),
+    vorgaenge: vorgaengeDrin.map((v) => ({ ...v, adrnr: personen.get(v.id) })),
     abholung: holen?.am ? { am: holen.am as string, von: holen.von as string | null } : null,
   };
 }

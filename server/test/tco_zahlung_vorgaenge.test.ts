@@ -9,7 +9,7 @@ import { vorgaenge, type Eingabe } from '../../modules/tco/server/zahlung/vorgae
 import type { SumupTransaktion } from '../../modules/tco/server/zahlung/anbieter.js';
 import type { Ausgabe } from '../../modules/tco/server/zahlung/logik.js';
 import type { VorkasseZeile } from '../../modules/tco/server/platz/vorkasse.js';
-import { filtern, kachelZahlen, linkUebersetzen, zeitraum } from '../../modules/tco/web/zahlung/regeln.js';
+import { filtern, kachelZahlen, linkUebersetzen, nachrichtZu, zeitraum } from '../../modules/tco/web/zahlung/regeln.js';
 
 const su = (id: string, zeitpunkt: string, betrag: number, o: Partial<SumupTransaktion> = {}): SumupTransaktion => ({
   id, code: `C${id}`, zeitpunkt, betrag, waehrung: 'EUR', status: 'SUCCESSFUL', status_text: 'erfolgreich', art: 'PAYMENT', art_text: 'Zahlung',
@@ -123,4 +123,12 @@ test('Kacheln und Suche: offene immer alle, „Alle“ im Zeitraum, wahrscheinli
   const f = (kachel: 'klaeren' | 'alle', suche: string) => filtern(l, { kachel, ...juni, gruppe: '', suche, auchNicht: false }).map((v) => v.id);
   assert.deepEqual(f('alle', '1234,50'), ['su-2']);
   assert.deepEqual(f('klaeren', 'vzg-1').length, 1);
+});
+
+test('Nachricht an die Person: wofür gezahlt wird, ohne den Namen aus dem Titel', () => {
+  assert.deepEqual(nachrichtZu('Jonas', 'Jonas Fuchs · Halle 02.01.2027, 12:00 Uhr', '24,00 €'), {
+    betreff: 'Deine Zahlung: Halle 02.01.2027, 12:00 Uhr', text: 'Hallo Jonas,\n\nes geht um deine Zahlung über 24,00 € (Halle 02.01.2027, 12:00 Uhr).\n\n',
+  });
+  assert.equal(nachrichtZu('', 'Theke · Jonas Fuchs', '8,00 €').betreff, 'Deine Zahlung: Theke');
+  assert.match(nachrichtZu('', 'Erstattung · Jonas Fuchs', '8,00 €').text, /^Hallo,\n\n.*\(Erstattung\)/s);
 });

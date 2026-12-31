@@ -606,14 +606,17 @@ test('Einmalkunde mit Verein/Firma: Anlage mit Anschrift, Anzeige, Anschrift bea
   assert.equal(r.body.kontakt.firma, 'VTC 1892 Reichenbach e.V.');
   assert.ok(!r.body.probleme.some((x: any) => x.art === 'ANSCHRIFT'), JSON.stringify(r.body.probleme));
 
-  // Anschrift bearbeiten: nur Portal-Kunden, Nachname oder Firma Pflicht
+  // Anschrift bearbeiten: nur Hallenkunden (auch aus EP3), Nachname oder Firma Pflicht
   r = await call('PUT', `${H}/kunde/${adrnr}`, { firma: 'VTC 1892 Reichenbach e.V.', vorname: 'Sascha', nachname: 'Ruppert', strasse: 'Wiesenweg 16b', plz: '08468', ort: 'Heinsdorfergrund', email: 'sascha@example.org' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const [neu] = await sql`select strasse, email from tco.kunden where zuid = ${kd.zuid}`;
   assert.deepEqual([neu.strasse, neu.email], ['Wiesenweg 16b', 'sascha@example.org']);
   assert.equal((await call('PUT', `${H}/kunde/${adrnr}`, { firma: '', nachname: '' })).status, 400);
   assert.equal((await call('PUT', `${H}/kunde/0000000012`, { nachname: 'X' })).status, 400, 'Mitglieder nicht hier');
-  assert.equal((await call('PUT', `${H}/kunde/9900000017`, { nachname: 'X' })).status, 400, 'EP3-Kunden nicht hier');
+  await sql`insert into tco.kunden (zuid, zalias, nachname) values ('7717', 'ep3-7717', 'Altkunde')`;
+  assert.equal((await call('PUT', `${H}/kunde/9900007717`, { nachname: 'Altkunde', telefon: '0171 5550000' })).status, 200, 'aus EP3 übernommene Kunden auch');
+  assert.equal((await sql`select telefonnummer from tco.kunden where zuid = '7717'`)[0].telefonnummer, '0171 5550000');
+  await sql`delete from tco.kunden where zuid = '7717'`;
 
   // nur Firma (ohne Ansprechpartner) genügt ebenfalls
   r = await call('POST', `${H}/sammel`, {

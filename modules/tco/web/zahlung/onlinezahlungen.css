@@ -39,3 +39,6 @@
   .portal-oz__feld { flex: 1 1 100%; justify-content: space-between; }
   .portal-oz__feld > :last-child { flex: 0 1 65%; }
 }
+.portal-oz__kontakt { margin-top: 0.75rem; padding: 0.625rem 0; border-block: 1px solid var(--sapList_BorderColor, #d9d9d9); overflow-wrap: anywhere; }
+.portal-oz__kontakt > div { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; }
+.portal-oz__kontakt > .portal-oz__kontaktknoepfe { gap: 0.5rem; margin-top: 0.5rem; }
