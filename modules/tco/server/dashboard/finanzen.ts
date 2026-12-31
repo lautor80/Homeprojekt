@@ -15,7 +15,7 @@ import { vereinLesen, type Db } from '../verein.js';
 import { forderungslisteAktuell } from '../clubhaus/logik.js';
 import { heute, runden } from '../format.js';
 import { kontoart } from '../finanz/logik.js';
-import { monatsende, offeneRechnungen, offeneRechnungenJe, type OffeneRechnungen } from '../offeneposten.js';
+import { faelligeJeMonat, monatsende, offeneRechnungen, type AusblickMonat, type OffeneRechnungen } from '../offeneposten.js';
 
 export interface Geldkonto { konto: string; name: string; anfangsbestand: number; zugang: number; abgang: number; endbestand: number }
 export interface Ergebnis {
@@ -23,12 +23,16 @@ export interface Ergebnis {
   /** Anteil am Gewinn aus Buchungen, deren Gegenkonto kein Geldkonto ist (z. B. Forderungen, Umbuchungen) */
   ohne_geld: number;
 }
-/** offen: noch nicht bezahlte Rechnungen zum Monatsende (#28) – nur für vergangene/laufende Monate */
+/** offen: bis Monatsende fällige, noch nicht bezahlte Rechnungen (#28) – nur für vergangene/laufende Monate */
 export interface Verlauf { jahr: number; monat: number; einnahmen: number; ausgaben: number; bestand: number; zukunft: boolean; offen: number }
+/** ausblick: die nächsten Monate nach heute; erwartet = heutiger Kontostand + bis dahin fällige Rechnungen */
+export interface Monatsverlauf { verlauf: Verlauf[]; anfangsbestand: number; ausblick: (AusblickMonat & { erwartet: number })[] }
 export interface Liquiditaet {
   jahr: number; monat: number; geld: number; forderung: number; ford_stand: string | null; kredit: number; liquiditaet: number;
-  /** nicht bezahlte Rechnungen (Halle, Verzehr, Beitragsläufe) – #28 */
+  /** nicht bezahlte Rechnungen (Halle, Verzehr, Beitragsläufe) – #28; in die Liquidität gehen nur die fälligen ein */
   rechnungen: OffeneRechnungen;
+  /** Liquidität einschließlich der gestellten, noch nicht fälligen Rechnungen */
+  liquiditaet_ausblick: number;
 }
 
 /** Kontonummer ohne Leerzeichen und führende Nullen (ZTCO_KONTO ist CHAR4, GKONTO oft 10-stellig) */
@@ -103,9 +107,9 @@ export async function ergebnis(db: Db, jahr: number): Promise<Ergebnis> {
  * Einnahmen/Ausgaben werden über das Gegenkonto den gewählten Geldkonten zugeordnet, der Bestand ist
  * der Kontostand der gewählten Geldkonten zum Monatsende.
  */
-export async function monatsverlauf(db: Db, jahre: number[], konten: string[] = []): Promise<{ verlauf: Verlauf[]; anfangsbestand: number }> {
+export async function monatsverlauf(db: Db, jahre: number[], konten: string[] = []): Promise<Monatsverlauf> {
   const js = [...new Set(jahre)].sort((a, b) => a - b);
-  if (!js.length) return { verlauf: [], anfangsbestand: 0 };
+  if (!js.length) return { verlauf: [], anfangsbestand: 0, ausblick: [] };
   let sel = konten.map(kontoKey).filter(Boolean);
   if (!sel.length) {
     const fk = await db`select konto, kennzahl from tco.fikonten`;
@@ -119,9 +123,8 @@ export async function monatsverlauf(db: Db, jahre: number[], konten: string[] = 
   const hj = Number(h.slice(0, 4)), hm = Number(h.slice(5, 7));
   const verlauf: Verlauf[] = [];
   let anfangsbestand = 0;
-  // offene Rechnungen je Monatsende (#28)
-  const stichtage = js.flatMap((j) => Array.from({ length: 12 }, (_x, i) => monatsende(j, i + 1, h)));
-  const offen = await offeneRechnungenJe(db, stichtage);
+  // fällige, nicht bezahlte Rechnungen je Monatsende (#28)
+  const offen = await faelligeJeMonat(db, js, h);
   for (const jahr of js) {
     // Anfangsbestand der gewählten Geldkonten im Jahr
     let bestand = 0;
@@ -129,7 +132,7 @@ export async function monatsverlauf(db: Db, jahre: number[], konten: string[] = 
     if (jahr === von) anfangsbestand = runden(bestand);
     for (let monat = 1; monat <= 12; monat++) {
       const zukunft = jahr > hj || (jahr === hj && monat > hm);
-      const v: Verlauf = { jahr, monat, einnahmen: 0, ausgaben: 0, bestand: 0, zukunft, offen: zukunft ? 0 : offen.get(monatsende(jahr, monat, h))?.summe ?? 0 };
+      const v: Verlauf = { jahr, monat, einnahmen: 0, ausgaben: 0, bestand: 0, zukunft, offen: offen.faellig(jahr, monat) };
       for (const b of bu) {
         if (Number(b.jahr) !== jahr || Number(b.monat) !== monat) continue;
         // Bewegung auf einem gewählten Geldkonto -> Kontostand
@@ -144,7 +147,8 @@ export async function monatsverlauf(db: Db, jahre: number[], konten: string[] = 
       verlauf.push(v);
     }
   }
-  return { verlauf, anfangsbestand };
+  const jetzt = verlauf.filter((v) => !v.zukunft).at(-1)?.bestand ?? 0;
+  return { verlauf, anfangsbestand, ausblick: offen.ausblick.map((a) => ({ ...a, erwartet: runden(jetzt + a.offen) })) };
 }
 
 /** Offene Forderungen Clubhaus zum Monat – jüngster Stand der Forderungsliste <= Jahr/Monat, Einzahlungen nach heutigem Stand in FI */
@@ -156,13 +160,14 @@ export async function forderungen(db: Db, jahr: number, monat: number): Promise<
   return { betrag: l.offen, stand: `${String(Math.min(o.monat, 12)).padStart(2, '0')}/${o.jahr}` };
 }
 
-/** Liquidität = Geldkonten + offene Forderungen Clubhaus + nicht bezahlte Rechnungen (#28) + Kredite (Darlehenskonten, Saldo negativ = Schuld) */
+/** Liquidität = Geldkonten + offene Forderungen Clubhaus + fällige, nicht bezahlte Rechnungen (#28) + Kredite (Darlehenskonten, Saldo negativ = Schuld) */
 export async function liquiditaet(db: Db, jahr: number, monat: number): Promise<Liquiditaet> {
   let geld = 0, kredit = 0;
   for (const g of await geldkonten(db, jahr)) geld += g.endbestand;
   for (const k of await kreditkonten(db, jahr)) kredit += k.endbestand;
   const f = await forderungen(db, jahr, monat);
   const rechnungen = await offeneRechnungen(db, monatsende(jahr, monat, heute()));
+  const l = runden(geld + f.betrag + rechnungen.faellig + kredit);
   return { jahr, monat, geld: runden(geld), forderung: f.betrag, ford_stand: f.stand, kredit: runden(kredit), rechnungen,
-    liquiditaet: runden(geld + f.betrag + rechnungen.summe + kredit) };
+    liquiditaet: l, liquiditaet_ausblick: runden(l + rechnungen.spaeter) };
 }

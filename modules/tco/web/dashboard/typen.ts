@@ -20,15 +20,19 @@ export interface Combo { label: string; val_line: number; bar_pos: number; bar_n
 export interface StackVal { grp: number; bar: string; stack: string; value: number }
 export interface Legend { key: string; text: string; kurz?: string; color?: string; hatch?: boolean }
 export interface Stacked { groups: string[]; bars: Legend[]; stacks: Legend[]; values: StackVal[]; mainBar: string; title: string; unit: string; emptyText: string }
-/** offen: nicht bezahlte Rechnungen zum Monatsende (#28) */
+/** offen: bis Monatsende fällige, nicht bezahlte Rechnungen (#28) */
 export interface Verlauf { jahr: number; monat: number; einnahmen: number; ausgaben: number; bestand: number; zukunft: boolean; offen?: number }
-export interface OffeneRechnungen { halle: number; verzehr: number; beitraege: number; summe: number; anzahl: number }
+export interface OffeneRechnungen { halle: number; verzehr: number; beitraege: number; summe: number; anzahl: number;
+  /** davon bis heute fällig, noch nicht fällig und dessen Termine */
+  faellig: number; spaeter: number; termine: { faellig: string; betrag: number }[] }
+/** Monat nach heute (mindestens die nächsten zwei): erwartet = heutiger Kontostand + bis dahin fällige Rechnungen */
+export interface AusblickMonat { jahr: number; monat: number; offen: number; erwartet: number }
 
 export interface Finanzen {
   jahre: KeyText[]; jahreSel: string[]; konten: KeyText[]; kontenSel: string[]; jahreText: string; kontenText: string; mehrjahr: boolean;
   anfangsbestand: number; anfangsjahr: number; einnahmen: number; ausgaben: number; ergebnis: number; kontostand: number; stand: string | null;
-  verlauf: Verlauf[];
-  liquiditaet: { jahr: number; monat: number; geld: number; forderung: number; ford_stand: string | null; kredit: number; liquiditaet: number; rechnungen?: OffeneRechnungen };
+  verlauf: Verlauf[]; ausblick?: AusblickMonat[];
+  liquiditaet: { jahr: number; monat: number; geld: number; forderung: number; ford_stand: string | null; kredit: number; liquiditaet: number; liquiditaet_ausblick: number; rechnungen: OffeneRechnungen };
 }
 
 /** GET /dashboard: Kennzahlen der Bereiche, deren Recht man hat */

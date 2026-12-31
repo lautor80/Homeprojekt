@@ -109,7 +109,7 @@ export const KATALOG_REIHEN: KatalogReihe[] = [
   kr('FIN_KOMBI', 0, 'Einnahmen', 'Finanzen', '€', 'FLUSS', FI),
   kr('FIN_KOMBI', 1, 'Ausgaben', 'Finanzen', '€', 'FLUSS', FI),
   kr('FIN_KOMBI', 2, 'Kontostand', 'Finanzen', '€', 'BESTAND', FI),
-  kr('FIN_BESTAND', 1, 'Kontostand inkl. offener Rechnungen', 'Finanzen', '€', 'BESTAND', FI),
+  kr('FIN_BESTAND', 1, 'Kontostand inkl. fälliger Rechnungen', 'Finanzen', '€', 'BESTAND', FI),
   kr('CLUBHAUS', 0, 'Clubhaus: Verkaufswert der Einkäufe', 'Clubhaus', '€', 'FLUSS', CH),
   kr('CLUBHAUS', 1, 'Clubhaus: Rohertrag', 'Clubhaus', '€', 'FLUSS', CH),
   kr('CLUBHAUS', 2, 'Clubhaus: Einzahlungen', 'Clubhaus', '€', 'FLUSS', CH),

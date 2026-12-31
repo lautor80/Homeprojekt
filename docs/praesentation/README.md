@@ -38,7 +38,8 @@ kann heruntergeladen und als Ausgangspunkt genutzt werden.
 | `{{jahr}}`, `{{stand.datum}}`, `{{verein.name}}` | Geschäftsjahr, Tagesdatum, Vereinsname |
 | `{{SCHLUESSEL}}` | Wert einer Kennzahl der Vereinsübersicht, z. B. `{{MTG_GESAMT}}`, `{{FIN_SALDO}}`, `{{HAL_BELEGUNG}}`, `{{JUG_MITGL}}`, `{{CLUB_UMSATZ}}`, `{{HAL_ABR}}` |
 | `{{SCHLUESSEL.einheit}}`, `.titel`, `.text` | Einheit (z. B. `€`, `%`), Kachelüberschrift, Untertitel der Kennzahl |
-| `{{liq.geld}}`, `{{liq.forderung}}`, `{{liq.rechnungen}}`, `{{liq.kredit}}`, `{{liq.summe}}`, `{{liq.monat}}` | Liquidität (Geldkonten, Forderungen Clubhaus, offene Rechnungen, Kredite, Summe, Stichmonat) |
+| `{{liq.geld}}`, `{{liq.forderung}}`, `{{liq.rechnungen}}`, `{{liq.kredit}}`, `{{liq.summe}}`, `{{liq.monat}}` | Liquidität (Geldkonten, Forderungen Clubhaus, fällige Rechnungen, Kredite, Summe, Stichmonat) |
+| `{{liq.rechnungen_spaeter}}`, `{{liq.summe_ausblick}}` | gestellte, noch nicht fällige Rechnungen; Liquidität einschließlich dieser Rechnungen |
 | `{{beliebig.name}}` | alles andere ist ein **eigener Text**, der beim Erzeugen abgefragt wird (z. B. `{{kommentar.finanzen}}`) |
 
 Platzhalter dürfen in Textfeldern, Tabellen, Notizen und Layouts stehen und auch über mehrere Formatierungen laufen;
@@ -172,7 +173,7 @@ Tabellen kommen über den Katalog (`bausteine.ts`) automatisch in die Auswahl; e
 **Kombidiagramme** (Art `KOMBI`, wie ComboChart/FinChart der Vereinsübersicht): Säulen an der linken Achse, Linien an der
 rechten. Jede Reihe trägt ihren Typ (`Diagramm.serien[].typ` `'saeulen' | 'linie'`, in der Voransicht immer gesetzt).
 Katalog: `MTG_KOMBI` (Eintritte grün, Austritte rot und negativ, Mitglieder blau als Linie) und `FIN_KOMBI` (Einnahmen
-grün, Ausgaben orange, Kontostand blau, „inkl. offener Rechnungen“ blau gestrichelt – nur wenn es offene Rechnungen gibt;
+grün, Ausgaben orange, Kontostand blau, „inkl. fälliger Rechnungen“ blau gestrichelt – nur wenn es fällige Rechnungen gibt;
 nur Monate bis heute). Die Vorlage hat je Diagrammbereich die Variante „Z Diagramm Kombi {{DIAGRAMM:Z}}“ (2 Säulen- +
 2 Linienreihen, Linien auf der Sekundärachse); sie bleibt nur bei Art KOMBI. `pptx.ts` füllt Säulenreihen in den
 `<c:barChart>`-, Linienreihen in den `<c:lineChart>`-Block (je Block überzählige Reihen weg, fehlende angehängt) und färbt

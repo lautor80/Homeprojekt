@@ -146,7 +146,7 @@ const daten = (x: Partial<FinanzDaten> = {}): FinanzDaten => ({
   einnahmen: [kw('E', '8001', 1000, 500), kw('E', '8002', 500, 500)],
   ausgaben: [kw('A', '7001', 1700, 1800)],
   liquiditaet: {
-    jahr: 2095, monat: 12, geld: 900, forderung: 25, ford_stand: '11/2095', kredit: -1000, liquiditaet: -45,
+    jahr: 2095, monat: 12, geld: 900, forderung: 25, ford_stand: '11/2095', kredit: -1000, liquiditaet: -45, liquiditaet_ausblick: -45,
     rechnungen: { halle: 10, verzehr: 15, beitraege: 5, summe: 30, anzahl: 3 } as FinanzDaten['liquiditaet']['rechnungen'],
   },
   ...x,

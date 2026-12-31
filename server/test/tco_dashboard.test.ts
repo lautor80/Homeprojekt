@@ -382,9 +382,9 @@ test('Dashboard/Finanzen: nicht bezahlte Rechnungen in Saldo Konten und Liquidit
             ('2025_950', 2025, 950, 'A', 100, '4', '2025-02-10', '2025-03-20'), ('2025_951', 2025, 951, 'B', 40, '3', '2025-03-05', null),
             ('2025_952', 2025, 952, 'C', 999, '1', '2025-01-05', null)`;
   // Verzehr: gestellt 15.02., bezahlt 10.04.; Lastschrift im Beitragslauf zählt nicht doppelt
-  await sql`insert into tco.vz_belege (rgnr, art, adrnr, datum, status, betrag, bezahlt_am, laufid) values
-            ('VZM-T-1', 'SAMMEL', '1', '2025-02-15', 'BEZAHLT', 25, '2025-04-10', null),
-            ('VZM-T-2', 'SAMMEL', '1', '2025-02-15', 'GESTELLT', 7, null, '0000000077')`;
+  await sql`insert into tco.vz_belege (rgnr, art, adrnr, datum, faellig, status, betrag, bezahlt_am, laufid) values
+            ('VZM-T-1', 'SAMMEL', '1', '2025-02-15', '2025-03-01', 'BEZAHLT', 25, '2025-04-10', null),
+            ('VZM-T-2', 'SAMMEL', '1', '2025-02-15', '2025-03-01', 'GESTELLT', 7, null, '0000000077')`;
   // Beitragslauf erstellt 01.03., verbucht 15.03.
   await sql`insert into tco.soll_kopf (laufid, sollper, erdat, faellig, summe, status, fi_datum) values ('0000000077', '202503', '2025-03-01', '2025-03-10', 500, 'V', '2025-03-15')`;
   // Bezug: Stand 31.01.2025 (ältere Testdaten ohne Datum zählen überall gleich)
@@ -397,16 +397,43 @@ test('Dashboard/Finanzen: nicht bezahlte Rechnungen in Saldo Konten und Liquidit
   assert.deepEqual(await am('2025-03-10'), [140, 25, 500]);
   assert.deepEqual(await am('2025-03-31'), [40, 25, 0]);
   assert.deepEqual(await am('2025-04-30'), [40, 0, 0]);
-  // Verlauf je Monat mit „offen“ (gestrichelte Linie „inkl. offener Rechnungen“)
+  // Verlauf je Monat mit „offen“ (gestrichelte Linie „inkl. fälliger Rechnungen“)
   const mv = await monatsverlauf(sql as never, [2025]);
   const m = (monat: number) => mv.verlauf.find((v) => v.monat === monat)!.offen;
-  assert.deepEqual([runden(m(2) - m(1)), runden(m(3) - m(1)), runden(m(4) - m(1))], [125, 65, 40]);
+  assert.deepEqual([runden(m(2) - m(1)), runden(m(3) - m(1)), runden(m(4) - m(1))], [100, 65, 40]);
   // Liquidität der Vereinsübersicht enthält die offenen Rechnungen
   const r = await alles(`jahr=${J}`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const l = r.body.charts.finanzen.liquiditaet;
   assert.ok(l.rechnungen.summe >= 40, JSON.stringify(l));
-  assert.equal(runden(l.liquiditaet), runden(l.geld + l.forderung + l.rechnungen.summe + l.kredit));
+  assert.equal(runden(l.liquiditaet), runden(l.geld + l.forderung + l.rechnungen.faellig + l.kredit));
+});
+
+test('Dashboard/Finanzen: gestellte, noch nicht fällige Rechnungen erst im Monat der Fälligkeit', async () => {
+  const { faelligeJeMonat, offeneRechnungen } = await import('../../modules/tco/server/offeneposten.js');
+  const runden = (v: number) => Math.round(v * 100) / 100;
+  const o = (d: string) => offeneRechnungen(sql as never, d);
+  const heute = '2026-12-31';
+  const vorher = await o(heute), alt = await faelligeJeMonat(sql as never, [2026], heute);
+  assert.deepEqual(alt.ausblick.slice(0, 2).map((a) => [a.jahr, a.monat]), [[2027, 1], [2027, 2]], 'immer die nächsten zwei Monate');
+  // Beitragslauf erstellt am 28.12., Einzug 04.01.; Hallen-Lastschriftlauf mit seiner Rechnung (Einzug 02.02.) zählt nur einmal
+  await sql`insert into tco.soll_kopf (laufid, typ, sollper, erdat, faellig, summe, status) values
+            ('0000000078', 'BEITRAG', '202701', '2026-12-28', '2027-01-04', 11607.5, 'E'), ('0000000079', 'HALLE', 'H79', '2026-12-29', '2027-02-02', 60, 'E')`;
+  await sql`insert into tco.rgkopf (rgnr_txt, jahr, rgnr, kunde, betrag, status, gedruckt, zahlart, laufid) values ('2026_950', 2026, 950, 'A', 60, '2', '2026-12-20', 'LASTSCHRIFT', '0000000079')`;
+  const r = await o(heute);
+  assert.deepEqual([runden(r.summe - vorher.summe), runden(r.halle - vorher.halle), runden(r.faellig - vorher.faellig)], [11667.5, 60, 0]);
+  assert.deepEqual(r.termine.filter((t) => ['2027-01-04', '2027-02-02'].includes(t.faellig)), [{ faellig: '2027-01-04', betrag: 11607.5 }, { faellig: '2027-02-02', betrag: 60 }]);
+  assert.equal((await o('2027-01-04')).termine.some((t) => t.faellig === '2027-01-04'), false, 'am Fälligkeitstag fällig');
+  const n = await faelligeJeMonat(sql as never, [2026], heute);
+  assert.equal(n.faellig(2026, 12), alt.faellig(2026, 12), 'kein Anstieg im Dezember');
+  assert.deepEqual(n.ausblick.slice(0, 2).map((a) => [a.jahr, a.monat, runden(a.offen - n.faellig(2026, 12))]), [[2027, 1, 11607.5], [2027, 2, 11667.5]]);
+  assert.deepEqual((await faelligeJeMonat(sql as never, [2025], heute)).ausblick, [], 'Ausblick nur mit dem laufenden Jahr');
+  // im Monat der Fälligkeit zählt der Lauf schon vor dem Einzugstag zu diesem Monat, in der Liquidität erst ab dem Tag
+  const jan = await faelligeJeMonat(sql as never, [2027], '2027-01-02');
+  assert.equal(runden(jan.faellig(2027, 1) - n.faellig(2026, 12)), 11607.5);
+  assert.equal((await o('2027-01-02')).termine[0].faellig, '2027-01-04');
+  await sql`delete from tco.rgkopf where rgnr_txt = '2026_950'`;
+  await sql`delete from tco.soll_kopf where laufid in ('0000000078', '0000000079')`;
 });
 
 test('Dashboard und Einnahmen & Ausgaben: Geldtransit 1360 zählt in allen Auswertungen zu den Geldkonten', async () => {

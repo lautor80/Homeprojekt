@@ -1,6 +1,7 @@
 import { Icon, Label, MultiComboBox, MultiComboBoxItem } from '@ui5/webcomponents-react';
 import { betrag } from '../util';
 import { FinChart } from './Chart';
+import { mitAusblick, terminText } from './ausblick';
 import type { Finanzen, Kpi, State } from './typen';
 
 interface Props {
@@ -28,7 +29,7 @@ export function FinCard({ kpi, fin, onJahre, onKonten }: Props) {
   const trend = eb > ab ? 'Up' : eb < ab ? 'Down' : 'None';
   const state: State = eb < 0 ? 'Negative' : eb >= ab ? 'Positive' : 'Critical';
   const mm = String(fin.liquiditaet.monat).padStart(2, '0');
-  const liq = fin.liquiditaet;
+  const liq = fin.liquiditaet, rg = liq.rechnungen;
   return (
     <div className="portal-fincard">
       <div className="portal-fincard__head">
@@ -50,21 +51,30 @@ export function FinCard({ kpi, fin, onJahre, onKonten }: Props) {
         </div>
       </div>
       <div className="portal-fincard__body">
-        {/* Liquidität zum aktuellen Monat (unabhängig von der Auswahl): Geldkonten + offene Forderungen + Kredite */}
+        {/* Liquidität zum aktuellen Monat (unabhängig von der Auswahl): Geldkonten + offene Forderungen + fällige Rechnungen + Kredite */}
         <div className="portal-fincard__liq">
           <Indikator title={`Geldkonten ${mm}/${liq.jahr}`} value={betrag(liq.geld)} />
           <span className="portal-fincard__op">+</span>
           <Indikator title={liq.ford_stand ? `Forderungen Clubhaus ${liq.ford_stand}` : 'Forderungen Clubhaus'} value={betrag(liq.forderung)} state="Information" />
           <span className="portal-fincard__op">+</span>
-          {/* nicht bezahlte Rechnungen aus dem Portal (#28) */}
-          <span title={liq.rechnungen ? `Halle ${betrag(liq.rechnungen.halle)} · Verzehr ${betrag(liq.rechnungen.verzehr)} · Beitragsläufe ${betrag(liq.rechnungen.beitraege)} (${liq.rechnungen.anzahl} offen)` : undefined}>
-            <Indikator title="Offene Rechnungen" value={betrag(liq.rechnungen?.summe ?? 0)} state="Information" />
+          {/* fällige, nicht bezahlte Rechnungen aus dem Portal (#28) */}
+          <span title={`Offen gesamt: Halle ${betrag(rg.halle)} · Verzehr ${betrag(rg.verzehr)} · Beitragsläufe ${betrag(rg.beitraege)} (${rg.anzahl} offen)`}>
+            <Indikator title="Fällige Rechnungen" value={betrag(rg.faellig)} state="Information" />
           </span>
           <span className="portal-fincard__op">+</span>
           <Indikator title="Kredite (Darlehen)" value={betrag(liq.kredit)} state={liq.kredit < 0 ? 'Negative' : 'None'} />
           <span className="portal-fincard__op">=</span>
           <Indikator title="Liquidität" value={betrag(liq.liquiditaet)} state={liq.liquiditaet < 0 ? 'Negative' : 'Positive'} strong />
         </div>
+        {/* gestellt, aber noch nicht fällig (z. B. Beitragslauf mit Einzug im nächsten Monat): erst als Ausblick */}
+        {rg.spaeter > 0 && (
+          <div className="portal-fincard__liq">
+            <span className="portal-fincard__op">+</span>
+            <Indikator title={`Noch nicht fällig (${terminText(rg.termine)})`} value={betrag(rg.spaeter)} state="Information" />
+            <span className="portal-fincard__op">=</span>
+            <Indikator title="Ausblick Liquidität" value={betrag(liq.liquiditaet_ausblick)} state={liq.liquiditaet_ausblick < 0 ? 'Negative' : 'None'} />
+          </div>
+        )}
         <div className="portal-fincard__sel">
           <Label>Geschäftsjahre:</Label>
           <MultiComboBox style={{ width: '16rem' }} placeholder="Jahre auswählen"
@@ -78,7 +88,7 @@ export function FinCard({ kpi, fin, onJahre, onKonten }: Props) {
           </MultiComboBox>
         </div>
         {/* Zur Folie: ein Jahr mit allen Geldkonten = Katalog-Diagramm FIN_KOMBI (Jahr der Sitzung), sonst die Festwerte der Auswahl */}
-        <FinChart title={`Einnahmen und Ausgaben je Monat, Entwicklung ${fin.kontenText} - ${fin.jahreText}`} data={fin.verlauf} mehrjahr={fin.mehrjahr}
+        <FinChart title={`Einnahmen und Ausgaben je Monat, Entwicklung ${fin.kontenText} - ${fin.jahreText}`} data={mitAusblick(fin.verlauf, fin.ausblick)} mehrjahr={fin.mehrjahr}
                   zurFolie={!fin.mehrjahr && (!fin.kontenSel.length || fin.kontenSel.length === fin.konten.length)
                     ? { schluessel: 'FIN_KOMBI', quelle: 'Vereinsübersicht' } : { quelle: 'Vereinsübersicht' }} />
       </div>

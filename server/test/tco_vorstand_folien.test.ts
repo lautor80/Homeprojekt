@@ -192,7 +192,7 @@ test('Kombidiagramm aus dem Katalog: Voransicht mit Art KOMBI und Reihentyp, Dow
   assert.equal(r.body.bereiche[0].diagramm.art, 'SAEULEN');
   assert.ok(r.body.bereiche[0].diagramm.serien.every((x: { typ: string }) => x.typ === 'saeulen'));
 
-  // FIN_KOMBI: Säulen Einnahmen/Ausgaben, Linie Kontostand (inkl. offener Rechnungen nur bei offenen Rechnungen)
+  // FIN_KOMBI: Säulen Einnahmen/Ausgaben, Linie Kontostand (inkl. fälliger Rechnungen nur bei fälligen Rechnungen)
   r = await admin('POST', `${V}/folien/voransicht`, { top_id: t1, folie: { ...folie, bereiche: [{ z: 'A', typ: 'DIAGRAMM', schluessel: 'FIN_KOMBI' }] } });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const fk = r.body.bereiche[0].diagramm;

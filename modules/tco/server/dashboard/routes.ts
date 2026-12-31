@@ -140,8 +140,8 @@ export async function dashboardRoutes(app: FastifyInstance) {
       finanzen: {
         jahre: finJahre, jahreSel: finSel, konten, kontenSel, jahreText: jahreText(finInt), kontenText, mehrjahr: finInt.length > 1,
         anfangsbestand: mv.anfangsbestand, anfangsjahr: finInt[0] ?? gj, einnahmen: runden(ein), ausgaben: runden(aus), ergebnis: runden(ein - aus),
-        kontostand: runden(eb), stand, verlauf: mv.verlauf,
-        // Liquidität zum aktuellen Monat (unabhängig von der Auswahl): Geldkonten + offene Forderungen + Kredite
+        kontostand: runden(eb), stand, verlauf: mv.verlauf, ausblick: mv.ausblick,
+        // Liquidität zum aktuellen Monat (unabhängig von der Auswahl): Geldkonten + offene Forderungen + fällige Rechnungen + Kredite
         liquiditaet: liq,
       },
     };
