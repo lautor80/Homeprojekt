@@ -53,7 +53,7 @@ Kopf: Name, Mitgliedsnummer, Adressnummer und Anschrift. Rechts:
 ![Person im Detail, Reiter Stammdaten (erfundene Daten)](bilder/mitglieder-stammdaten.png)
 
 - **Bearbeiten** öffnet die Stammdaten. Pflichtfeld ist der Nachname.
-- **Als unzustellbar vermerken** (bei der E-Mail): Die Adresse ist falsch oder das Postfach gibt es nicht mehr; das Portal sendet dann nichts mehr dorthin. **Vermerk „unzustellbar“ zurücknehmen** hebt das auf. Beides mit Begründung.
+- **Als unzustellbar vermerken** (bei der E-Mail): Die Adresse ist falsch oder das Postfach gibt es nicht mehr; das Portal sendet dann nur noch Rechnungen dorthin. **Vermerk „unzustellbar“ zurücknehmen** hebt das auf. Beides mit Begründung.
 - **Mitgliedschaft**: Austrittsdatum eintragen oder leeren und **Sichern** (mit Rückfrage). Für eine ordentliche Kündigung mit Verträgen ist **Vorgang → Kündigung erfassen** der bessere Weg.
 
 ### Bank & SEPA
@@ -182,7 +182,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### E-Mail als unzustellbar vermerken / Vermerk zurücknehmen
 - **So geht es:** Stammdaten → **Als unzustellbar vermerken** bzw. **Vermerk „unzustellbar“ zurücknehmen** → Begründung → **Vermerken** / **Zurücknehmen**.
 - **Wer darf:** wie Neues Mitglied.
-- **Danach:** Solange der Vermerk steht, schickt das Portal keine E-Mails an diese Adresse; die Person steht im Filter **E-Mail unzustellbar**.
+- **Danach:** Solange der Vermerk steht, schickt das Portal nur noch Rechnungen an diese Adresse, keine anderen E-Mails (auch keine Mahnungen); die Person steht im Filter **E-Mail unzustellbar**.
 
 ### Austritt eintragen
 - **So geht es:** Stammdaten → **Mitgliedschaft** → Austrittsdatum → **Sichern** → bestätigen.
@@ -297,7 +297,7 @@ Ansehen braucht *Mitgliedergruppen anzeigen*, alles andere *Mitgliedergruppen pf
 
 ## Gut zu wissen
 
-- Eine E-Mail-Adresse, die der Mailserver ablehnt, wird automatisch als unzustellbar vermerkt.
+- Eine E-Mail-Adresse, die der Mailserver ablehnt, wird automatisch als unzustellbar vermerkt. Rechnungen gehen trotzdem weiter dorthin.
 - Sichere Tippfehler in E-Mail-Adressen (z. B. „icloud.con“, „gmx.ed“, „gogglemail.com“, „gmail.de“) lehnt das Portal beim Speichern ab und nennt die gemeinte Adresse – im Mitgliederstamm, bei *Meine Daten*, Mitgliedsantrag, Registrierung und Schnuppertraining.
 - Ausgetretene Mitglieder werden nach dem Austrittsdatum automatisch für die Anmeldung gesperrt.
 - Ein Mitglied kann mehrere Zugänge haben, etwa den eigenen und den der Eltern.

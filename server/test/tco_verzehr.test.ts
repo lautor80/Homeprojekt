@@ -223,7 +223,11 @@ test('Theke: Gastbeleg mit Gästepreisen, kassieren, PDF, Mail, Mitglied anschre
   assert.equal(r.status, 200);
   assert.match(r.ct, /application\/pdf/);
   // E-Mail und WhatsApp
+  // auch an eine als unzustellbar vermerkte Adresse
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, email, email_unzustellbar_seit, email_unzustellbar_grund, email_unzustellbar_adresse, email_unzustellbar_quelle)
+            values ('0000099801', 'Uli', 'Unzustellbar', 'gast@example.org', now(), 'Test', 'gast@example.org', 'MANUELL')`;
   r = await theo('POST', `${V}/belege/${rgnr}/mail`, {});
+  await sql`delete from tco.mitglieder where adrnr = '0000099801'`;
   assert.equal(r.status, 200, JSON.stringify(r.body));
   assert.equal(mails.at(-1).an, 'gast@example.org');
   assert.equal(mails.at(-1).anwendung, 'VERZEHR');

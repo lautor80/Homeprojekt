@@ -20,6 +20,8 @@ Schlüsselliste (Text, Menge, Einzelpreis und Konto nachträglich änderbar, sol
 
 **Gutscheine und Zehnerkarten:** Hat die Person Guthaben, setzt die Zuordnung von Buchungen automatisch je Gutschein eine eigene Position mit negativem Betrag dazu und bildet sie bei jeder Änderung der Buchungen neu; die Einlösung lässt sich nicht von Hand entfernen oder ändern. Einzelheiten: [Gutscheine und Zehnerkarten](gutscheine.md).
 
+**Unzustellbare Adressen:** Rechnungen gehen auch an Adressen, die beim Mitglied als unzustellbar vermerkt sind (docs/n8n/MAILVERSAND.md).
+
 ## Sammelversand als Job (Issue 680)
 
 Der Job **„Hallenrechnungen: Sammelversand per E-Mail“** (`tco.halle.sammelversand`, *Administration → System → Jobs*, Bereich *Finanzen → Rechnungen verwalten*) verschickt

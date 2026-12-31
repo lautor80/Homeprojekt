@@ -156,6 +156,33 @@ test('Versand unterdrücken: an die vermerkte Adresse geht nichts mehr an n8n', 
   assert.match(m.body.message, /als unzustellbar vermerkt/);
 });
 
+test('Rechnungen gehen auch an vermerkte Adressen – ebenso beim erneuten Senden aus dem Protokoll', async () => {
+  const vorher = mails.length;
+  await sql`update tco.mitglieder set email_unzustellbar_seit = now(), email_unzustellbar_grund = 'Test', email_unzustellbar_adresse = 'gut@uz.example', email_unzustellbar_quelle = 'MANUELL' where adrnr = ${A.gut}`;
+  assert.equal((await senden('gut@uz.example')).status, 'fehler', 'andere E-Mails bleiben gesperrt');
+  assert.equal(mails.length, vorher);
+  const r = await mailSenden(await vereinLesen(), {
+    modus: 'senden', anwendung: 'TEST_UZ', objekt: 'RECHNUNG', an: 'gut@uz.example', betreff: 'Rechnung', text: 'x', benutzer: 'test', persoenlich: false, anhaenge: [], sperre_ignorieren: true,
+  });
+  assert.equal(r.status, 'gesendet');
+  assert.equal(mails.length, vorher + 1);
+  const e = await admin('POST', `/api/mail/uebersicht/${r.protokoll}/erneut`, {});
+  assert.equal(e.status, 200, JSON.stringify(e.body));
+  assert.equal(mails.length, vorher + 2);
+  // auch nach einem Fehlschlag (Wiederholung von Hand bzw. durch den Job)
+  n8nAblehnen = true;
+  await assert.rejects(mailSenden(await vereinLesen(), {
+    modus: 'senden', anwendung: 'TEST_UZ', objekt: 'RECHNUNG2', an: 'gut@uz.example', betreff: 'Rechnung 2', text: 'x', benutzer: 'test', persoenlich: false, anhaenge: [], sperre_ignorieren: true,
+  }));
+  n8nAblehnen = false;
+  const [p] = await sql`select id from core.mail_protokoll where objekt = 'RECHNUNG2' order by id desc limit 1`;
+  const w = await admin('POST', `/api/mail/protokoll/${p.id}/erneut`, {});
+  assert.equal(w.status, 200, JSON.stringify(w.body));
+  assert.equal(mails.length, vorher + 3);
+  assert.ok((await vermerk(A.gut)).seit, 'der Vermerk bleibt stehen');
+  await sql`update tco.mitglieder set email_unzustellbar_seit = null, email_unzustellbar_grund = null, email_unzustellbar_adresse = null, email_unzustellbar_quelle = null where adrnr = ${A.gut}`;
+});
+
 test('Mehrere Empfänger: nur der gesperrte fällt weg (an, CC, BCC); bleibt keiner in „an“, wird abgelehnt', async () => {
   let vorher = mails.length;
   let r = await senden('weg@uz.example; Gerda Gut <gut@uz.example>', { cc: 'weg@uz.example, kopie@uz.example', bcc: 'WEG@uz.example' });

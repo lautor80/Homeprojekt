@@ -163,14 +163,14 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   }
 
   // Kassenwart: Mitglieder, die per E-Mail nicht erreichbar sind (../emailsperre.ts) – bleibt stehen, bis die Adressen berichtigt
-  // oder die Vermerke zurückgenommen sind; bis dahin gehen keine E-Mails an diese Adressen
+  // oder die Vermerke zurückgenommen sind; bis dahin gehen nur Rechnungen an diese Adressen
   if (can(req, 'tco.mitglieder:display')) {
     const u = await emailUnzustellbarAnzahl(db);
     if (u.n) {
       out.push({
         key: 'EMAIL_UNZUSTELLBAR', bereich: 'Kassenwart', icon: 'email', state: 'Critical',
         titel: `${u.n} Mitglied${u.n === 1 ? '' : 'er'} per E-Mail nicht erreichbar`,
-        text: 'Die E-Mail-Adresse ist als unzustellbar vermerkt – das Portal sendet nicht mehr dorthin. Adresse berichtigen oder den Vermerk zurücknehmen.',
+        text: 'Die E-Mail-Adresse ist als unzustellbar vermerkt – das Portal sendet nur noch Rechnungen dorthin. Adresse berichtigen oder den Vermerk zurücknehmen.',
         datum: u.seit, pfad: '/tco/mitglieder?status=UNZUSTELLBAR',
       });
     }

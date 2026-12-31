@@ -178,10 +178,14 @@ test('E-Mails an den Käufer: Zahlungsdaten mit Rechnung, nach der Zahlung Code 
   const faellig = async () => { await sql`update tco.gs_gutscheine set mail_ab = now() - interval '1 minute' where mail_ab is not null`; return gueltigSenden(sql as never); };
   const dateien = (i: number) => (mails[i].anhaenge ?? []).map((a) => a.dateiname);
 
+  // die Rechnung zur Bestellung geht auch an eine als unzustellbar vermerkte Adresse
+  await sql`insert into tco.mitglieder (adrnr, vorname, nachname, email, email_unzustellbar_seit, email_unzustellbar_grund, email_unzustellbar_adresse, email_unzustellbar_quelle)
+            values ('0000099801', 'Uli', 'Unzustellbar', 'gustav@example.org', now(), 'Test', 'gustav@example.org', 'MANUELL')`;
   let r = await gustav('POST', `${G}/meine/bestellen`, { art: 'WERT', wert: 40, fuer: 'Heidi' });
   const id = r.body.gekauft[0].id, nummer = r.body.gekauft[0].nummer, rgnr = r.body.ueberweisung.rgnr;
   const [{ code }] = await sql`select code from tco.gs_gutscheine where id = ${id}`;
   await warten(1);
+  await sql`delete from tco.mitglieder where adrnr = '0000099801'`;
   assert.deepEqual([mails[0].an, mails[0].betreff, dateien(0)], ['gustav@example.org', `Gutschein ${nummer} bestellt – bitte überweisen`, [`Rechnung-${rgnr}.pdf`]]);
   for (const t of ['IBAN: DE70591900000401239006', 'Betrag: 40,00', `Verwendungszweck: Rechnung ${rgnr} Gutschein TC Oberthal`]) assert.ok(mails[0].text.includes(t), t);
   assert.ok(!mails[0].text.includes(code), 'vor der Zahlung kein Code');

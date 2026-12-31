@@ -432,6 +432,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** **Per E-Mail senden** in den **Aktionen** (oder **Alle offenen per E-Mail** für alle offenen Rechnungen der Person). Im Dialog **Rechnung per E-Mail senden** Empfänger und Text prüfen und senden.
 - **Wer darf:** Recht *drucken und versenden*; nur wenn eine E-Mail-Adresse gepflegt ist.
 - **Danach:** Die Rechnung geht als PDF (neueste Fassung) an die Person, der Status wird **Versendet**, ein Versandvermerk steht als Notiz am Paperless-Dokument und im E-Mail-Protokoll.
+- **Gut zu wissen:** Rechnungen gehen immer hinaus, auch wenn die Adresse beim Mitglied als unzustellbar vermerkt ist. Lehnt der Mailserver sie sofort ab, siehst du eine Fehlermeldung und die Rechnung bleibt unversendet.
 
 ### Per WhatsApp senden
 

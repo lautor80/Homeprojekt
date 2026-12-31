@@ -3,7 +3,7 @@
  *
  * Ist ein Mitglied per E-Mail nicht erreichbar – der Mailserver lehnt die Adresse beim Senden dauerhaft ab, es kommt eine
  * Unzustellbarkeitsnachricht zurück oder jemand vermerkt es von Hand –, steht das am Mitglied (seit, Grund, Adresse, Quelle).
- * An die vermerkte Adresse sendet das Portal nicht mehr: Der zentrale Versand (server/src/lib/mail.ts) fragt vor jeder E-Mail
+ * An die vermerkte Adresse sendet das Portal nur noch Rechnungen (MailAuftrag.sperre_ignorieren): Der zentrale Versand (server/src/lib/mail.ts) fragt vor jeder E-Mail
  * über ServerModule.mailGesperrt hier nach und lehnt ab bzw. lässt den Empfänger weg.
  *
  * Gesperrt ist die Adresse, nicht die Person: Wird die E-Mail-Adresse des Mitglieds geändert, entfällt der Vermerk von selbst
@@ -11,7 +11,7 @@
  *
  * Unzustellbare Adressen, die keinem Mitglied als eigene Adresse gehören, aber Rundschreiben bekommen (Kontoinhaber, Hallennutzer,
  * Benutzerkonto), stehen in tco.email_sperren (Migration 288). Diese Sperre gilt nur für Rundschreiben (rundschreibenGesperrt);
- * Rechnungen, Buchungsbestätigungen und Kennwort-Mails gehen weiter hinaus.
+ * Rechnungen, Mahnungen, Buchungsbestätigungen und Kennwort-Mails gehen weiter hinaus.
  *
  * Andere Programme prüfen vorab mit emailUnzustellbar() (auch über kommunikation.ts erreichbar).
  */
@@ -128,7 +128,7 @@ export async function emailUnzustellbarSetzen(tx: Db, adrnr: string, grund: stri
   await tx`update tco.mitglieder
               set email_unzustellbar_seit = now(), email_unzustellbar_grund = ${kurz(grund)}, email_unzustellbar_adresse = ${adresse}, email_unzustellbar_quelle = 'MANUELL'
             where adrnr = ${adrnr}`;
-  return `${adresse} ist als unzustellbar vermerkt – das Portal sendet keine E-Mails mehr an diese Adresse.`;
+  return `${adresse} ist als unzustellbar vermerkt – das Portal sendet nur noch Rechnungen an diese Adresse.`;
 }
 
 /**

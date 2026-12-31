@@ -148,7 +148,9 @@ export async function hatPushGeraet(db: Db, benutzerId: string): Promise<boolean
   return !!r?.ja;
 }
 
-export interface Nachricht { betreff: string; text: string; ics?: string | null; pfad?: string; anhaenge?: MailAnhang[] }
+export interface Nachricht { betreff: string; text: string; ics?: string | null; pfad?: string; anhaenge?: MailAnhang[];
+  /** enthält eine Rechnung: geht auch an als unzustellbar vermerkte Adressen */
+  rechnung?: boolean }
 
 /**
  * Nachricht zu einem Anlass an einen Empfänger – auf dem Weg, den der Verein für den Anlass eingestellt hat.
@@ -174,7 +176,7 @@ export async function senden(db: Db, anlass: Anlass, an: Empfaenger, n: Nachrich
       });
       const r = await mailSenden(v, {
         modus: 'senden', anwendung: 'Platz buchen', objekt: anlass.toUpperCase(), an: an.email, benutzer: 'system', persoenlich: false,
-        betreff: t.betreff, text: t.text,
+        betreff: t.betreff, text: t.text, sperre_ignorieren: n.rechnung,
         anhaenge: [...(n.ics ? [{ dateiname: 'Termin.ics', mime: 'text/calendar; charset=utf-8', inhalt: Buffer.from(n.ics, 'utf8') }] : []), ...(n.anhaenge ?? [])],
       });
       out.mail = r.status !== 'fehler';
