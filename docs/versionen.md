@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 40 | 10 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 31.12.2026 | KW 53 | 41 | 10 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 31.12.2026 · KW 53 · 40 Änderungen
+28.12.2026 – 31.12.2026 · KW 53 · 41 Änderungen
 
-Schwerpunkte: TC Oberthal 34 · Euroflex 5 · Portalbasis 1
+Schwerpunkte: TC Oberthal 35 · Euroflex 5 · Portalbasis 1
 
 ### TC Oberthal
 
@@ -52,6 +52,7 @@ Schwerpunkte: TC Oberthal 34 · Euroflex 5 · Portalbasis 1
 - 31.12.2026 [#1100](https://github.com/lautor80/Homeprojekt/pull/1100) Zahlungslauf: Neue Überweisung, Zahlung durch Verein, Beleg mit KI lesen
 - 31.12.2026 [#1101](https://github.com/lautor80/Homeprojekt/pull/1101) feat(clubhaus): Paperless-Datum der Clubhausabrechnung ist der letzte Tag des Monats
 - 31.12.2026 [#1103](https://github.com/lautor80/Homeprojekt/pull/1103) feat(clubhaus): Neue Ansicht mit „Neu berechnen“ und direkt aufrufbaren Paperless-Belegen
+- 31.12.2026 [#1105](https://github.com/lautor80/Homeprojekt/pull/1105) Saldo Konten: Rechnungen nach Fälligkeit, Ausblick auf die nächsten zwei Monate
 
 **Fehlerbehebung**
 
