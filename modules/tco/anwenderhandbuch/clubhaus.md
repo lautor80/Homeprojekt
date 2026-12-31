@@ -68,7 +68,7 @@ Hier stehen die Kartenzahlungen des gewählten Monats mit dem Tag der Zahlung, d
 1. **Zu prüfen** zeigt die Rechnungen, die aus Belegen angelegt wurden. Klicke eine an.
 2. Rechts neben den Positionen steht der Beleg. Vergleiche, ordne offene Zeilen zu und wähle **Geprüft, nächste**. Das Portal sichert und öffnet die nächste Rechnung.
 3. **Ohne Beleg** und **Noch nicht bezahlt** filtern die Liste. **Bezahlt** nennt das Datum und den FI-Beleg.
-4. Unter **Getränkebelege ohne Rechnung** steht, warum ein Beleg nicht angelegt wurde, z. B. weil die Auftragsnummer fehlt.
+4. Unter **Getränkebelege ohne Rechnung** steht, warum ein Beleg nicht angelegt wurde, z. B. weil die Auftragsnummer fehlt. Hier erscheinen auch Belege, die in den FI-Belegen auf Wareneingang gebucht sind, aus denen Paperless aber keine Positionen gelesen hat. Fehlt so ein Einkauf in der Liste darüber, lege ihn mit **Rechnung von Hand** an und ordne danach den Beleg über seine Nummer zu. Dann verschwindet er hier.
 
 Der Lieferant kommt aus Paperless. **Aus Belegen anlegen**, **Belege zuordnen** und **Rechnung von Hand** arbeiten wie in der bisherigen Ansicht.
 

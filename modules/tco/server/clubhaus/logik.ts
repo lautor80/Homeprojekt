@@ -589,6 +589,24 @@ export async function kandidatenIds(db: Db, v: Verein, jahr: number): Promise<{ 
   return r.filter((x) => /^\d+$/.test(x.doknr)) as unknown as { doknr: string; internenr: string }[];
 }
 
+/**
+ * Belege des Wareneingangskontos, aus denen Paperless keine Positionen gelesen hat und zu deren Buchung keine Getränkerechnung gehört –
+ * sonst fehlt der Einkauf unbemerkt in der Forderung. Hängen mehrere Belege an der Buchung, zählt nur der mit dem Betrag des
+ * Wareneingangs (oder ohne lesbaren Betrag); die übrigen gehören zu anderen Zeilen der Buchung.
+ */
+export async function ohnePositionen(db: Db, v: Verein, docs: PlDoc[]): Promise<PlDoc[]> {
+  const offen = docs.filter((d) => !d.json && d.internenr);
+  if (!offen.length) return [];
+  const r = await db`
+    select ltrim(m.doknr, '0') as doknr, array_agg(distinct abs(${EINZAHLUNG(db)})::float8) as betraege,
+           (select count(distinct ltrim(a.doknr, '0'))::int from tco.fipapermap a where a.internenr = m.internenr) as belege
+      from tco.fipapermap m join tco.fibuchungen b on b.internenr = m.internenr and b.konto = ${v.ch_konto_ware}
+     where ltrim(m.doknr, '0') in ${db(offen.map((d) => d.doknr))} and ${OHNE_STORNO(db)}
+       and not exists (select 1 from tco.fipapermap a join tco.werg_beleg w on w.doknr = ltrim(a.doknr, '0') where a.internenr = m.internenr)
+     group by m.internenr, ltrim(m.doknr, '0')`;
+  return offen.filter((d) => r.some((x) => x.doknr === d.doknr && (x.belege === 1 || !d.betrag || (x.betraege as number[]).some((b) => Math.abs(b - d.betrag) <= TOL))));
+}
+
 export function treffer(docs: PlDoc[], vergeben: Map<string, string>, rg: { rgnr: string; datum: string; brutto: number }): { doc: PlDoc; art: 'A' | 'B' } | null {
   const frei = (d: PlDoc) => !vergeben.has(d.doknr) || vergeben.get(d.doknr) === rg.rgnr;
   const a = docs.find((d) => d.auftragsnr === rg.rgnr && frei(d));
