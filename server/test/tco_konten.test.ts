@@ -149,6 +149,26 @@ test('Kontenstamm: Übersicht, Speichern, Vorschlag, Anfangsbestände', async ()
   assert.equal((await sql`select count(*)::int as n from tco.fibankab where konto = '654'`)[0].n, 0);
 });
 
+test('Jahreswechsel: überholter Endbestand verdrängt die Buchungen nicht, 01.01. = 31.12.', async () => {
+  const konto = (r: any, k: string) => r.body.zeilen.find((z: any) => z.konto === k);
+  try {
+    // Endbestand während des Jahres eingetragen (-5000), danach 200 getilgt
+    await sql`insert into tco.fibankab (jahr, konto, anfangsbestand, endbestand) values (${JAHR}, '654', -5000, -5000)`;
+    const alt = konto(await call('GET', `${K}/bestaende?jahr=${JAHR}`), '654');
+    assert.deepEqual([alt.kontostand, alt.differenz], [-4800, -200]);
+    for (const j of [JAHR + 1, JAHR + 2]) {
+      const neu = konto(await call('GET', `${K}/bestaende?jahr=${j}`), '654');
+      assert.deepEqual([neu.rechnerisch, neu.quelle], [-4800, `Anfangsbestand ${JAHR} fortgeschrieben`]);
+    }
+    const r = await call('GET', `/api/m/tco/fi/kontostand?konto=654&stichtag=${JAHR + 1}-01-01`);
+    assert.equal(r.body.betrag, -4800);
+    // ohne Anfangsbestand im Vorjahr bleibt der gepflegte Endbestand die Grundlage
+    await sql`update tco.fibankab set anfangsbestand = null where jahr = ${JAHR} and konto = '654'`;
+    const nurEnde = konto(await call('GET', `${K}/bestaende?jahr=${JAHR + 1}`), '654');
+    assert.deepEqual([nurEnde.rechnerisch, nurEnde.quelle], [-5000, `Endbestand ${JAHR}`]);
+  } finally { await sql`delete from tco.fibankab where konto = '654'`; }
+});
+
 test('Einnahmen & Ausgaben: Übersicht, Geldkonten, Konten, Liquidität, Verlauf', async () => {
   let r = await call('GET', `${F}/jahre`);
   assert.equal(r.status, 200, JSON.stringify(r.body));

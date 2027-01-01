@@ -18,8 +18,8 @@ import { faelligeJeMonat, monatsende, offeneRechnungen, type AusblickMonat, type
  * Veränderung der Geldbestände ermittelt – die Differenz entsteht durch Tilgungen, Geldtransit usw.
  *
  * Abweichung zu SAP: der Anfangsbestand eines Geldkontos kommt aus der gemeinsamen Saldenrechnung
- * `anfangsbestand()` in fi/daten.ts (gepflegter Anfangsbestand, sonst Endbestand des Vorjahres,
- * sonst fortgeschrieben aus dem jüngsten gepflegten Anfangsbestand). SAP ignorierte den Endbestand.
+ * `anfangsbestand()` in fi/daten.ts (gepflegter Anfangsbestand, sonst fortgeschrieben aus dem
+ * jüngsten gepflegten Anfangsbestand; Endbestand des Vorjahres nur, wenn das Vorjahr keinen Anfangsbestand hat).
  * Es wird nichts auf die Datenbank geschrieben.
  */
 
