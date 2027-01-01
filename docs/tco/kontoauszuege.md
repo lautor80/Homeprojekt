@@ -1,6 +1,6 @@
 # Kontoauszüge (PDF) in den FI-Belegen
 
-Stand 31.12.2026. PDF-Auszüge der Bank werden beim Hineinziehen erkannt, nach Paperless abgelegt und Zeile für Zeile den FI-Buchungen zugeordnet.
+Stand 01.01.2027. PDF-Auszüge der Bank werden beim Hineinziehen erkannt, nach Paperless abgelegt und Zeile für Zeile den FI-Buchungen zugeordnet.
 
 | Teil | Wo |
 |---|---|
@@ -25,6 +25,8 @@ Stand 31.12.2026. PDF-Auszüge der Bank werden beim Hineinziehen erkannt, nach P
 - **Übersicht je Konto:** Die Auszüge stehen nach FI-Konto gruppiert (`modules/tco/web/fi/auszuggruppen.ts`), fehlende Auszüge und offene Zeilen beim jeweiligen Konto.
 
 **Jahr der Zeilen:** Der Auszug nennt nur Tag und Monat. `mitJahr()` nimmt das Jahr, mit dem der Tag im Zeitraum des Auszugs liegt – auch bei Auszügen über ein ganzes Jahr (Darlehen, Konto 654).
+
+**Wertstellung „30.02.“:** Beim Darlehen rechnet die Bank mit 30 Tagen je Monat. Gibt es den Wertstellungstag nicht, gilt der Buchungstag (`wertTag()`).
 
 Per FinTS abgerufene PDF-Auszüge (siehe [Bankabruf](bankabruf.md)) werden wie bisher nur abgelegt. Zum Auslesen dieselbe Datei hineinziehen; sie wird dann nicht doppelt abgelegt.
 

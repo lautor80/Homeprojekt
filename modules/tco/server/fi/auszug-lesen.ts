@@ -45,6 +45,14 @@ export function mitJahr(tm: string, bezug: string, von = bezug): string {
   return [j - 2, j - 1, j, j + 1].map((x) => `${x}-${tm.slice(3, 5)}-${tm.slice(0, 2)}`)
     .sort((p, q) => ausserhalb(p) - ausserhalb(q) || Math.abs(Date.parse(p) - b) - Math.abs(Date.parse(q) - b))[0];
 }
+/**
+ * Wertstellungstag zu „TT.MM.“. Darlehen rechnet die Bank mit 30 Tagen je Monat, auf dem Auszug steht dann „30.02.“ – den Tag gibt es
+ * nicht, die Datenbank lehnt ihn ab. Dann gilt der Buchungstag.
+ */
+export function wertTag(tm: string, datum: string): string {
+  const w = mitJahr(tm, datum), t = Date.parse(w);
+  return !Number.isNaN(t) && new Date(t).toISOString().slice(0, 10) === w ? w : datum;
+}
 /** Bankverbindungen und technische Angaben gehören nicht in die Datenbank – zum Erkennen reichen Name und Zweck */
 export const kuerzen = (s: string) => s.replace(/\s+/g, ' ').replace(/\s*\b(EREF|MREF|CRED|IBAN|BIC|ABWA|TAN\d?):.*$/, '').replace(/\b[A-Z]{2}\d{2}(?: ?[0-9A-Z]{4}){3,}[0-9A-Z ]*/g, '').trim().slice(0, 300);
 
@@ -79,7 +87,7 @@ export function auszugLesen(text: string): Auszug | null {
       const m = ZEILE.exec(l);
       if (m) {
         const datum = mitJahr(m[1], bis, von);
-        zeilen.push({ pos: zeilen.length + 1, datum, wert: mitJahr(m[2], datum), betrag: vz(m[4], m[5]), art: m[3].replace(/\s*PN:\d+\s*$/, '').replace(/\s+/g, ' '), text: '', roh: '', blatt: i + 1, gebuehr: false, anlage: null, posten: null });
+        zeilen.push({ pos: zeilen.length + 1, datum, wert: wertTag(m[2], datum), betrag: vz(m[4], m[5]), art: m[3].replace(/\s*PN:\d+\s*$/, '').replace(/\s+/g, ' '), text: '', roh: '', blatt: i + 1, gebuehr: false, anlage: null, posten: null });
       } else if (zeilen.length && /^\s{12,}\S/.test(l) && !/Übertrag von Blatt|alter Kontostand|─/.test(l)) zeilen.at(-1)!.roh += ` ${l.trim()}`;
     }
   }
