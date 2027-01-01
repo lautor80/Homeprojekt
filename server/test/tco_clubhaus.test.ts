@@ -330,3 +330,21 @@ test('Einzahlung nachträglich in FI: Auswertung zählt sie, die Liste meldet si
   // Künftige Monate mit bloß vorausgerechneter Reinigung zählen in der Auswertung noch nicht
   assert.deepEqual((await forderungslisteAktuell(sql as never, '8005', 2021, 12, '2021-03-15')).monate.map((x) => x.monat), [1, 2, 3]);
 });
+
+test('Neues Jahr ohne Forderungsliste: der Vortrag steht in allen Monaten, und das erste Berechnen ab März verliert ihn nicht', async () => {
+  const liste = async (j: number) => (await call('GET', `${C}/init?jahr=${j}`)).body.forderungen as any[];
+  const op = (l: any[], m: number) => l.find((f) => f.monat === m)?.offene_posten;
+  assert.equal((await call('POST', `${C}/berechnen`, { jahr: 2021, monat: 1 })).status, 200);
+  const ende = op(await liste(2021), 13);
+  assert.notEqual(ende, 0);
+  await sql`delete from tco.forderungen where jahr = 2022`;
+  const neu = await liste(2022);
+  for (let m = 0; m <= 12; m++) assert.equal(op(neu, m), ende, `Monat ${m}`);
+
+  // erste Rechnung des Jahres im März: gerechnet wird ab Januar auf dem Vortrag
+  assert.equal((await call('POST', `${C}/berechnen`, { jahr: 2022, monat: 3 })).status, 200);
+  const l = await liste(2022);
+  const summe = l.filter((f) => f.monat >= 1 && f.monat <= 3).reduce((a, f) => a + f.forderung + f.einzahlungen, 0);
+  assert.ok(l.find((f) => f.monat === 1).reinigung < 0, 'Januar ist mitgerechnet');
+  assert.ok(Math.abs(op(l, 3) - ende - summe) < 0.005);
+});

@@ -24,6 +24,14 @@ Torsten, 24.12.2026 (nach der Umsetzung): „Ich möchte den Umsatz erst sehen, 
 
 **Anzeige:** Monat und Geldeingang zeigen Kartenzahlungen nach dem Tag der Auszahlung (`kartenLesen` in `clubhaus/routes.ts`), nicht nach dem Tag der Zahlung. Was noch bei SumUp liegt, erscheint nicht als Umsatz. Klärfälle (SumUp und Theke passen nicht) stehen weiter nach dem Tag der Zahlung da, damit sie früh auffallen.
 
+## Vortrag im neuen Jahr (01.01.2027)
+
+Torsten: „Hier müsste doch der Anfangsbestand stehen richtig?“ Ohne gespeicherte Forderungsliste 2027 stand die Linie „Offene Posten“ in allen Monaten auf 0.
+
+- `forderungenLesen`: Monate ohne gespeicherte Zeile tragen den offenen Posten davor weiter, am Jahresanfang den Vortrag (Endübertrag 13 des Vorjahres).
+- `forderungBerechnen`: Gibt es für das Jahr noch keine Liste, aber eine des Vorjahres, wird immer ab Januar gerechnet. Vorher ging der Vortrag verloren, wenn die erste Getränkerechnung des Jahres erst im Februar oder später lag. Ohne Vorjahr beginnt die Liste weiter im gewählten Monat.
+- Diagramm (`EinnahmenUndOffenePosten`, beide Ansichten): Punkt „Vortrag“ vor Januar; im laufenden Jahr endet die Linie beim aktuellen Monat, weil künftige Monate nur die vorausgerechnete Reinigung enthalten (wie in der Vereinsübersicht).
+
 ## Server
 
 | Route | Zweck | Recht |
