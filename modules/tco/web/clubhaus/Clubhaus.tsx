@@ -38,16 +38,31 @@ export function Clubhaus() {
   return useEinstellung('clubhaus.ansicht') === 'neu' ? <ClubhausNeu auswertung={<Auswertung />} /> : <ClubhausBisher />;
 }
 
+/** Diagramm beider Ansichten: links der Vortrag aus dem Vorjahr, die offenen Posten im laufenden Jahr nur bis zum aktuellen Monat */
+function EinnahmenUndOffenePosten({ jahr, forderungen }: { jahr: number; forderungen: Ford[] }) {
+  const h = new Date(), bis = jahr < h.getFullYear() ? 12 : jahr > h.getFullYear() ? 0 : h.getMonth() + 1;
+  const punkte = forderungen.filter((x) => x.monat <= 12).map((x) => ({
+    label: x.monat === 0 ? 'Vortrag' : MON_KURZ[x.monat - 1], einnahme: x.monat === 0 ? 0 : -x.einzahlungen, op: x.monat <= bis ? x.offene_posten : null,
+  }));
+  return (
+    <>
+      <EinnahmenDiagramm punkte={punkte} zurFolie={{ titel: `Einnahmen und offene Posten ${jahr}`, quelle: 'Clubhausabrechnung' }} />
+      <Text className="portal-muted portal-small" style={{ display: 'block', marginTop: '0.5rem' }}>
+        Vortrag = offener Posten am 31.12.{jahr - 1}. Über 0: zugunsten des Vereins, unter 0: zugunsten der Wirtin.
+      </Text>
+    </>
+  );
+}
+
 /** Reiter „Auswertung“ der neuen Ansicht: Einnahmen und offene Posten des Jahres und der Getränkeabsatz – dieselben Bausteine wie bisher */
 function Auswertung() {
   const [d, setD] = useState<Init | null>(null);
   const jahr = new Date().getFullYear();
   useEffect(() => { api.get<Init>(`${CH}/init?jahr=${jahr}`).then(setD).catch(() => setD(null)); }, [jahr]);
-  const punkte = (d?.forderungen ?? []).filter((x) => x.monat >= 1 && x.monat <= 12).map((x) => ({ label: MON_KURZ[x.monat - 1], einnahme: -x.einzahlungen, op: x.offene_posten }));
   return (
     <>
       <Panel headerText={`Einnahmen und offene Posten ${jahr} (Stand der abgelegten Forderungsliste)`}>
-        <EinnahmenDiagramm punkte={punkte} zurFolie={{ titel: `Einnahmen und offene Posten ${jahr}`, quelle: 'Clubhausabrechnung' }} />
+        {d && <EinnahmenUndOffenePosten jahr={jahr} forderungen={d.forderungen} />}
       </Panel>
       <Panel headerText="Getränkeabsatz" style={{ marginTop: '0.75rem' }}><Absatz /></Panel>
     </>
@@ -174,7 +189,6 @@ function Forderungen({ d, edit, onAktion, onError }: { d: Init; edit: boolean; o
       onAktion(async () => undefined);
     } catch (e) { onError((e as Error).message); } finally { setBusy(false); }
   }
-  const punkte = zeilen.filter((x) => x.monat >= 1 && x.monat <= 12).map((x) => ({ label: MON_KURZ[x.monat - 1], einnahme: -x.einzahlungen, op: x.offene_posten }));
   return (
     <>
       <div className="portal-ch__kopf">
@@ -205,7 +219,7 @@ function Forderungen({ d, edit, onAktion, onError }: { d: Init; edit: boolean; o
         Nach dem Speichern einer Rechnung wird automatisch nachgerechnet; nach neuen Einzahlungen in FI bitte „berechnen“.
       </MessageStrip>
       <Panel headerText={`Einnahmen und offene Posten ${d.jahr}`} style={{ marginTop: '0.5rem' }}>
-        <EinnahmenDiagramm punkte={punkte} zurFolie={{ titel: `Einnahmen und offene Posten ${d.jahr}`, quelle: 'Clubhausabrechnung' }} />
+        <EinnahmenUndOffenePosten jahr={d.jahr} forderungen={zeilen} />
       </Panel>
       <PdfDialog url={pdf ? `${CH}/pdf?jahr=${d.jahr}&monat=${monat}` : null} title={`Clubhausabrechnung bis ${MONATE[monat - 1]} ${d.jahr}`}
                  filename={`Clubhausabrechnung_${d.jahr}_${String(monat).padStart(2, '0')}.pdf`} onClose={() => setPdf(false)}

@@ -7,8 +7,8 @@ const GRID = 'var(--sapList_BorderColor, #D5DAE0)';
 const TEXT = 'var(--sapContent_LabelColor, #556B82)';
 const fmt = (v: number, d = 0) => v.toLocaleString('de-DE', { minimumFractionDigits: d, maximumFractionDigits: d });
 
-/** Einnahmen je Monat (Säulen) und offene Posten (Linie) auf einer gemeinsamen EUR-Achse */
-export function EinnahmenDiagramm({ punkte, zurFolie }: { punkte: { label: string; einnahme: number; op: number }[]; zurFolie?: ZurFolieInfo | false }) {
+/** Einnahmen je Monat (Säulen) und offene Posten (Linie) auf einer gemeinsamen EUR-Achse; `op: null` = künftiger Monat, die Linie endet davor */
+export function EinnahmenDiagramm({ punkte, zurFolie }: { punkte: { label: string; einnahme: number; op: number | null }[]; zurFolie?: ZurFolieInfo | false }) {
   if (!punkte.length) return null;
   const titel = (zurFolie && zurFolie.titel) || 'Einnahmen und offene Posten je Monat';
   const folie = folieInfo(zurFolie, {
@@ -19,12 +19,13 @@ export function EinnahmenDiagramm({ punkte, zurFolie }: { punkte: { label: strin
     ]),
   });
   const xl = 70, xr = 580, top = 60, base = 385;
-  const werte = punkte.flatMap((p) => [p.einnahme, p.op, 0]);
+  const werte = punkte.flatMap((p) => [p.einnahme, p.op ?? 0, 0]);
   let max = Math.max(...werte) * 1.15, min = Math.min(...werte) * 1.15;
   if (max === min) max = 1;
   const range = max - min, h = base - top, slot = (xr - xl) / punkte.length, bw = slot * 0.55;
   const y = (v: number) => base - (h * (v - min)) / range;
   const y0 = y(0);
+  const linie = punkte.flatMap((p, i) => (p.op === null ? [] : [{ cx: xl + slot * i + slot / 2, op: p.op }]));
   return (
     <FolienEcke zurFolie={folie} maxWidth={640}>
     <svg viewBox="0 0 600 420" style={{ width: '100%', maxWidth: 640 }} fontFamily="var(--sapFontFamily)">
@@ -51,11 +52,8 @@ export function EinnahmenDiagramm({ punkte, zurFolie }: { punkte: { label: strin
         );
       })}
       <line x1={xl} y1={y0} x2={xr} y2={y0} stroke={TEXT} />
-      <polyline points={punkte.map((p, i) => `${xl + slot * i + slot / 2},${y(p.op)}`).join(' ')} fill="none" stroke={LINE} strokeWidth={3} strokeLinejoin="round" />
-      {punkte.map((p, i) => {
-        const cx = xl + slot * i + slot / 2;
-        return <g key={i}><circle cx={cx} cy={y(p.op)} r={4} fill="#fff" stroke={LINE} strokeWidth={2.5} /><text x={cx} y={y(p.op) - 10} fontSize={10} textAnchor="middle" fill={LINE}>{fmt(p.op)}</text></g>;
-      })}
+      <polyline points={linie.map((p) => `${p.cx},${y(p.op)}`).join(' ')} fill="none" stroke={LINE} strokeWidth={3} strokeLinejoin="round" />
+      {linie.map((p) => <g key={p.cx}><circle cx={p.cx} cy={y(p.op)} r={4} fill="#fff" stroke={LINE} strokeWidth={2.5} /><text x={p.cx} y={y(p.op) - 10} fontSize={10} textAnchor="middle" fill={LINE}>{fmt(p.op)}</text></g>)}
     </svg>
     </FolienEcke>
   );

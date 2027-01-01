@@ -386,10 +386,12 @@ export const montage = (jahr: number, monat: number) => {
   return n;
 };
 
+/** Offener Posten vor Beginn des Monats: letzter gespeicherter Monat davor, sonst der Endstand des Vorjahres */
 export async function uebertrag(tx: Db, jahr: number, monat: number): Promise<number> {
-  const [vj, vm] = monat === 1 ? [jahr - 1, 12] : [jahr, monat - 1];
-  const r = await tx`select monat, offene_posten::float8 as op from tco.forderungen where jahr = ${vj} and monat in (${vm}, 13) order by monat`;
-  return Number(r.find((x) => x.monat === vm)?.op ?? (vm === 12 ? r.find((x) => x.monat === 13)?.op : 0) ?? 0);
+  const [davor] = await tx`select offene_posten::float8 as op from tco.forderungen where jahr = ${jahr} and monat between 1 and ${monat - 1} order by monat desc limit 1`;
+  if (davor) return Number(davor.op ?? 0);
+  const r = await tx`select monat, offene_posten::float8 as op from tco.forderungen where jahr = ${jahr - 1} and monat in (12, 13) order by monat`;
+  return Number(r.find((x) => x.monat === 12)?.op ?? r.find((x) => x.monat === 13)?.op ?? 0);
 }
 
 export interface MonatWerte { ek: number; vk: number; reinigung: number; provision: number; forderung: number; einzahlungen: number }
@@ -418,8 +420,13 @@ export async function monatRechnen(db: Db, cfg: ChCfg, g: Getraenk[], einz: Map<
   return { ek: runden(ek), vk, reinigung, provision, forderung: runden(vk + reinigung + provision), einzahlungen: einz.get(m) ?? 0 };
 }
 
-/** Monat und Folgemonate bis Dezember neu berechnen (+ Endübertrag 13) */
-export async function forderungBerechnen(tx: Db, v: Verein, jahr: number, abMonat: number): Promise<void> {
+/**
+ * Monat und Folgemonate bis Dezember neu berechnen (+ Endübertrag 13). Beginnt ein neues Jahr (noch keine Liste, aber eine
+ * des Vorjahres), immer ab Januar – sonst fehlten der Vortrag und die Monate davor.
+ */
+export async function forderungBerechnen(tx: Db, v: Verein, jahr: number, monat: number): Promise<void> {
+  const [da] = await tx`select count(*) filter (where jahr = ${jahr} and monat between 1 and 12)::int as jahr, count(*) filter (where jahr = ${jahr - 1} and monat >= 1)::int as vorjahr from tco.forderungen`;
+  const abMonat = !da.jahr && da.vorjahr ? 1 : monat;
   const cfg = chCfg(v);
   const g = await getraenkeLesen(tx);
   const einz = await einzahlungenJeMonat(tx, cfg, jahr);
@@ -524,6 +531,7 @@ export async function saldoAktuell(db: Db, v: Verein, stichtag: string): Promise
   return { saldo: runden(op), jahr, monat };
 }
 
+/** Forderungsliste eines Jahres; Monate ohne gespeicherte Zeile tragen den offenen Posten davor weiter (am Jahresanfang den Vortrag) */
 export async function forderungenLesen(db: Db, jahr: number): Promise<Ford[]> {
   const r = await db`select jahr, monat, coalesce(ekbrutto, 0)::float8 as ekbrutto, coalesce(vkbrutto, 0)::float8 as vkbrutto,
                             coalesce(reinigung, 0)::float8 as reinigung, coalesce(provision, 0)::float8 as provision,
@@ -537,7 +545,11 @@ export async function forderungenLesen(db: Db, jahr: number): Promise<Ford[]> {
     const [u] = await db`select offene_posten::float8 as op from tco.forderungen where jahr = ${jahr - 1} and monat = 13`;
     if (u) l.unshift(leer(0, Number(u.op)));
   }
-  for (let m = 1; m <= 12; m++) if (!l.some((x) => x.monat === m)) l.push(leer(m));
+  let op = l.find((x) => x.monat === 0)?.offene_posten ?? 0;
+  for (let m = 1; m <= 12; m++) {
+    const x = l.find((z) => z.monat === m);
+    if (x) op = x.offene_posten; else l.push(leer(m, op));
+  }
   return l.sort((a, b) => a.monat - b.monat);
 }
 

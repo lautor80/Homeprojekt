@@ -72,6 +72,15 @@ Hier stehen die Kartenzahlungen des gewählten Monats mit dem Tag der Zahlung, d
 
 Der Lieferant kommt aus Paperless. **Aus Belegen anlegen**, **Belege zuordnen** und **Rechnung von Hand** arbeiten wie in der bisherigen Ansicht.
 
+### Auswertung
+
+![Reiter „Auswertung“: Einnahmen je Monat als Säulen, offene Posten als Linie, beginnend mit dem Vortrag (Testdaten)](bilder/clubhaus-auswertung.png)
+
+- Die Linie **Offene Posten** beginnt mit dem **Vortrag**, dem offenen Posten am 31.12. des Vorjahres. Über 0 steht er zugunsten des Vereins, unter 0 zugunsten der Wirtin.
+- Im laufenden Jahr endet die Linie beim aktuellen Monat.
+- Ist für das neue Jahr noch nichts berechnet, bleibt die Linie auf dem Vortrag. Einnahmen erscheinen nach **Neu berechnen** oder nach dem Speichern der ersten Getränkerechnung.
+- Darunter steht der **Getränkeabsatz** wie in der bisherigen Ansicht.
+
 ### Getränkerechnungen erfassen
 
 ![Dialog „Getränkerechnung“ mit Positionen, Vorschlag aus dem Einkaufspreis und zugeordnetem Paperless-Beleg (Beträge verfremdet)](bilder/clubhaus-getraenkerechnung.png)
@@ -182,7 +191,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 ### Forderungsliste neu berechnen
 - **So geht es:** Neue Ansicht: **Neu berechnen** im Kopf. Bisherige Ansicht: Reiter **Forderungsliste** → Monat in der Liste anklicken → **Ab … berechnen**. Meldet das Portal, dass die Liste eines Jahres von FI abweicht: Buchungen prüfen, oben dieses Jahr wählen, **Januar** anklicken und **Ab Januar berechnen**.
 - **Wer darf:** wie oben.
-- **Danach:** Einzahlungen, die nach dem letzten Berechnen in FI gebucht wurden, stehen in der Liste. Ändert sich der Endstand des Jahres, ändert sich auch der Vortrag der Folgejahre. Schon in Paperless abgelegte Listen bleiben, wie sie sind; lege sie bei Bedarf neu ab.
+- **Danach:** Einzahlungen, die nach dem letzten Berechnen in FI gebucht wurden, stehen in der Liste. Ändert sich der Endstand des Jahres, ändert sich auch der Vortrag der Folgejahre. Beginnt ein neues Jahr, rechnet das Portal immer ab Januar, auch wenn du einen späteren Monat wählst. Schon in Paperless abgelegte Listen bleiben, wie sie sind; lege sie bei Bedarf neu ab.
 
 ### Getränke und Zuordnungen pflegen
 - **So geht es:** Reiter **Getränke und Preise** → Gebinde und Preise ändern → **Speichern**; bei einer gemerkten Zuordnung Bearbeiten-Symbol oder **Löschen**.

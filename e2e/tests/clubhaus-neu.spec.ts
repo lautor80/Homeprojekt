@@ -169,3 +169,23 @@ test('Handy: nichts ragt über den Bildschirm', async ({ page }) => {
   for (const r of rechts) expect(r).toBeLessThanOrEqual(390);
   await page.screenshot({ path: 'test-results/clubhaus-neu-handy.png', fullPage: true });
 });
+
+test('Auswertung: Diagramm beginnt mit dem Vortrag, die offenen Posten enden beim aktuellen Monat', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await vorbereiten(page);
+  const h = new Date(), jahr = h.getFullYear();
+  const zeile = (m: number) => ({ jahr, monat: m, ekbrutto: 0, vkbrutto: 0, reinigung: 0, provision: 0, forderung: 0, einzahlungen: 0, offene_posten: -420.5, doc_id: null });
+  await page.route(`${C}/init*`, (r) => r.fulfill({ json: {
+    jahr, jahre: [jahr], cfg: { konto_einnahmen: '8005', konto_ware: '3200', reinigung: 26, provision: 20, wirt: 'Frau Kopp', feld_json: 'JSON' }, paperless: true, rechnungen: [],
+    forderungen: Array.from({ length: 13 }, (_, m) => zeile(m)), fehlend: { jahr: 0, vorjahr: 0 },
+  } }));
+  await ansicht(page, 'neu');
+  await page.goto('/tco/clubhaus?reiter=auswertung');
+  const bild = page.locator('svg', { hasText: 'Einnahmen je Monat' });
+  await expect(bild.getByText('Vortrag', { exact: true })).toBeVisible({ timeout: 20_000 });
+  await expect(bild.getByText('Dez', { exact: true })).toBeVisible();
+  // Vortrag und die Monate bis heute, dazu der Punkt in der Legende
+  await expect(bild.locator('circle')).toHaveCount(h.getMonth() + 3);
+  await expect(page.getByText(`Vortrag = offener Posten am 31.12.${jahr - 1}.`)).toBeVisible();
+  await page.screenshot({ path: 'test-results/clubhaus-neu-auswertung.png' });
+});
