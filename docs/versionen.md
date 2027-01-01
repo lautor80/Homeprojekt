@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 01.01.2027 | KW 53 | 63 | 13 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 01.01.2027 | KW 53 | 64 | 13 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 01.01.2027 · KW 53 · 63 Änderungen
+28.12.2026 – 01.01.2027 · KW 53 · 64 Änderungen
 
-Schwerpunkte: TC Oberthal 56 · Euroflex 6 · Portalbasis 1
+Schwerpunkte: TC Oberthal 57 · Euroflex 6 · Portalbasis 1
 
 ### TC Oberthal
 
@@ -71,6 +71,7 @@ Schwerpunkte: TC Oberthal 56 · Euroflex 6 · Portalbasis 1
 - 01.01.2027 [#1125](https://github.com/lautor80/Homeprojekt/pull/1125) Zahlungslauf: Liste „Offene Rechnungen“ mit Merkposten für Lastschriften
 - 01.01.2027 [#1126](https://github.com/lautor80/Homeprojekt/pull/1126) Benutzerverwaltung: Aktivität je Benutzer (Buchungen, Gutscheine, Rechnungen)
 - 01.01.2027 [#1127](https://github.com/lautor80/Homeprojekt/pull/1127) feat(tco/fi): fotografierte Auszüge der Bank 1 Saar lesen, Fotos direkt ablegen
+- 01.01.2027 [#1128](https://github.com/lautor80/Homeprojekt/pull/1128) Offene Rechnungen: Kontoauszüge ausblenden, Entscheidung auch bei gebuchtem Beleg
 
 **Fehlerbehebung**
 
