@@ -22,6 +22,7 @@ Stand 31.12.2026. PDF-Auszüge der Bank werden beim Hineinziehen erkannt, nach P
 - **Nachziehen:** Nach dem Buchen aus dem Bankimport und über „Offene Zeilen erneut abgleichen“ werden offene Zeilen nachträglich zugeordnet. Wird eine Buchung storniert, wird ihr Platz frei.
 - Dieselbe Datei oder Nummer wird nicht zweimal abgelegt; liegt das PDF schon in Paperless, wird dieses Dokument benutzt.
 - IBAN, BIC und Mandatsangaben Dritter werden nicht gespeichert.
+- **Übersicht je Konto:** Die Auszüge stehen nach FI-Konto gruppiert (`modules/tco/web/fi/auszuggruppen.ts`), fehlende Auszüge und offene Zeilen beim jeweiligen Konto.
 
 **Jahr der Zeilen:** Der Auszug nennt nur Tag und Monat. `mitJahr()` nimmt das Jahr, mit dem der Tag im Zeitraum des Auszugs liegt – auch bei Auszügen über ein ganzes Jahr (Darlehen, Konto 654).
 

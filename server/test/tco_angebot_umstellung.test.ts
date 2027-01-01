@@ -236,7 +236,8 @@ test('Online-Antrag einer Person, die schon Mitglied ist: Warnung statt Sperre �
   const { druckdatenLesen } = await import('../../modules/tco/server/mitglieder/pdf.js');
   const dd = await druckdatenLesen(sql as never, PIA, { familienbeitrag: true });
   assert.deepEqual(dd.personen.map((p) => [p.name, p.rolle]), [['Rita Bestand', 'Familienmitglied']]);
-  assert.deepEqual(dd.vertraege.map((v) => [v.adrnr, v.art]), [[PIA, '8'], [RITA, '2'], [RITA, '8']]);
+  // am Stichtag (1.1. und 1.7.) ist die bisherige Mitgliedschaft schon gestern ausgelaufen und steht nicht mehr dabei
+  assert.deepEqual(dd.vertraege.map((v) => [v.adrnr, v.art]), [[PIA, '8'], ...(bis >= heute() ? [[RITA, '2']] : []), [RITA, '8']]);
   assert.deepEqual((await druckdatenLesen(sql as never, PIA)).personen, [], 'andere Unterlagen unverändert');
   // Aufnahmebestätigung und Mitgliederinformation führen die Familie auf – Voransicht, Ablage und Versand gleich
   const { mitFamilienbeitrag } = await import('../../modules/tco/server/mitglieder/pdf.js');

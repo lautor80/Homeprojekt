@@ -265,7 +265,7 @@ test('Rechnungen verwalten: Import, Zuordnung, Rechnung, Druck, Versand', async 
   r = await call('POST', `${H}/zuordnen`, { rgnr: 'NEU', kunde: 'ERIKA MUSTER', buchungen: ebs.map((b: any) => ({ bid: b.bid, datum: b.datum })) });
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const rg = r.body.rgnr_txt;
-  assert.match(rg, /^2026_001$/);
+  assert.equal(rg, `${new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' }).slice(0, 4)}_001`);
   assert.equal(r.body.anzahl, 2);
   assert.equal(r.body.zukunft, 1);
   let [k] = await sql`select betrag::float8 as betrag, status, adrnr from tco.rgkopf where rgnr_txt = ${rg}`;

@@ -315,7 +315,7 @@ test('Kontoauszüge: auf eine Buchung gezogen, erkannt, geprüft und abgelegt; E
   await page.route(`${F}/auszuege/pruefen`, (r) => r.fulfill({ json: { paperless: true, konten: ['1200'], auszuege: [{ datei: 'auszug.pdf', erkannt: true, nummer: 3, jahr: 2026, iban: 'DE02', konto: '1200', kontoBekannt: true, von: '2026-10-30', bis: '2026-11-30', endsaldo: 1200.5, fehler: null, vorhanden: false,
     zeilen: [zeile(1, -24.4, 'Abschluss lt. Anlage 1', t('11', 'sicher'), true), zeile(2, 2760.5, 'Sammellastschrift', t('12', 'pruefen', '2026-11-06')), zeile(3, 15, 'Gerda Beispiel', null)] }] } }));
   await page.route(`${F}/auszuege/ablegen`, (r) => { gesendet.push({ url: 'ablegen', body: r.request().postDataJSON() }); return r.fulfill({ json: { text: 'Auszug 3/2026: 2 von 3 Zeilen zugeordnet', warnungen: [] } }); });
-  await page.route(`${F}/auszuege`, (r) => r.fulfill({ json: { hinweise: ['Konto 1200: Auszug 1, 2/2026 fehlen noch.'], auszuege: [{ id: 1, konto: '1200', nummer: 3, jahr: 2026, von: '2026-10-30', bis: '2026-11-30', endsaldo: 1200.5, doc_id: 3500, zeilen: 3, offen: [{ pos: 3, datum: '2026-11-12', betrag: 15, text: 'Gerda Beispiel', treffer: { internenr: ['13'], datum: '2026-11-20', text: 'Gerda Beispiel Halle', stand: 'pruefen', tage: 8 } }] }] } }));
+  await page.route(`${F}/auszuege`, (r) => r.fulfill({ json: { hinweise: ['Konto 1200: Auszug 1, 2/2026 fehlen noch.'], auszuege: [{ id: 2, konto: '654', kontoName: 'Darlehen', nummer: 1, jahr: 2026, von: '2025-12-30', bis: '2026-12-30', endsaldo: -500, doc_id: 3502, zeilen: 2, offen: [] }, { id: 1, konto: '1200', kontoName: 'Volksbank', nummer: 3, jahr: 2026, von: '2026-10-30', bis: '2026-11-30', endsaldo: 1200.5, doc_id: 3500, zeilen: 3, offen: [{ pos: 3, datum: '2026-11-12', betrag: 15, text: 'Gerda Beispiel', treffer: { internenr: ['13'], datum: '2026-11-20', text: 'Gerda Beispiel Halle', stand: 'pruefen', tage: 8 } }] }] } }));
   await page.route(`${F}/auszuege/1/zuordnen`, (r) => { gesendet.push({ url: 'zuordnen', body: r.request().postDataJSON() }); return r.fulfill({ json: { text: 'ok' } }); });
   await ansicht(page, 'neu');
   await page.goto('/tco/fi');
@@ -335,6 +335,10 @@ test('Kontoauszüge: auf eine Buchung gezogen, erkannt, geprüft und abgelegt; E
   await expect(dlg).toContainText('Auszug 3/2026: 2 von 3 Zeilen zugeordnet');
   expect(gesendet.at(-1)).toMatchObject({ url: 'ablegen', body: { konto: '1200', auszuege: [{ jahr: 2026, nummer: 3, zuordnung: [{ pos: 1, internenr: ['11'] }, { pos: 2, internenr: ['12'] }] }] } });
   await expect(dlg).toContainText('Auszug 1, 2/2026 fehlen noch');
+  // je Konto ein eigener Abschnitt mit seinen Hinweisen
+  await expect(dlg.locator('.fi-n__auszugkonto')).toHaveCount(2);
+  await expect(dlg.locator('.fi-n__auszugkonto', { hasText: '654 Darlehen' })).not.toContainText('fehlen noch');
+  await expect(dlg.locator('.fi-n__auszugkonto', { hasText: '1200 Volksbank' })).toContainText('1 Zeile offen');
   await page.screenshot({ path: 'test-results/fi-auszug-liste.png' });
   await dlg.locator('ui5-button', { hasText: /^Passt$/ }).click();
   await expect.poll(() => gesendet.at(-1)).toMatchObject({ url: 'zuordnen', body: { pos: 3, internenr: ['13'] } });
