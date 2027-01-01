@@ -20,7 +20,7 @@ RUN node -e "const c=require('crypto'),fs=require('fs');fetch(process.argv[1]).t
 
 # ---------- Datenbank-Programme (pg_dump, pg_restore, psql) passend zur Datenbank des Stacks (postgres:16) ----------
 # Debian bookworm liefert nur Version 15; pg_dump muss mindestens so neu sein wie der Server.
-FROM postgres:16-bookworm AS pgclient
+FROM postgres:19-bookworm AS pgclient
 
 # ---------- Laufzeit ----------
 FROM node:22-bookworm-slim
