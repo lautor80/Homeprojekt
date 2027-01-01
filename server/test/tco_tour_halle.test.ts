@@ -4,6 +4,7 @@
  */
 import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
+import { PDFDocument } from 'pdf-lib';
 import QRCode from 'qrcode';
 import { neuerSpieler } from '../../modules/tco/web/tennis/tour/regeln.js';
 import { berlinZeit } from '../../modules/tco/server/tour/regeln.js';
@@ -18,7 +19,7 @@ const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { tourStellen } = await import('../../modules/tco/server/tour/ablauf.js');
 const { echtesTennis } = await import('../../modules/tco/server/tour/echt.js');
-const { codeAusFoto, hallenZeiten, ueberschneidet } = await import('../../modules/tco/server/tour/halle.js');
+const { aushangPdf, codeAusFoto, hallenZeiten, ueberschneidet } = await import('../../modules/tco/server/tour/halle.js');
 
 let app: Awaited<ReturnType<typeof buildApp>>;
 function client() {
@@ -71,6 +72,8 @@ after(async () => { await app?.close(); await sql.end(); });
 test('Aushang: nur die Pflege erzeugt den Code; falsche und alte Codes gelten nicht', async () => {
   assert.equal((await anna('GET', `${T}/pflege/halle`)).status, 403);
   assert.equal((await anna('POST', `${T}/pflege/halle/code`, {})).status, 403);
+  assert.equal((await anna('GET', `${T}/pflege/halle/pdf`)).status, 403);
+  assert.equal((await admin('GET', `${T}/pflege/halle/pdf`)).status, 400, 'ohne Code kein Aushang');
   await admin('POST', `${T}/pflege/halle/code`, {});
   const alt = (await sql`select code from tco.tour_halle_code`)[0].code as string;
   await admin('POST', `${T}/pflege/halle/code`, {});
@@ -79,6 +82,20 @@ test('Aushang: nur die Pflege erzeugt den Code; falsche und alte Codes gelten ni
   assert.equal((await sql`select count(*)::int as n from tco.tour_halle_code`)[0].n, 1);
   assert.equal((await anna('GET', `${T}/halle?c=${alt}`)).status, 404);
   assert.equal((await anna('GET', `${T}/halle?c=${code}`)).status, 200);
+});
+
+test('Aushang als PDF: eine Seite A4, QR-Code mit dem gültigen Link', async () => {
+  const alt = (await sql`select value from core.settings where key = 'portal.url'`)[0]?.value ?? null;
+  await sql`insert into core.settings (key, value) values ('portal.url', ${sql.json('https://portal.example.org')}) on conflict (key) do update set value = excluded.value`;
+  try {
+    const pdf = await aushangPdf();
+    const d = await PDFDocument.load(pdf);
+    assert.equal(d.getPageCount(), 1);
+    assert.deepEqual([Math.round(d.getPage(0).getWidth()), Math.round(d.getPage(0).getHeight())], [595, 842]);
+    assert.ok(pdf.length > 300_000, 'das Bild ist enthalten');
+  } finally {
+    if (alt === null) await sql`delete from core.settings where key = 'portal.url'`; else await sql`update core.settings set value = ${sql.json(alt)} where key = 'portal.url'`;
+  }
 });
 
 test('Code aus dem Foto des Aushangs; fremde QR-Codes werden abgelehnt', async () => {

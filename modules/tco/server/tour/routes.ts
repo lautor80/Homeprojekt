@@ -7,7 +7,7 @@ import { ALLE_WERTE, COACH_IDS, ECHT_WOCHE, FORDERUNG, coachesFrei, trainingWoch
 import { anstossen, einfrieren, kraftAm, planVorSpiel, planWechseln, uhr } from './ablauf.js';
 import { echtLesen } from './echt.js';
 import { ablehnen, absagen, annehmen, fordern, forderungStand, forderungenLesen, forderungenPflege, forderungenWerten, zurueckziehen } from './forderung.js';
-import { aushangLesen, codeAusFoto, codeNeu, scanBestaetigen, scanLesen } from './halle.js';
+import { aushangLesen, aushangPdf, codeAusFoto, codeNeu, scanBestaetigen, scanLesen } from './halle.js';
 import { annahmeMelden } from './melden.js';
 import { profilLesen, vorbereitungLesen, type Vorbereitung } from './profil.js';
 import { kurven, rangliste } from './rangliste.js';
@@ -28,7 +28,7 @@ import {
  *                      Forderungsspiele (forderung.ts): GET /tour/forderungen, POST /tour/forderung, POST /tour/forderung/:id/(annehmen|ablehnen),
  *                      DELETE /tour/forderung/:id (zurückziehen)
  *                      QR-Code in der Halle (halle.ts): GET und POST /tour/halle, POST /tour/halle/foto
- *  - tco.tour:pflege – GET /tour/pflege/halle, POST /tour/pflege/halle/code (Aushang, neuer Code), GET /tour/pflege/spieler, PUT /tour/pflege/name (Vorstand: Namen ändern),
+ *  - tco.tour:pflege – GET /tour/pflege/halle, GET /tour/pflege/halle/pdf, POST /tour/pflege/halle/code (Aushang, neuer Code), GET /tour/pflege/spieler, PUT /tour/pflege/name (Vorstand: Namen ändern),
  *                      GET /tour/pflege/forderungen, POST /tour/pflege/forderung/:id/absagen
  * Keine Route nimmt für das eigene Spiel eine Adressnummer entgegen: Der Tour-Spieler hängt am Mitglied des Benutzers.
  */
@@ -292,6 +292,7 @@ export async function tourRoutes(app: FastifyInstance) {
 
   // ---------- Pflege durch den Vorstand ----------
   app.get('/tour/pflege/halle', pflege, async () => aushangLesen());
+  app.get('/tour/pflege/halle/pdf', pflege, async (_req, reply) => reply.type('application/pdf').header('content-disposition', 'inline; filename="Aushang_Club-Tour.pdf"').send(await aushangPdf()));
   app.post('/tour/pflege/halle/code', pflege, async (req) => {
     await trans((tx) => codeNeu(tx, req.user?.displayName || req.user?.username || 'unbekannt'));
     return aushangLesen();

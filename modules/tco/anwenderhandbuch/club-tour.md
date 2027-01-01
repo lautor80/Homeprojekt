@@ -366,11 +366,13 @@ Tassen sind Sammelstücke. Du bekommst sie nur, wenn du ein Turnier gewinnst. Ka
 - **Danach:** Der neue Name steht sofort im Tableau und in der Rangliste. Werte, Punkte und Ergebnisse bleiben, wie sie sind.
 - **Forderungen:** Unter der Tabelle steht die Karte **Forderungen** mit den laufenden Forderungen und denen der letzten vier Wochen. Mit **Absagen** nimmst du eine Forderung zurück, solange das Spiel nicht begonnen hat. Das kostet niemanden etwas.
 
-### Aushang mit dem QR-Code drucken (Vorstand)
+### Aushang mit dem QR-Code drucken oder verschicken (Vorstand)
 
-![Reiter Pflege, Karte „QR-Code für die Halle“: Vorschau des Aushangs, darunter Aushang drucken und Neuer Code (Testdaten)](bilder/club-tour-halle-aushang.png)
+![Reiter Pflege, Karte „QR-Code für die Halle“: Vorschau des Aushangs, darunter Drucken oder verschicken und Neuer Code (Testdaten)](bilder/club-tour-halle-aushang.png)
 
-- **So geht es:** Reiter **Pflege**, Karte **QR-Code für die Halle**. Beim ersten Mal **QR-Code erzeugen**, dann **Aushang drucken**: A4, Hochformat, in Farbe. Häng das Blatt gut sichtbar in die Halle.
+- **So geht es:** Reiter **Pflege**, Karte **QR-Code für die Halle**. Beim ersten Mal **QR-Code erzeugen**, dann **Drucken oder verschicken**. Der Aushang öffnet sich als PDF (A4, Hochformat, in Farbe). Häng das Blatt gut sichtbar in die Halle.
+- **Am PC:** **Drucken** oder **Herunterladen**.
+- **Am Handy:** **Teilen** öffnet das Menü deines Handys. Dort findest du Drucken, Mail und WhatsApp.
 - **Neuer Code:** Wurde der Code weitergegeben, vergibst du mit **Neuer Code** einen anderen. Der alte Aushang gilt dann nicht mehr. Drucke ihn neu und tausche ihn aus.
 - **Gut zu wissen:** Der QR-Code beweist nicht, dass jemand gespielt hat. Er ist ein Hinweis, mehr braucht das Spiel nicht.
 

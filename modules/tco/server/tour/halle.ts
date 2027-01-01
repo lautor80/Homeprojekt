@@ -1,6 +1,10 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
 import QRCode from 'qrcode';
+import { APP_ROOT } from '../../../../server/src/config.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { portalUrl } from '../../../../server/src/kennwort.js';
+import { Pdf } from '../../../../server/src/lib/pdfdoc.js';
 import { qrLesen } from '../../../../server/src/lib/qr-lesen.js';
 import { ECHT_WOCHE, montag } from '../../web/tennis/tour/regeln.js';
 import { belegungLesen, hhmm, plaetzeLesen } from '../platz/logik.js';
@@ -41,6 +45,16 @@ export async function aushangLesen(db: Db = DB) {
     portal_fehlt: !portal, seit: c?.seit ?? null, von: c?.von ?? null, link,
     qr: link ? `data:image/svg+xml;base64,${Buffer.from(await QRCode.toString(link, { type: 'svg', errorCorrectionLevel: 'M', margin: 0 })).toString('base64')}` : null,
   };
+}
+/** Aushang als PDF (A4, randlos): fertiges Bild, darüber der gültige QR-Code; Platz wie in scripts/club-tour-aushang/aushang.cjs */
+export async function aushangPdf(db: Db = DB): Promise<Buffer> {
+  const { link } = await aushangLesen(db);
+  if (!link) throw new BusinessError('Es gibt noch keinen QR-Code. Bitte erzeuge ihn zuerst.');
+  const p = new Pdf({ title: 'Aushang Club-Tour', lang: 'de-DE' });
+  p.newPage();
+  p.image(await readFile(path.join(APP_ROOT, 'modules', 'tco', 'server', 'assets', 'aushang-club-tour.jpg')), 0, 0, 210, 297);
+  p.qr(link, 20, 98, 68);
+  return p.render();
 }
 /** neuer Code – der bisherige Aushang gilt damit nicht mehr */
 export async function codeNeu(tx: Db, wer: string): Promise<void> {

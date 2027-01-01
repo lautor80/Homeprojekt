@@ -107,7 +107,7 @@ und gilt nur noch, wenn `Tennis` ohne `eingebettet` läuft (dafür gibt es keine
 | `modules/tco/server/tour/ablauf.ts` | Turniere anlegen, Kraft erholen, auslosen, Spiele einfrieren und rechnen, Sieger weitertragen, Punkte; Taktikwechsel (`planWechseln`); `lauf()` und `anstossen()` |
 | `modules/tco/server/tour/echt.ts` | echtes Tennis: Quellen lesen, zuordnen, gutschreiben (`echtesTennis`), Liste für „Mein Spieler“ (`echtLesen`) |
 | `modules/tco/server/tour/halle.ts` | QR-Code in der Halle: Code, Aushang, offene Hallenzeiten, Bestätigung |
-| `modules/tco/web/tennis/tour/HalleScan.tsx`, `HalleAushang.tsx` | Seite nach dem Scannen und Foto-Knopf; Karte „QR-Code für die Halle“ im Reiter Pflege mit Druck |
+| `modules/tco/web/tennis/tour/HalleScan.tsx`, `HalleAushang.tsx` | Seite nach dem Scannen und Foto-Knopf; Karte „QR-Code für die Halle“ im Reiter Pflege (Vorschau, PDF öffnen, neuer Code) |
 | `modules/tco/server/tour/rangliste.ts` | Rangliste und Platz der Vorwoche, Zahl der Tassen (Turniersiege insgesamt) |
 | `modules/tco/server/tour/sicht.ts` | was die Oberfläche sieht: `TurnierKurz`, `SpielKurz`, Spiel zum Zuschauen (mit der 30-Minuten-Regel) |
 | `modules/tco/server/tour/profil.ts` | Gegnerprofil und direkter Vergleich (`profilLesen`) |
@@ -240,9 +240,11 @@ Abo-Inhaber gilt nicht von selbst als Teilnehmer.
 | Datenschutz | Die Seite nennt nur Art und Uhrzeit, nie Namen anderer |
 | Installierte App | Die Kamera öffnet den Browser; in der App liest `POST /tour/halle/foto` den Code aus einem Foto (`qrLesen`) |
 
-**Aushang:** Das Blatt ist ein fertiges Bild ohne Code (`web/public/tennis/aushang/club-tour-halle.webp`), gezeichnet mit
-`scripts/club-tour-aushang/aushang.cjs`. `HalleAushang.tsx` legt den gültigen QR-Code darüber und druckt A4. Die Lage des Codes steht in
-beiden Dateien und muss gleich sein.
+**Aushang:** Das Blatt ist ein fertiges Bild ohne Code, gezeichnet mit `scripts/club-tour-aushang/aushang.cjs`: als WebP für die Vorschau
+(`web/public/tennis/aushang/club-tour-halle.webp`) und als JPEG für das PDF (`modules/tco/server/assets/aushang-club-tour.jpg`).
+`aushangPdf` in `halle.ts` legt den gültigen QR-Code darüber und liefert ein PDF (A4). Die Oberfläche öffnet es im `PdfDialog` mit Drucken,
+Teilen und Herunterladen, damit es auch am Handy und in der installierten App geht. Die Lage des Codes steht im Skript, in `halle.ts` und in
+`HalleAushang.tsx` und muss gleich sein.
 
 ## Forderungsspiele
 
@@ -454,6 +456,7 @@ Präfix `/api/m/tco/tour`, Recht `tco.tour:edit` (Pflege: `tco.tour:pflege`). Fa
 | `GET /tour/halle?c=` | nach dem Scannen: `{ spieler, zeiten: { id, platz, von, bis, art }[], tag, woche, hoechstens, bestaetigt }`; 404 bei ungültigem Code |
 | `POST /tour/halle` `{ code, zeit }` | bestätigen. Antwort `{ woche, hoechstens }`; 400 bei jeder verletzten Grenze |
 | `POST /tour/halle/foto` | Foto des Aushangs (höchstens 8 MB), liefert den Code |
+| `GET /tour/pflege/halle/pdf` | Pflege: Aushang als PDF (A4) mit dem gültigen Code; 400 ohne Code |
 | `GET /tour/pflege/halle` | Pflege: Aushang `{ portal_fehlt, seit, von, link, qr }` |
 | `POST /tour/pflege/halle/code` | Pflege: neuen Code vergeben |
 | `GET /tour/pflege/forderungen` | Pflege: `{ id, von, an, status, angelegt, termin, absagbar }[]` |

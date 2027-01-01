@@ -1,7 +1,7 @@
 // Aushang „Club-Tour in der Halle“ (A4, 300 dpi) als fertiges Bild OHNE QR-Code zeichnen:
-//   node scripts/club-tour-aushang/aushang.cjs   → web/public/tennis/aushang/club-tour-halle.webp
+//   node scripts/club-tour-aushang/aushang.cjs   → web/public/tennis/aushang/club-tour-halle.webp (Vorschau) und modules/tco/server/assets/aushang-club-tour.jpg (PDF)
 // Von Hand, nicht in der CI; braucht Playwright mit Chromium und die Schriften Inter und Inter Display.
-// Den gültigen QR-Code legt das Portal beim Drucken auf die weiße Karte (modules/tco/web/tennis/tour/HalleAushang.tsx).
+// Den gültigen QR-Code legt das Portal auf die weiße Karte: in der Vorschau modules/tco/web/tennis/tour/HalleAushang.tsx, im PDF modules/tco/server/tour/halle.ts.
 // Platz des QR-Codes dort wie hier: links 20 mm, oben 98 mm, Breite 68 mm.
 const fs = require('node:fs');
 const path = require('node:path');
@@ -40,15 +40,17 @@ const html = `<!doctype html><html lang="de"><meta charset="utf-8"><style>${css}
   const p = await b.newPage({ viewport: { width: 794, height: 1123 }, deviceScaleFactor: 3.125 });
   await p.setContent(html, { waitUntil: 'load' });
   const png = (await p.screenshot()).toString('base64');
-  // WebP schreibt der Browser selbst – so braucht das Repo kein Bildpaket
-  const webp = await p.evaluate(async (d) => {
+  // WebP und JPEG schreibt der Browser selbst – so braucht das Repo kein Bildpaket
+  const bild = (art, guete) => p.evaluate(async ([d, art, guete]) => {
     const i = new Image(); i.src = `data:image/png;base64,${d}`; await i.decode();
     const c = document.createElement('canvas'); c.width = i.width; c.height = i.height; c.getContext('2d').drawImage(i, 0, 0);
-    return c.toDataURL('image/webp', 0.9).split(',')[1];
-  }, png);
-  const ziel = path.join(R, 'web/public/tennis/aushang/club-tour-halle.webp');
-  fs.mkdirSync(path.dirname(ziel), { recursive: true });
-  fs.writeFileSync(ziel, Buffer.from(webp, 'base64'));
+    return c.toDataURL(art, guete).split(',')[1];
+  }, [png, art, guete]);
+  for (const [datei, art, guete] of [['web/public/tennis/aushang/club-tour-halle.webp', 'image/webp', 0.9], ['modules/tco/server/assets/aushang-club-tour.jpg', 'image/jpeg', 0.88]]) {
+    const ziel = path.join(R, datei);
+    fs.mkdirSync(path.dirname(ziel), { recursive: true });
+    fs.writeFileSync(ziel, Buffer.from(await bild(art, guete), 'base64'));
+    console.log(ziel, Math.round(fs.statSync(ziel).size / 1024), 'KB');
+  }
   await b.close();
-  console.log(ziel, Math.round(fs.statSync(ziel).size / 1024), 'KB');
 })().catch((e) => { console.error(e); process.exit(1); });
