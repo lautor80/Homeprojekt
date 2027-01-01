@@ -25,7 +25,7 @@ export interface Ergebnis {
 }
 /** offen: bis Monatsende fällige, noch nicht bezahlte Rechnungen (#28) – nur für vergangene/laufende Monate */
 export interface Verlauf { jahr: number; monat: number; einnahmen: number; ausgaben: number; bestand: number; zukunft: boolean; offen: number }
-/** ausblick: die nächsten Monate nach heute; erwartet = heutiger Kontostand + bis dahin fällige Rechnungen */
+/** ausblick: die nächsten Monate nach heute; erwartet = heutiger Kontostand + bis dahin fällige Rechnungen − eigene offene Rechnungen */
 export interface Monatsverlauf { verlauf: Verlauf[]; anfangsbestand: number; ausblick: (AusblickMonat & { erwartet: number })[] }
 export interface Liquiditaet {
   jahr: number; monat: number; geld: number; forderung: number; ford_stand: string | null; kredit: number; liquiditaet: number;
@@ -148,7 +148,7 @@ export async function monatsverlauf(db: Db, jahre: number[], konten: string[] = 
     }
   }
   const jetzt = verlauf.filter((v) => !v.zukunft).at(-1)?.bestand ?? 0;
-  return { verlauf, anfangsbestand, ausblick: offen.ausblick.map((a) => ({ ...a, erwartet: runden(jetzt + a.offen) })) };
+  return { verlauf, anfangsbestand, ausblick: offen.ausblick.map((a) => ({ ...a, erwartet: runden(jetzt + a.offen - a.abgang) })) };
 }
 
 /** Offene Forderungen Clubhaus zum Monat – jüngster Stand der Forderungsliste <= Jahr/Monat, Einzahlungen nach heutigem Stand in FI */

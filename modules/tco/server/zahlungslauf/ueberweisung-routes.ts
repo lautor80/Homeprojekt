@@ -16,6 +16,7 @@ import { dateiPruefen, dekodieren, FOLGEAKTION_VEREIN, hochladen, uploadDokument
 import { qualifizierungStarten } from '../upload/qualifizierung.js';
 import { belegdateiPruefen, belegVorschlag } from './beleg-lesen.js';
 import { konfigLesen, laufAnlegen, type Wer } from './logik.js';
+import { entscheiden, rechnungDetail, inListe, offeneRechnungenLesen, auffrischenWennMoeglich } from './offene-rechnungen.js';
 import { rechnungMitKi } from './rechnung-ki.js';
 import {
   belegNachtragen, hinweiseLesen, neueUeberweisungPruefen, ohneBelegSpeichern, vereinsDokument, vereinsRechnungen, vereinsRechnungLesen, vereinsRechnungPruefen,
@@ -36,11 +37,11 @@ const bestaetigt = z.array(z.string().max(500)).max(20).default([]);
 const ausfuehrung = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Datum im Format JJJJ-MM-TT').nullish().transform((x) => x || null);
 
 /** Konten des Vereins: nie Empfänger einer Lieferantenrechnung */
-async function eigeneKonten(v: Verein): Promise<string[]> {
+export async function eigeneKonten(v: Verein): Promise<string[]> {
   return [v.iban as string | null, ...(await DB`select iban from tco.fibankiban`).map((r) => r.iban as string)].filter((x): x is string => !!x);
 }
 
-const sichtbarAus = (req: FastifyRequest, v: Verein): Sichtbar => async (id) => !!await dokumentPruefen(suchZugang(v), await sichtbarFuer(req), id);
+const sichtbarAus = (req: FastifyRequest, v: Verein): Sichtbar => async (id) => await inListe(DB, id) || !!await dokumentPruefen(suchZugang(v), await sichtbarFuer(req), id);
 
 export function ueberweisungRoutes(app: FastifyInstance, p: { display: string; edit: string }, werAus: (req: FastifyRequest) => Wer) {
   const lesen = { preHandler: requireAuth(p.display) };
@@ -71,6 +72,32 @@ export function ueberweisungRoutes(app: FastifyInstance, p: { display: string; e
     const klar = bankSchutz(req).klar;
     const l = await vereinsRechnungen(await vereinLesen(), DB);
     return { rechnungen: l.map((r) => ({ ...r, daten: klar ? r.daten : null })) };
+  });
+
+  // ---------------------------------------------------------------- Offene Rechnungen
+  /** alle Eingangsrechnungen mit Zahlungsart; frischt vorher den Lesestand aus Paperless auf */
+  app.get('/zahlungslauf/offene-rechnungen', lesen, async (req) => {
+    const v = await vereinLesen();
+    let hinweis: string | null = null;
+    const stand = await auffrischenWennMoeglich(v, DB, await eigeneKonten(v)).catch((e) => {
+      req.log.warn({ err: e }, 'Offene Rechnungen nicht aufgefrischt');
+      hinweis = `Paperless antwortet nicht, die Liste zeigt den letzten Stand: ${(e as Error).message}`;
+      return null;
+    });
+    const { rechnungen, fehler } = await offeneRechnungenLesen(v, DB);
+    return { rechnungen, ausgeblendet: stand?.ausgeblendet ?? null, hinweis: hinweis ?? fehler };
+  });
+
+  app.get('/zahlungslauf/offene-rechnungen/:id', lesen, async (req) => rechnungDetail(DB, idP.parse(req.params).id));
+
+  app.post('/zahlungslauf/offene-rechnungen/:id', bearbeiten, async (req) => {
+    const { id } = idP.parse(req.params);
+    const b = z.object({
+      weg: z.enum(['LASTSCHRIFT', 'UEBERWEISUNG', 'NICHTS', 'BEZAHLT', 'OFFEN']), betrag: z.number().min(0.01, 'Bitte einen Betrag größer 0 angeben').max(1_000_000).nullish().transform((x) => x ?? null),
+      termin: ausfuehrung, grund: z.string().trim().max(500).nullish().transform((x) => x || null), merken: z.boolean().default(false),
+    }).parse(req.body);
+    const v = await paperlessNoetig();
+    return { text: await change(req, (tx) => entscheiden(v, tx, id, b, werAus(req)), { action: 'RECHNUNG_ZAHLWEG', reason: String(id) }) };
   });
 
   /** Zahlungsdaten zu einem Beleg: geprüft gespeichert oder als Vorschlag aus dem Beleg */

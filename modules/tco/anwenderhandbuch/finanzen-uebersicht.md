@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 50
 apps: /tco/finanz, /tco/forecast
 fuer: Kassenwart, Vorstand
-stand: 2026-12-31
+stand: 2027-01-01
 ---
 Zwei Auswertungen für den Überblick: **Einnahmen und Ausgaben** zeigt, wie der Verein finanziell steht – im Jahr, je Monat, je Konto und je Profit-Center. Der **Beitragsforecast** rechnet aus den laufenden Verträgen hoch, was an Beiträgen hereinkommt.
 
@@ -26,7 +26,7 @@ Die Seite ist von oben nach unten aufgebaut:
 | Hinweis zum Gewinn | Gewinn gegen die Veränderung von Konten, Kasse und Darlehen: grün **stimmt**, sonst der Saldo. Der Link öffnet die Aufstellung je Konto im [Jahresabschluss](kapitel:tco-abschluss-kassenpruefung) |
 | **Kontostände Geldkonten** | jedes Geldkonto mit Stand und Datum der letzten Buchung, dazu die Liquidität: Kontostand inklusive fälliger, nicht bezahlter Rechnungen aus Halle, Verzehr und Beitragsläufen. Noch nicht fällige Rechnungen stehen mit Datum darunter |
 | **Verlauf** | Säulen Einnahmen und Ausgaben je Monat |
-| **Monatsverlauf Geldkonten** | Linien je Geldkonto; wähle **Jahre** und **Geldkonten** zum Vergleich. Der blasse **Ausblick** zeigt die nächsten zwei Monate mit den Rechnungen, die dann fällig werden |
+| **Monatsverlauf Geldkonten** | Linien je Geldkonto; wähle **Jahre** und **Geldkonten** zum Vergleich. Der blasse **Ausblick** zeigt die nächsten zwei Monate mit den Rechnungen des Vereins, die dann fällig werden, abzüglich der eigenen [offenen Rechnungen](kapitel:tco-zahlungslauf), für die der Zahlungsweg gewählt ist |
 | **Vorschau** | Schätzung für die nächsten zwölf Monate aus dem Durchschnitt der letzten beiden Jahre, mit Kontostand und Spanne (siehe unten) |
 | **Einnahmen und Ausgaben je Monat** | Tabelle mit Monat, Einnahmen, Ausgaben, Ergebnis und kumuliert; unten die Gesamtzeile |
 | **Einnahmen und Ausgaben je Geschäftsjahr** | dieselben Werte über die letzten Jahre |

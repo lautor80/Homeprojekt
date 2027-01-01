@@ -81,6 +81,45 @@ export const lastschriftImText = (text: string): boolean =>
 export const schonBezahltImText = (text: string): boolean =>
   /\b(?:Betrag\s+(?:dankend\s+)?erhalten|bereits\s+(?:bezahlt|beglichen)|bar\s+bezahlt|bezahlt\s+(?:mit|per|über|am)|Zahlungsart\s*:?\s*(?:PayPal|Kreditkarte|EC-?Karte|Girocard|Bar\b|Vorkasse))/i.test(text);
 
+const MONATE = ['januar', 'februar', 'märz', 'april', 'mai', 'juni', 'juli', 'august', 'september', 'oktober', 'november', 'dezember'];
+const DATUM_IM_TEXT = new RegExp(`(?<!\\d)(\\d{1,2})\\.\\s?(?:(\\d{1,2})\\.\\s?(\\d{4}|\\d{2})(?!\\d)|(${MONATE.join('|')})\\s+(\\d{4}))`, 'gi');
+function datenImText(text: string): { pos: number; ende: number; iso: string }[] {
+  return [...text.matchAll(DATUM_IM_TEXT)].flatMap((m) => {
+    const monat = m[2] ? Number(m[2]) : MONATE.indexOf(m[4].toLowerCase()) + 1;
+    const j = m[3] ?? m[5];
+    const d = new Date(Date.UTC(Number(j.length === 2 ? `20${j}` : j), monat - 1, Number(m[1])));
+    return d.getUTCMonth() === monat - 1 && d.getUTCDate() === Number(m[1]) ? [{ pos: m.index, ende: m.index + m[0].length, iso: d.toISOString().slice(0, 10) }] : [];
+  });
+}
+
+/**
+ * Abbuchungs- bzw. Fälligkeitstag: das Datum, das im selben Satz am nächsten bei „abgebucht“, „fällig“, „zahlbar bis“ steht.
+ * Nur Tage ab dem Rechnungsdatum (höchstens 400 Tage danach); nennt der Beleg mehrere verschiedene, gilt der früheste.
+ */
+export function terminImText(text: string, rechnungsdatum: string | null, lastschrift: boolean): string | null {
+  const wort = lastschrift ? /abgebucht|abbuch|eingezogen|einziehen|einzug|fällig|buchen\s+wir|ziehen\s+wir/gi : /fällig|zahlbar|zahlungsziel|überweis|zu\s+zahlen|zahlung\s+bis/gi;
+  const von = rechnungsdatum ?? '2000-01-01';
+  const bis = rechnungsdatum ? new Date(Date.parse(`${rechnungsdatum}T12:00:00Z`) + 400 * 86_400_000).toISOString().slice(0, 10) : '2100-01-01';
+  const funde: string[] = [];
+  // Satzende: Punkt vor Leerraum und Großbuchstabe (nicht der Punkt im Datum) oder Leerzeile; ein einfacher Umbruch trennt nicht
+  for (const satz of text.split(/(?<=(?:[^\d\s]{2}|\d{4})[.!?])\s+(?=[A-ZÄÖÜ])|\n\s*\n/)) {
+    const daten = datenImText(satz).filter((d) => d.iso >= von && d.iso <= bis && !/(?:vom|rechnungsdatum|datum)\s*:?\s*$/i.test(satz.slice(0, d.pos)));
+    if (!daten.length) continue;
+    let best: { iso: string; abstand: number } | null = null;
+    for (const m of satz.matchAll(wort)) {
+      for (const d of daten) {
+        const abstand = d.pos >= m.index ? d.pos - m.index : m.index - d.ende;
+        if (abstand <= 120 && (!best || abstand < best.abstand)) best = { iso: d.iso, abstand };
+      }
+    }
+    if (best) funde.push(best.iso);
+  }
+  return funde.sort()[0] ?? null;
+}
+
+/** der Beleg bittet ausdrücklich um eine Überweisung */
+export const ueberweisungImText = (text: string): boolean => /(?:überweis\w*|zahlbar\s+(?:bis|innerhalb|binnen|sofort)|auf\s+(?:unser|das\s+(?:unten|angegebene|genannte))\w*\s+[^.\n]{0,40}konto)/i.test(text);
+
 export interface Gelesen {
   iban: string | null; ibans: string[]; bic: string | null; rechnungsnr: string | null; empfaenger: string | null; betrag: number | null;
   lastschrift: boolean; bezahlt: boolean;

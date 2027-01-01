@@ -376,7 +376,7 @@ function Monatsverlauf({ jahr, auswahl, klein }: { jahr: number; auswahl: Auswah
       {punkte.length ? <VerlaufDiagramm punkte={punkte} schmal={klein}
                                            zurFolie={{ titel: `Monatsverlauf Geldkonten ${[...jahre].sort((a, b) => a - b).join(', ')}`, quelle: Q }} /> : <div className="portal-empty">Bitte mindestens ein Jahr wählen.</div>}
       <div className="portal-muted portal-small" style={{ marginTop: '0.5rem' }}>
-        Einnahmen und Ausgaben werden über das Gegenkonto den gewählten Geldkonten zugeordnet; der Kontostand ist der Stand der gewählten Geldkonten zum Monatsende. Zukünftige Monate sind blass dargestellt. Der Ausblick zeigt den heutigen Kontostand und die Rechnungen, die bis dahin fällig werden.
+        Einnahmen und Ausgaben werden über das Gegenkonto den gewählten Geldkonten zugeordnet; der Kontostand ist der Stand der gewählten Geldkonten zum Monatsende. Zukünftige Monate sind blass dargestellt. Der Ausblick zeigt den heutigen Kontostand, dazu die Rechnungen des Vereins, die bis dahin fällig werden, abzüglich der eigenen offenen Rechnungen aus dem Zahlungslauf.
       </div>
     </Section>
   );

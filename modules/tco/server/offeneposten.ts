@@ -15,6 +15,7 @@
  */
 import type { Db } from './verein.js';
 import { runden } from './format.js';
+import { abgaenge } from './zahlungslauf/rechnung-stand.js';
 import { faelligkeit } from './mahnung/logik.js';
 
 export interface OffeneRechnungen { halle: number; verzehr: number; beitraege: number; summe: number; anzahl: number;
@@ -22,7 +23,7 @@ export interface OffeneRechnungen { halle: number; verzehr: number; beitraege: n
   faellig: number; spaeter: number; termine: { faellig: string; betrag: number }[];
 }
 /** Monat nach heute; offen = bis zu seinem Ende fällig (aufgelaufen, heutiger Zahlungsstand) */
-export interface AusblickMonat { jahr: number; monat: number; offen: number }
+export interface AusblickMonat { jahr: number; monat: number; offen: number; /** bis dahin fällige eigene Zahlungen: Merkposten und Überweisungen aus „Offene Rechnungen“ */ abgang: number }
 interface Posten {
   quelle: 'halle' | 'verzehr' | 'beitraege'; faellig: string | null; ab: string | null; bis: string | null; betrag: number; offenJetzt: boolean;
 }
@@ -100,10 +101,13 @@ export async function faelligeJeMonat(db: Db, jahre: number[], heute: string): P
     (`${jahr}-${String(monat).padStart(2, '0')}` > heute.slice(0, 7) ? 0 : summieren(posten, monatsende(jahr, monat, heute), letzterTag(jahr, monat)).faellig);
   const ausblick: AusblickMonat[] = [];
   let jahr = Number(heute.slice(0, 4)), monat = Number(heute.slice(5, 7));
-  const letzte = summieren(posten, heute).termine.at(-1)?.faellig ?? '';
-  while (jahre.includes(Number(heute.slice(0, 4))) && ausblick.length < 12 && (ausblick.length < AUSBLICK_MONATE || letzterTag(jahr, monat) < letzte)) {
+  if (!jahre.includes(jahr)) return { faellig, ausblick };
+  const ab = await abgaenge(db);
+  const letzte = [summieren(posten, heute).termine.at(-1)?.faellig ?? '', ...ab.map((x) => x.termin)].sort().at(-1)!;
+  while (ausblick.length < 12 && (ausblick.length < AUSBLICK_MONATE || letzterTag(jahr, monat) < letzte)) {
     if (++monat > 12) { monat = 1; jahr++; }
-    ausblick.push({ jahr, monat, offen: summieren(posten, heute, letzterTag(jahr, monat)).faellig });
+    ausblick.push({ jahr, monat, offen: summieren(posten, heute, letzterTag(jahr, monat)).faellig,
+      abgang: runden(ab.filter((x) => x.termin <= letzterTag(jahr, monat)).reduce((s, x) => s + x.betrag, 0)) });
   }
   return { faellig, ausblick };
 }

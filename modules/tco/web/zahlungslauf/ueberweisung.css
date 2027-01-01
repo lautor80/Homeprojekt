@@ -21,3 +21,11 @@
   /* zuerst die Angaben, der Beleg zum Vergleichen darunter */
   .zl-ueb__beleg { position: static; order: 1; }
 }
+/* Offene Rechnungen */
+.zl-or__summen { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); gap: 0.5rem; margin-bottom: 0.75rem; }
+.zl-or__summen > div { display: flex; flex-direction: column; border: 1px solid var(--sapList_BorderColor); border-radius: var(--sapElement_BorderCornerRadius); padding: 0.5rem 0.75rem; background: var(--sapTile_Background); min-width: 0; }
+.zl-or__summen small, .zl-or__zelle small { color: var(--sapContent_LabelColor); }
+.zl-or__summen b { font-size: 1.15rem; white-space: nowrap; }
+.zl-or__zelle { display: flex; flex-direction: column; min-width: 0; }
+.zl-or__zelle > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zl-or__wege { width: 100%; }

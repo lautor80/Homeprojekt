@@ -15,7 +15,7 @@ export type VrTeil = { [K in keyof VrDaten]: VrDaten[K] | null };
 /** W = muss vor dem Übernehmen ausdrücklich bestätigt werden, I = nur zur Kenntnis; `neu`: hängt an den Eingaben und wird beim Speichern neu geprüft */
 export interface VrHinweis { schwere: 'W' | 'I'; text: string; neu?: true }
 export type VrQuelle = 'GEPRUEFT' | 'ERECHNUNG' | 'QR' | 'TEXT' | 'KI';
-export interface Vorschlag { quelle: VrQuelle; daten: VrTeil; ibans: string[]; hinweise: VrHinweis[] }
+export interface Vorschlag { quelle: VrQuelle; daten: VrTeil; ibans: string[]; hinweise: VrHinweis[]; /** Fälligkeit laut E-Rechnung bzw. KI */ faellig?: string | null; /** Zahlungsart laut KI */ weg?: 'LASTSCHRIFT' | 'UEBERWEISUNG' | 'NICHTS' | null }
 
 export const textHinweise = (g: { lastschrift: boolean; bezahlt: boolean }): VrHinweis[] => [
   ...(g.lastschrift ? [{ schwere: 'W' as const, text: 'Laut Beleg bucht der Lieferant den Betrag selbst ab (Lastschrift). Eine Überweisung wäre dann doppelt.' }] : []),
@@ -77,7 +77,7 @@ export async function belegVorschlag(
   }
   if (daten.betrag === null) hinweise.push({ schwere: 'I', text: 'Der Betrag wurde nicht erkannt. Bitte vom Beleg übernehmen.' });
   hinweise.push(...textHinweise(g));
-  return { quelle, ibans, daten: kuerzen(daten), hinweise };
+  return { quelle, ibans, daten: kuerzen(daten), hinweise, faellig: er?.faellig ?? null };
 }
 
 export const kuerzen = (d: VrTeil): VrTeil => ({ ...d, empfaenger: d.empfaenger ? condense(d.empfaenger).slice(0, 70) : null, zweck: d.zweck ? condense(d.zweck).slice(0, 140) : null });

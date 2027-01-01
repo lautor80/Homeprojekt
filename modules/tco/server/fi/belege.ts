@@ -29,8 +29,8 @@ export async function belegAus(v: Verein, d: Record<string, any>): Promise<Offen
   };
 }
 
-/** Nicht zugeordnete Belege: Typen aus den Einstellungen, Speicherpfad Buchhaltung, Feld „SAP“ leer */
-export async function offeneBelege(v: Verein): Promise<OffenerBeleg[]> {
+/** Nicht zugeordnete Belege als Paperless-Dokumente (mit Text): Typen aus den Einstellungen, Speicherpfad Buchhaltung, Feld „SAP“ leer */
+export async function offeneDokumente(v: Verein): Promise<Record<string, any>[]> {
   const pl = paperless(v);
   const feld = await pl.feld(v.fi_feld_sap);
   if (!feld) throw new Error(`Custom Field „${v.fi_feld_sap}“ fehlt in Paperless`);
@@ -42,9 +42,12 @@ export async function offeneBelege(v: Verein): Promise<OffenerBeleg[]> {
   if (typen.length) filter.document_type__id__in = typen.join(',');
   const pfade = await pl.ids('storage_paths', liste(v.fi_beleg_pfad));
   if (pfade.length) filter.storage_path__id__in = pfade.join(',');
-  const docs = await pl.dokumenteSuchen(filter);
+  return pl.dokumenteSuchen(filter);
+}
+
+export async function offeneBelege(v: Verein): Promise<OffenerBeleg[]> {
   const out: OffenerBeleg[] = [];
-  for (const d of docs) out.push(await belegAus(v, d));
+  for (const d of await offeneDokumente(v)) out.push(await belegAus(v, d));
   return out.sort((a, b) => a.korrespondent.localeCompare(b.korrespondent) || (b.datum ?? '').localeCompare(a.datum ?? ''));
 }
 

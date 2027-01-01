@@ -4,13 +4,13 @@ teil: 5
 reihenfolge: 32
 apps: /tco/zahlungslauf
 fuer: Kassenwart, Vorstand
-stand: 2026-12-31
+stand: 2027-01-01
 ---
 Mit dem **Zahlungslauf** überweist der Verein mehrere Beträge auf einmal: die **Trainerentgelte** aus der Abrechnung Jugendtraining, **Erstattungen** an Mitglieder, die etwas ausgelegt haben, **Rechnungen** von Lieferanten und einzelne Überweisungen. Du stellst die offenen Auszahlungen zu einem Lauf zusammen. Wenn es eingestellt ist, gibt ein zweites Vorstandsmitglied ihn frei. Dann lädst du eine **SEPA-Überweisungsdatei** herunter und lädst sie im Online-Banking hoch. Mit einer TAN führst du alle Überweisungen auf einmal aus. Für eine einzelne Zahlung gibt es **Neue Überweisung**: Das Portal liest den Beleg, du vergleichst und bezahlst per QR-Code in der Banking-App.
 
 Du findest die App im Menü unter **Finanzen → Zahlungslauf**.
 
-![Zahlungslauf: offene Auszahlungen mit zwei Rechnungen zum Prüfen und Knopf „Neue Überweisung“ (Beispiel mit erfundenen Namen und Beträgen)](bilder/zahlungslauf.png)
+![Zahlungslauf: offene Auszahlungen mit einer Rechnung zum Prüfen und Knopf „Neue Überweisung“ (Beispiel mit erfundenen Namen und Beträgen)](bilder/zahlungslauf.png)
 
 ## Die Seite auf einen Blick
 
@@ -28,8 +28,7 @@ Kassenwart: als ausgeführt kennzeichnen – Zeitnachweise, Belege und E-Rechnun
 | --- | --- |
 | **Offene Auszahlungen** | alles, was noch überwiesen werden muss und in keinem Lauf steht; darunter Ausführungstag und **Zahlungslauf anlegen** |
 | **Läufe** | alle Zahlungsläufe mit Ausführungstag, Summe und Status; ein Klick öffnet den Lauf |
-| **Rechnungen** | alle Rechnungen mit der Folgeaktion *Zahlung durch Verein* und alle vorgemerkten Überweisungen, mit Status *Noch prüfen*, *Bereit*, *Bezahlt* oder *Wird nicht überwiesen* |
-| **E-Rechnungen** | alle E-Rechnungen, die der Dokumenteneingang erkannt hat, mit Status *Offen*, *Bezahlt* oder *Nicht über Zahlungslauf* |
+| **Offene Rechnungen** | alle Eingangsrechnungen aus Paperless, die noch keiner Buchung zugeordnet sind, dazu vorgemerkte Überweisungen und E-Rechnungen; je Zeile Zahlungsweg, Termin und Betrag |
 | **Pauschalen** | Stand der Übungsleiter- und Ehrenamtspauschale im laufenden Jahr für Trainer mit offenen Auszahlungen |
 
 Oben steht, welche Freigaberegel gerade gilt. Wer die Einstellungen pflegen darf, springt von dort direkt zu **Einstellungen → Finanzen → Zahlungslauf**.
@@ -38,18 +37,49 @@ Oben steht, welche Freigaberegel gerade gilt. Wer die Einstellungen pflegen darf
 
 - **Jugendtraining**: Zeitnachweise, die freigegeben und in Paperless abgelegt, aber noch nicht (vollständig) bezahlt sind. Freigegeben hat sie der Trainer selbst oder der Kassenwart stellvertretend (siehe [Abrechnung Jugendtraining](kapitel:tco-jugendtraining)).
 - **Erstattung an Einreicher**: Belege mit der Folgeaktion *Überweisung an Einreicher* und Status *Offen*, wie in den [FI-Belegen](kapitel:tco-fi-belege) unter **Überweisungen**.
-- **Zahlung durch Verein**: Rechnungen in Paperless mit der Folgeaktion *Zahlung durch Verein*, noch keiner Buchung zugeordnet und nicht *gezahlt*. Auswählen kannst du sie erst, wenn du die Zahlungsdaten geprüft hast (nächster Abschnitt). Andere Rechnungen in Paperless erscheinen hier nicht von selbst.
+- **Zahlung durch Verein**: Rechnungen in Paperless mit der Folgeaktion *Zahlung durch Verein*, noch keiner Buchung zugeordnet und nicht *gezahlt*. Auswählen kannst du sie erst, wenn du die Zahlungsdaten geprüft hast. Andere Rechnungen in Paperless stehen nur unter **Offene Rechnungen**, bis du dort **Überweisen** wählst.
 - **E-Rechnung**: Rechnungen, die als XRechnung oder ZUGFeRD per E-Mail kamen (siehe [Dokumenteneingang](kapitel:tco-dokumente)) und noch *Offen* sind. Empfänger, IBAN, Betrag und Verwendungszweck stehen in der Rechnung selbst. Gutschriften erscheinen nicht. Fehlt die Bankverbindung (z. B. bei Lastschrift), lässt sich die Zeile nicht auswählen.
 - Bei Trainerentgelten und Erstattungen kommen Empfänger und IBAN aus dem Mitgliederstamm. Ist dort ein abweichender Kontoinhaber eingetragen, steht er auf der Überweisung. Ohne IBAN lässt sich die Zeile nicht auswählen, der Hinweis sagt warum.
 
 **Status eines Laufs:** *Wartet auf Freigabe* → *Freigegeben* → *Datei erzeugt* → *Ausgeführt*. Bis zur Ausführung kann der Lauf *Storniert* werden.
+
+## Offene Rechnungen im Blick behalten
+
+Der Reiter **Offene Rechnungen** zeigt, was der Verein noch zahlen muss. Neue Rechnungen aus Paperless kommen von selbst dazu. Auf der Startseite steht dann im Arbeitsvorrat, für wie viele du den Zahlungsweg noch wählen musst.
+
+![Offene Rechnungen: oben drei Summen, darunter je Rechnung Zahlungsweg, Termin und Betrag (Beispiel mit erfundenen Daten)](bilder/zahlungslauf-offene-rechnungen.png)
+
+```ablauf
+Paperless: neue Rechnung, noch keiner Buchung zugeordnet
+Portal: Zahlungsweg, Termin und Betrag aus dem Beleg lesen und vorschlagen
+Kassenwart: entscheiden – Lastschrift, Überweisung oder nichts zu zahlen
+Portal: Lastschrift als Merkposten führen, im Finanz-Ausblick abziehen
+Kassenwart: Abbuchung im Bankimport buchen, der Beleg ist schon vorgeschlagen
+Portal: Rechnung ist erledigt
+```
+
+**Welche Belege hier stehen:** Dokumente in Paperless mit Dokumenttyp und Speicherpfad der Buchhaltung, die noch an keiner Buchung hängen. Eigene Rechnungen des Vereins (z. B. Hallenrechnungen), Gutschriften mit negativem Betrag, Erstattungen an Einreicher und Belege mit Status *gezahlt* blendet das Portal aus. Wie viele das sind, steht unter der Liste.
+
+**Woher der Vorschlag kommt:**
+
+1. **Aus dem Beleg.** Steht dort, dass abgebucht wird, schlägt das Portal *Lastschrift* vor. Bei einer E-Rechnung, einem QR-Code zum Bezahlen oder der Bitte um Überweisung ist es *Überweisung*.
+2. **Aus deiner letzten Wahl**, wenn du für den Absender **immer vorschlagen** angehakt hast.
+3. **Bitte wählen** steht da, wenn beides nichts ergibt. Widersprechen sich Beleg und gemerkte Wahl, nennt das Portal beides und du entscheidest.
+
+Ein Fragezeichen hinter dem Zahlungsweg heißt: Das ist ein Vorschlag, du hast noch nicht entschieden. Überwiesen oder gebucht wird nie von selbst.
+
+![Dialog zu einer Rechnung: links der Beleg, rechts Lastschrift mit erwartetem Betrag und Tag (Beispiel mit erfundenen Daten)](bilder/zahlungslauf-merkposten.png)
+
+**Der Tag der Abbuchung** kommt aus dem Beleg. Steht dort keiner, nimmt das Portal den Tag der Abbuchung im Vorjahr, sonst 14 Tage nach dem Rechnungsdatum. Unter dem Feld steht, woher der Tag ist.
+
+**Abbuchung fehlt** erscheint rot und auf der Startseite, wenn die Bankumsätze schon eine Woche über den erwarteten Tag hinaus gebucht sind und der Beleg noch an keiner Buchung hängt, spätestens nach 30 Tagen.
 
 ## Rechnungen durch den Verein bezahlen
 
 So kommt eine Rechnung in den Zahlungslauf:
 
 - **Beim Hochladen:** im [Dokumenten-Upload](kapitel:tco-dokumente) die Folgeaktion **Zahlung durch Verein** wählen. Den Status *Offen* setzt das Portal selbst.
-- **Rechnung liegt schon in Paperless:** **Neue Überweisung** → **Aus Paperless**. Das Portal setzt das Kennzeichen beim Speichern.
+- **Rechnung liegt schon in Paperless:** in **Offene Rechnungen** auf **Überweisen**, oder **Neue Überweisung** → **Aus Paperless**. Das Portal setzt das Kennzeichen beim Speichern.
 - **Rechnung auf Papier oder als Datei:** **Neue Überweisung** → **Foto oder Datei**. Der Beleg wird dabei in Paperless abgelegt.
 
 Hat ein Mitglied die Rechnung schon selbst bezahlt, ist es keine Zahlung durch den Verein. Dann gehört die Folgeaktion *Überweisung an Einreicher* dazu.
@@ -125,8 +155,27 @@ Die Grenzen (ab 2026: 3.300 € Übungsleiter-, 960 € Ehrenamtspauschale) steh
 - **Wer darf:** *Zahlungslauf zusammenstellen* und *Bankdaten im Klartext anzeigen*, nur mit eigener Anmeldung.
 - **Danach:** Foto und Datei liegen mit *Zahlung durch Verein* und Status *Offen* in Paperless. Die Freigaberegeln gelten wie bei jedem Lauf. Das Geld fließt erst mit deiner TAN bei der Bank.
 
+### Zahlungsweg einer Rechnung wählen
+- **So geht es:** Reiter **Offene Rechnungen** → **Entscheiden** (oder **Ändern**). Zahlungsweg wählen:
+  - **Lastschrift:** erwarteten Betrag und Tag prüfen → **Merkposten anlegen**.
+  - **Überweisung:** **Weiter zur Überweisung**. Die Zahlungsdaten sind aus dem Beleg vorbelegt.
+  - **Nichts zu zahlen:** z. B. schon einbehalten oder storniert, Grund freiwillig.
+  - Mit dem Haken **Für … immer vorschlagen** merkt sich das Portal die Wahl für den Absender. Bei *Nichts zu zahlen* gelten dessen neue Rechnungen damit gleich als erledigt.
+- **Wer darf:** *Zahlungslauf zusammenstellen*, nur mit eigener Anmeldung.
+- **Danach:** Ein Merkposten zählt im Ausblick auf den Kontostand mit und wird nicht überwiesen. **Ansehen** → **Entscheidung zurücknehmen** macht die Wahl rückgängig.
+
+### Abbuchung zum Merkposten buchen
+- **So geht es:** in den [FI-Belegen](kapitel:tco-fi-belege) die Bankumsätze einlesen. Bei der Abbuchung steht *Merkposten* mit dem Absender, der Beleg ist vorgeschlagen. Buchen wie gewohnt.
+- **Wer darf:** wer Bankumsätze buchen darf (üblich: Kassenwart).
+- **Danach:** Die Rechnung ist *Bezahlt*. Weicht der Betrag ab, steht der erwartete Betrag dabei: bitte mit dem Beleg vergleichen. Löst du die Zuordnung zur Buchung wieder, ist auch die Rechnung wieder offen.
+
+### Zahlungsweg mit KI lesen
+- **So geht es:** im Dialog zur Rechnung **Mit KI lesen**, wenn der Beleg schlecht erkannt wurde.
+- **Wer darf:** *Zahlungslauf zusammenstellen*. Der Knopf erscheint nur, wenn für das Portal ein KI-Schlüssel hinterlegt ist.
+- **Danach:** Zahlungsweg, Tag und Betrag sind ausgefüllt, gespeichert ist noch nichts. Der Beleg geht dafür an den Anbieter Anthropic, jeder Aufruf kostet etwas.
+
 ### Rechnung prüfen
-- **So geht es:** in **Offene Auszahlungen** oder im Reiter **Rechnungen** auf **Prüfen**. Angaben mit dem Beleg vergleichen, wie oben weiter.
+- **So geht es:** in **Offene Auszahlungen** auf **Prüfen** oder im Reiter **Offene Rechnungen** auf **Überweisen**. Angaben mit dem Beleg vergleichen, wie oben weiter.
 - **Wer darf:** wie bei *Neue Überweisung*.
 - **Danach:** Die Rechnung ist *Bereit* und auswählbar. Mit **Geprüft, ändern** öffnest du sie noch einmal, solange sie in keinem Lauf steht.
 
@@ -142,10 +191,10 @@ Die Grenzen (ab 2026: 3.300 € Übungsleiter-, 960 € Ehrenamtspauschale) steh
 
 ![Lauf mit einer Zahlung: QR-Code mit Empfänger, IBAN, Betrag und Verwendungszweck (Beispiel mit erfundenen Daten)](bilder/zahlungslauf-qr-code.png)
 
-### Rechnung als bezahlt oder „nicht überweisen“ kennzeichnen
-- **So geht es:** Reiter **Rechnungen**, in der Zeile **Bezahlt** (schon anders überwiesen) oder **Nicht überweisen** (z. B. Lastschrift), Grund eintragen → bestätigen. **Wieder öffnen** macht das rückgängig, danach prüfst du neu.
+### Rechnung als bezahlt kennzeichnen
+- **So geht es:** Reiter **Offene Rechnungen** → **Entscheiden**, **Ändern** oder **Ansehen** → **Schon bezahlt**. Bei Überweisungen ohne Beleg und E-Rechnungen, die nicht in Paperless liegen, stehen **Bezahlt** und **Nicht überweisen** direkt in der Zeile. **Erledigte anzeigen** → **Wieder öffnen** macht es rückgängig. Steht der Beleg in Paperless auf *gezahlt*, ändere den Status zuerst dort.
 - **Wer darf:** *Zahlungslauf zusammenstellen*.
-- **Danach:** Die Rechnung steht nicht mehr unter *Offene Auszahlungen*. Bei **Bezahlt** bekommt der Beleg in Paperless den Status *gezahlt*.
+- **Danach:** Die Rechnung steht nicht mehr unter *Offene Auszahlungen*. Der Beleg bekommt in Paperless den Status *gezahlt*. Was mit einem Zahlungslauf bezahlt wurde, lässt sich nicht wieder öffnen.
 
 ### Zahlungslauf anlegen
 - **So geht es:** **Ausführung am** wählen (Vorschlag: nächster Bankarbeitstag), optional eine **Bezeichnung** (z. B. „Trainer November“) → **Zahlungslauf anlegen**.
@@ -177,13 +226,8 @@ Die Grenzen (ab 2026: 3.300 € Übungsleiter-, 960 € Ehrenamtspauschale) steh
 - **Wer darf:** *Zahlungslauf zusammenstellen*. Nach dem Erzeugen der Datei nur mit eigener Anmeldung.
 - **Danach:** Status *Storniert*, die Positionen sind wieder offen. Hast du die Datei schon im Online-Banking hochgeladen, lösch den Auftrag dort auch. Ein ausgeführter Lauf lässt sich nicht stornieren.
 
-### E-Rechnung als bezahlt oder „nicht über Lauf“ kennzeichnen
-- **So geht es:** Reiter **E-Rechnungen**, in der Zeile **Bezahlt** (schon anders überwiesen) oder **Nicht über Lauf** (z. B. Lastschrift, bar), Grund eintragen → bestätigen. **Wieder öffnen** macht das rückgängig.
-- **Wer darf:** *Zahlungslauf zusammenstellen* (üblich: Kassenwart).
-- **Danach:** Die Rechnung steht nicht mehr unter *Offene Auszahlungen*. Eine Rechnung, die mit einem Zahlungslauf bezahlt wurde, lässt sich nicht wieder öffnen.
-
 ### E-Rechnung als XML herunterladen
-- **So geht es:** Reiter **E-Rechnungen**, Download-Symbol in der Zeile.
+- **So geht es:** Reiter **Offene Rechnungen**, Download-Symbol in der Zeile (nur bei E-Rechnungen).
 - **Wer darf:** *Zahlungsläufe ansehen*.
 - **Danach:** Du bekommst die XML-Datei, so wie sie ankam. Sie ist die maßgebliche Rechnung, z. B. für die Steuerberatung.
 

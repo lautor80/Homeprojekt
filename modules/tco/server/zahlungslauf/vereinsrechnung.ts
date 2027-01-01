@@ -30,7 +30,7 @@ const euro = (n: number) => `${n.toLocaleString('de-DE', { minimumFractionDigits
 const tag = (iso: string) => iso.split('-').reverse().join('.');
 
 /** Paperless-Felder, die über die Zugehörigkeit entscheiden */
-async function felder(v: Verein) {
+export async function felder(v: Verein) {
   const pl = paperless(v);
   const folge = await pl.feldDetails(FOLGEAKTION_FELD);
   const status = await pl.feldDetails(STATUS_FELD);
@@ -41,7 +41,7 @@ type Felder = Awaited<ReturnType<typeof felder>>;
 const gekennzeichnet = async (f: Felder, d: Record<string, any>) =>
   !!f.folge && istZahlungVerein(folgeText(await f.pl.feldWert(d, String(f.folge.id)), f.folge.extra_data?.select_options ?? []));
 /** noch zu zahlen: keiner Buchung zugeordnet und Status leer oder „Offen“ */
-async function nochOffen(v: Verein, f: Felder, d: Record<string, any>): Promise<boolean> {
+export async function nochOffen(v: Verein, f: Felder, d: Record<string, any>): Promise<boolean> {
   if (!sapLeer(await f.pl.feldWert(d, v.fi_feld_sap))) return false;
   const s = f.status ? folgeText(await f.pl.feldWert(d, String(f.status.id)), f.status.extra_data?.select_options ?? []) : '';
   return !s.trim() || statusOffen(s);
@@ -258,6 +258,9 @@ export async function vereinsRechnungPruefen(v: Verein, tx: Db, id: number, e: V
   const { f, d, markiert } = await vereinsDokument(v, id, sichtbar);
   if (!await nochOffen(v, f, d)) throw new BusinessError(`Dokument ${id} ist in Paperless schon bezahlt oder einer Buchung zugeordnet.`);
   await nichtImLauf(tx, id);
+  const [er] = await tx`select l.id from tco.erechnungen e join tco.eing_dokumente d on d.id = e.dokument_id join tco.zahlungslauf_positionen p on p.quelle = 'RECHNUNG' and p.quelle_ref = e.id::text
+                          join tco.zahlungslaeufe l on l.id = p.lauf_id where d.paperless_id = ${id} and l.status <> 'STORNIERT' limit 1`;
+  if (er) throw new BusinessError(`Die Rechnung steht als E-Rechnung in Zahlungslauf ${er.id}. Bitte erst den Lauf stornieren.`);
   const daten = datenPruefen(e);
   const [vorher] = await tx`select status from tco.vereinsrechnungen where doc_id = ${id} for update`;
   if (vorher?.status === 'BEZAHLT') throw new BusinessError('Die Rechnung ist schon bezahlt.');
@@ -266,6 +269,9 @@ export async function vereinsRechnungPruefen(v: Verein, tx: Db, id: number, e: V
   if (unbestaetigt(hinweise, bestaetigt)) return { ok: false, id, text: NACHFRAGE, hinweise };
   const warnungen = markiert ? [] : await vereinsRechnungMarkieren(v, id);
   await datenSpeichern(tx, id, lieferant, daten, wer);
+  // dieselbe Rechnung nicht zusätzlich als E-Rechnung anbieten: sonst ließe sie sich zweimal in einen Lauf übernehmen
+  await tx`update tco.erechnungen e set status = 'IGNORIERT', status_grund = ${`Überweisung zu Beleg ${id}`}, status_von = ${wer.name}, status_am = now()
+            from tco.eing_dokumente d where d.id = e.dokument_id and d.paperless_id = ${id} and e.status = 'OFFEN'`;
   return { ok: true, id, text: `${daten.empfaenger}, ${euro(daten.betrag)}: geprüft und bereit für den Zahlungslauf.${warnungen.length ? ` ${warnungen.join(' · ')}` : ''}`, hinweise };
 }
 
@@ -286,7 +292,7 @@ export async function vereinsRechnungBezahlt(v: Verein, tx: Db, id: number, lauf
 }
 
 /** von Hand: schon bezahlt, nicht überweisen (Lastschrift, storniert …) oder wieder öffnen */
-export async function vereinsRechnungStatus(v: Verein, tx: Db, id: number, status: 'OFFEN' | 'BEZAHLT' | 'IGNORIERT', grund: string | null, wer: Wer): Promise<string> {
+export async function vereinsRechnungStatus(v: Verein, tx: Db, id: number, status: 'OFFEN' | 'BEZAHLT' | 'IGNORIERT', grund: string | null, wer: Wer, sichtbar?: Sichtbar): Promise<string> {
   nurMensch(wer);
   await nichtImLauf(tx, id);
   if (ohneBeleg(id)) {
@@ -295,7 +301,7 @@ export async function vereinsRechnungStatus(v: Verein, tx: Db, id: number, statu
     if (!r.length) throw new BusinessError('Diese Überweisung gibt es nicht.', 404);
     return `Überweisung an ${r[0].empfaenger} ${status === 'OFFEN' ? 'ist wieder offen' : status === 'BEZAHLT' ? 'als bezahlt gekennzeichnet' : 'wird nicht ausgeführt'}.`;
   }
-  const { f, d } = await vereinsDokument(v, id);
+  const { f, d } = await vereinsDokument(v, id, sichtbar);
   if (status === 'OFFEN') {
     if (!await nochOffen(v, f, d)) throw new BusinessError(`Dokument ${id} ist in Paperless auf „gezahlt“ gesetzt oder einer Buchung zugeordnet. Bitte zuerst dort ändern.`);
     // geprüfte Daten verfallen: beim Wiederöffnen wird neu geprüft
