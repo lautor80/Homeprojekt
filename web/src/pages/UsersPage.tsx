@@ -14,6 +14,7 @@ import { CheckField, FieldBox, FormGrid, TextField } from '../components/FormFie
 import { ChangeHistoryButton, fmtDateTime } from '../components/ChangeHistory';
 import { useCan, useSession } from '../session';
 import { enabledModules } from '../modules';
+import { Nachladen } from '../shell/SeitenRahmen';
 import { toast } from '../toast';
 import { SperrHinweis, useSperre } from '../sperre';
 import { InitialeZuordnung, ZuordnungFelder } from './BenutzerZuordnung';
@@ -35,8 +36,11 @@ interface User {
   /** Hauptadministrator: wird nie ersetzt (nicht löschen, sperren, Rolle ADMIN entziehen); Zugang ändert nur er selbst */
   hauptadmin?: boolean;
   lastLoginAt: string | null;
+  createdAt: string;
   roles: string[];
 }
+const datum = (iso: string) => iso.slice(0, 10).split('-').reverse().join('.');
+
 interface Role { id: string; name: string }
 
 type Edit = Partial<User> & { password?: string; isNew: boolean; einmalLink?: boolean };
@@ -56,6 +60,10 @@ export function UsersPage() {
   const mitTco = me.modules.includes('tco');
   // Knöpfe der Anwendungen für die Benutzerverwaltung (WebModule.benutzerAktionen), z. B. „Rollen prüfen“ des Vereins
   const modulAktionen = enabledModules(me.modules).flatMap((m) => m.benutzerAktionen ?? []).filter((a) => can(a.permission));
+  // Aktivität (WebModule.benutzerAktivitaet): Spalten, Filter und Abschnitt im Dialog, z. B. Buchungen und Gutscheine des Vereins
+  const aktModul = enabledModules(me.modules).map((m) => m.benutzerAktivitaet).find((a) => a && can(a.permission));
+  const akt = useLoad(() => (aktModul ? aktModul.liste() : Promise.resolve(null)));
+  const [aktFilter, setAktFilter] = useState<'ALLE' | 'NIE' | 'GUTSCHEIN'>('ALLE');
   const [mg, setMg] = useState<'frage' | MgAnlage | null>(null);
   const [mgMail, setMgMail] = useState(true);
   const [filter, setFilter] = useState<'ALLE' | 'AKTIV' | 'GESPERRT'>('AKTIV');
@@ -66,6 +74,7 @@ export function UsersPage() {
   const [sortierung, setSortierung] = useState<{ id: string; desc: boolean } | null>(null);
   const tabelle = useRef<{ setSortBy?: (s: { id: string; desc: boolean }[]) => void }>(null);
   useEffect(() => { tabelle.current?.setSortBy?.(sortierung ? [sortierung] : []); }, [sortierung]);
+  const [zuordnungStand, setZuordnungStand] = useState(0);
   const [mapping, setMapping] = useState(false);
   const [einzeln, setEinzeln] = useState(false);
   const users = useLoad(() => api.get<User[]>('/api/admin/users'));
@@ -176,10 +185,17 @@ export function UsersPage() {
   }
   const artVon = (u: User) => (u.roles.includes('MITGLIED') ? 'MITGLIED' : u.roles.includes('HALLENNUTZER') ? 'HALLENNUTZER' : 'SONSTIGE');
   const begriffe = suche.trim().toLowerCase().split(/\s+/).filter(Boolean);
-  const passt = (u: User) => begriffe.every((b) => `${u.username} ${u.displayName} ${u.email ?? ''} ${u.roles.join(' ')}`.toLowerCase().includes(b));
+  /** Buchungen des Benutzers; null = nie gebucht (auch nichts storniert) */
+  const buchungenVon = (u: User) => { const b = akt.data?.benutzer[u.id]?.buchungen; return b && b.einzel + b.abos + b.storniert > 0 ? b : null; };
+  const gutscheineVon = (u: User) => akt.data?.benutzer[u.id]?.gutscheine ?? 0;
+  const passtAkt = (u: User, a: typeof aktFilter) => !akt.data || a === 'ALLE'
+    || (a === 'NIE' ? !akt.data.rechte.buchungen || !buchungenVon(u) : !akt.data.rechte.gutscheine || gutscheineVon(u) > 0);
+  const passtSuche = (u: User) => begriffe.every((b) => `${u.username} ${u.displayName} ${u.email ?? ''} ${u.roles.join(' ')}`.toLowerCase().includes(b));
+  const passt = (u: User) => passtSuche(u) && passtAkt(u, aktFilter);
   const vorStatus = (users.data ?? []).filter((u) => (art === 'ALLE' || artVon(u) === art) && passt(u));
   const anzahl = { ALLE: vorStatus.length, AKTIV: vorStatus.filter((u) => u.active).length, GESPERRT: vorStatus.filter((u) => !u.active).length };
   const anzahlArt = (a: typeof art) => (users.data ?? []).filter((u) => (filter === 'ALLE' || (filter === 'AKTIV') === u.active) && (a === 'ALLE' || artVon(u) === a) && passt(u)).length;
+  const anzahlAkt = (a: typeof aktFilter) => (users.data ?? []).filter((u) => (filter === 'ALLE' || (filter === 'AKTIV') === u.active) && (art === 'ALLE' || artVon(u) === art) && passtSuche(u) && passtAkt(u, a)).length;
   const sichtbar = vorStatus.filter((u) => filter === 'ALLE' || (filter === 'AKTIV') === u.active);
 
   const columns: AnalyticalTableColumnDefinition[] = [
@@ -208,10 +224,26 @@ export function UsersPage() {
       Cell: ({ value }: CellInstance) => (value ? <Icon name="locked" accessibleName="Zwei-Faktor-Anmeldung eingerichtet" /> : null),
     },
     { Header: 'Letzte Anmeldung', accessor: 'lastLoginAt', width: 180, Cell: ({ value }: CellInstance) => (value ? fmtDateTime(value) : '–') },
+    ...(akt.data?.rechte.buchungen ? [
+      {
+        Header: 'Letzte Buchung', id: 'letzteBuchung', width: 140, accessor: (u: Record<string, any>) => { const b = buchungenVon(u as User); return b?.letzte ?? b?.naechste ?? ''; },
+        Cell: ({ row }: CellInstance) => {
+          const b = buchungenVon(row.original as User);
+          if (!b) return <ObjectStatus state="Critical">noch nie</ObjectStatus>;
+          return b.letzte ? datum(b.letzte) : b.naechste ? `ab ${datum(b.naechste)}` : 'nur storniert';
+        },
+      },
+      {
+        Header: 'Buchungen', id: 'buchungen', width: 110, hAlign: 'End', accessor: (u: Record<string, any>) => { const b = buchungenVon(u as User); return b ? b.einzel + b.abos : 0; },
+      },
+    ] as AnalyticalTableColumnDefinition[] : []),
+    ...(akt.data?.rechte.gutscheine ? [
+      { Header: 'Gutscheine gekauft', id: 'gutscheine', width: 150, hAlign: 'End', accessor: (u: Record<string, any>) => gutscheineVon(u as User) },
+    ] as AnalyticalTableColumnDefinition[] : []),
   ];
 
   return (
-    <AppPage varianten={{ repid: 'core.users', ansicht: { filter, suche, art, sortierung }, onAnwenden: (a) => { setFilter(feld(a, 'filter', filter)); setSuche(feld(a, 'suche', suche)); setArt(feld(a, 'art', art)); setSortierung(feld(a, 'sortierung', null as typeof sortierung)); } }}
+    <AppPage varianten={{ repid: 'core.users', ansicht: { filter, suche, art, aktFilter, sortierung }, onAnwenden: (a) => { setFilter(feld(a, 'filter', filter)); setSuche(feld(a, 'suche', suche)); setArt(feld(a, 'art', art)); setAktFilter(feld(a, 'aktFilter', 'ALLE' as typeof aktFilter)); setSortierung(feld(a, 'sortierung', null as typeof sortierung)); } }}
       title="Benutzer"
       subtitle={users.data ? `${users.data.length} Benutzer` : undefined}
       actions={mayEdit && (<>
@@ -274,6 +306,7 @@ export function UsersPage() {
           )}
         </Dialog>
       )}
+      {akt.error && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>Buchungen und Gutscheine konnten nicht geladen werden: {akt.error}</MessageStrip>}
       {users.error && <MessageStrip design="Negative">{users.error}</MessageStrip>}
       {error && !edit && !mg && !einzeln && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
       <div className="portal-row" style={{ gap: '0.75rem', flexWrap: 'wrap', marginBottom: '0.5rem', alignItems: 'center' }}>
@@ -290,6 +323,13 @@ export function UsersPage() {
           <SegmentedButtonItem data-f="AKTIV" selected={filter === 'AKTIV'}>Aktiv ({anzahl.AKTIV})</SegmentedButtonItem>
           <SegmentedButtonItem data-f="GESPERRT" selected={filter === 'GESPERRT'}>Gesperrt ({anzahl.GESPERRT})</SegmentedButtonItem>
         </SegmentedButton>
+        {akt.data && (
+          <SegmentedButton accessibleName="Aktivität" onSelectionChange={(e) => setAktFilter((e.detail.selectedItems[0] as HTMLElement).dataset.k as typeof aktFilter)}>
+            <SegmentedButtonItem data-k="ALLE" selected={aktFilter === 'ALLE'}>Aktivität: alle</SegmentedButtonItem>
+            {akt.data.rechte.buchungen && <SegmentedButtonItem data-k="NIE" selected={aktFilter === 'NIE'} tooltip="Weder Buchung noch Abo, auch nichts storniert">Nie gebucht ({anzahlAkt('NIE')})</SegmentedButtonItem>}
+            {akt.data.rechte.gutscheine && <SegmentedButtonItem data-k="GUTSCHEIN" selected={aktFilter === 'GUTSCHEIN'} tooltip="Mindestens einen Gutschein oder eine Zehnerkarte im Portal gekauft">Gutschein ({anzahlAkt('GUTSCHEIN')})</SegmentedButtonItem>}
+          </SegmentedButton>
+        )}
       </div>
       {mapping && <InitialeZuordnung onClose={() => setMapping(false)} onDone={() => users.reload()} />}
       {einzeln && <EinzelAnlage onClose={() => setEinzeln(false)} onDone={() => users.reload()} />}
@@ -390,8 +430,13 @@ export function UsersPage() {
                                  const l = await api.get<User[]>('/api/admin/users');
                                  const u = l.find((x) => x.id === edit.id);
                                  if (u) setEdit((e) => (e ? { ...e, roles: u.roles } : e));
-                                 users.reload();
+                                 setZuordnungStand((n) => n + 1);
+                                 users.reload(); akt.reload();
                                }} />
+            )}
+            {aktModul && !edit.isNew && edit.id && edit.createdAt && (
+              // nach einer neuen Zuordnung gehören andere Buchungen zum Benutzer: mit den neu geladenen Benutzern frisch aufbauen
+              <Nachladen><aktModul.component key={zuordnungStand} benutzerId={edit.id} angelegt={edit.createdAt} letzteAnmeldung={edit.lastLoginAt ?? null} /></Nachladen>
             )}
           </>
         )}

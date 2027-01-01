@@ -41,7 +41,8 @@ const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(
 
 export function Gutscheine() {
   const [d, setD] = useState<Daten | null>(null);
-  const [suche, setSuche] = useState('');
+  // Absprung aus der Benutzerverwaltung: ?suche=NAME
+  const [suche, setSuche] = useState(() => new URLSearchParams(window.location.search).get('suche') ?? '');
   const [status, setStatus] = useState<string[]>([]);
   const [fehlt, setFehlt] = useState<Offen>('');
   const [neu, setNeu] = useState<null | { art: Art; wert: string; preis: string; fuer: string; von: string; widmung: string; gueltig_bis: string; konto: string; bezahlt: boolean; zahlart: string; adrnr: string }>(null);

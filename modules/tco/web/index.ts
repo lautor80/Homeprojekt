@@ -10,7 +10,7 @@ import { nurMitglied } from './kalender/nurMitglied';
 import { FotoWaechter } from './mitglieder/FotoWaechter';
 import { BuchungssperreWaechter } from './platz/Buchungssperre';
 import { api } from '@core/api';
-import type { EinstellungsGruppe, TileKpi } from '@core/platform';
+import type { BenutzerAktivitaet, EinstellungsGruppe, TileKpi } from '@core/platform';
 import { H, TCO, eur } from './util';
 import { claudeKachel } from './claudeKachel';
 
@@ -21,6 +21,7 @@ const G_HALLE: EinstellungsGruppe = { id: 'g-tennishalle', text: 'Tennishalle', 
 const G_FINANZEN: EinstellungsGruppe = { id: 'g-finanzen', text: 'Finanzen', icon: 'loan' };
 const G_CLUBHAUS: EinstellungsGruppe = { id: 'g-clubhaus', text: 'Clubhaus und Verzehr', icon: 'meal' };
 const G_MITGLIEDER: EinstellungsGruppe = { id: 'g-mitglieder', text: 'Mitglieder', icon: 'group-2' };
+const Aktivitaet = nachSeite(() => import('./benutzer/Aktivitaet'), 'Aktivitaet');
 const MailtexteKapitel = nachSeite(() => import('./einstellungen/Mailtexte'), 'MailtexteKapitel');
 const Kontenfindung = nachSeite(() => import('./einstellungen/Kontenfindung'), 'Kontenfindung');
 const FoerderungKapitel = nachSeite(() => import('./einstellungen/Foerderung'), 'FoerderungKapitel');
@@ -328,6 +329,10 @@ const mod: WebModule = {
     { reiter: 'SAP', id: 'sap', text: 'Übernahme aus SAP', permission: 'tco.import:execute', component: ImportTab },
   ],
   benutzerAktionen: [{ component: RollenabgleichKnopf, permission: 'core.users:edit' }],
+  benutzerAktivitaet: {
+    liste: () => api.get<BenutzerAktivitaet>(`${TCO}/benutzer/aktivitaet`), component: Aktivitaet,
+    permission: 'tco.halle:display|tco.platz:admin|tco.gutschein:display',
+  },
   logos: [{ id: 'kopfband', text: 'Kopfband (weiß auf Orange)', permission: 'tco.stammdaten:edit', component: VereinLogo }],
   // Fachkapitel (Issue 680): Abschnitte mit derselben Gruppe stehen als ein Kapitel in der Liste. Jeder Abschnitt behält sein
   // Recht und seine Adresse – Absprünge aus den Fach-Apps (einstellungLink) bleiben gültig, keine Rechte ändern sich.

@@ -83,6 +83,7 @@ import { P_ZAEHLER, zaehlerRoutes } from './zaehler/routes.js';
 import { inventarRoutes, P_INV } from './inventar/routes.js';
 import { schluesselRoutes, P_SCHL } from './schluessel/routes.js';
 import { gutscheinRoutes, P_GS } from './gutschein/routes.js';
+import { benutzerAktivitaetRoutes } from './benutzer/aktivitaet.js';
 import { P_OZ, zahlungRoutes } from './zahlung/routes.js';
 import { P_RM, rueckmeldungenRoutes } from './rueckmeldungen/routes.js';
 import { P_DC, doppelCheckRoutes } from './doppel/routes.js';
@@ -291,6 +292,7 @@ async function routes(app: FastifyInstance) {
   await inventarRoutes(app);
   await schluesselRoutes(app);
   await gutscheinRoutes(app);
+  await benutzerAktivitaetRoutes(app);
   await zahlungRoutes(app);
   await haushaltRoutes(app);
   await projekteRoutes(app);
