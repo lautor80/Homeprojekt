@@ -23,3 +23,19 @@ Die Administration hat den Menüpunkt **Benutzerverwaltung** mit **Benutzer**, *
   Test `server/test/rollenmatrix.test.ts`.
 
 **Selbstbedienungsrechte** (`eigeneDaten: true` im Berechtigungskatalog, z. B. `tco.gutschein:einloesen`, `tco.verzehr:edit`, `tco.arbeitsstunden:melden`, `tco.vorstand:helfer`) bekommen die Anzeigeberechtigung desselben Objekts nicht als automatische Voraussetzung – die wäre ein Verwaltungsrecht über alle Datensätze. Test: `permissions.test.ts` (Mein Bereich setzt nur Rechte aus Mein Bereich voraus).
+
+## Aktivität der Benutzer (01.01.2027)
+
+Die Benutzerverwaltung zeigt, ob jemand schon gebucht oder Gutscheine gekauft hat: in der Liste die Spalten **Letzte Buchung**,
+**Buchungen**, **Gutscheine gekauft** mit den Filtern *Nie gebucht* und *Gutschein*, im Benutzer-Dialog der Abschnitt **Aktivität**
+(Anmeldung, Halle, Freiplätze, gekaufte Gutscheine, Guthaben, Rechnungen). Es wird nichts zusätzlich gespeichert; Klicks aus der
+Nutzungsstatistik erscheinen bewusst nicht an der Person.
+
+- **Einbau:** `WebModule.benutzerAktivitaet` (Liste, Abschnitt, Berechtigung) – der Kern kennt die Daten des Vereins nicht.
+- **Endpunkte:** `GET /api/m/tco/benutzer/aktivitaet` (nur Benutzer mit Buchungen oder Käufen) und `GET /api/m/tco/benutzer/:id/aktivitaet`.
+- **Rechte:** `core.users:display` und je Teil das Recht der App: Halle `tco.halle:display` oder `tco.platz:admin`, Freiplätze
+  `tco.platz:admin`, Gutscheine und Guthaben `tco.gutschein:display`, Rechnungen `tco.halle:display`. Der Server lässt Teile ohne Recht weg.
+- **Zuordnung** wie in „Platz buchen“: buchender Benutzer, bei Buchungen ohne Portal-Herkunft der gleiche Kundenname. Halle ist alles, was
+  nicht auf einem Freiplatz liegt (wie in der Hallenauswertung). Ein Abo zählt einmal, abgesagte Abo-Termine zählen nicht als Storno.
+- **Grenze:** Von der Verwaltung ausgestellte Gutscheine haben kein Käufer-Konto (`kaeufer_id`) und zählen nicht als gekauft.
+- Code `modules/tco/server/benutzer/aktivitaet.ts`, `modules/tco/web/benutzer/Aktivitaet.tsx`; Test `server/test/tco_benutzer_aktivitaet.test.ts`.

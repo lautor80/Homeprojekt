@@ -4,7 +4,7 @@ teil: 7
 reihenfolge: 10
 apps: /admin/benutzer, /admin/rollen, /admin/rollenmatrix
 fuer: Administratoren
-stand: 2026-12-15
+stand: 2027-01-01
 ---
 Hier legst du fest, wer sich anmelden darf und was er im Portal sehen und tun darf. Jeder Benutzer hat Rollen, jede Rolle bündelt Berechtigungen.
 
@@ -16,7 +16,7 @@ Du findest die Apps im Menü unter **Administration → Benutzerverwaltung**.
 
 ![Benutzerliste (erfundene Namen und Anmeldenamen)](bilder/benutzer.png)
 
-Die Liste zeigt **Name**, **Benutzer** (Anmeldename), **E-Mail**, **Rollen**, **Status** (Aktiv, Gesperrt, Hauptadmin), **2FA** und **Letzte Anmeldung**. Darüber: Suche (Name, Benutzer, E-Mail, Rolle) und Varianten.
+Die Liste zeigt **Name**, **Benutzer** (Anmeldename), **E-Mail**, **Rollen**, **Status** (Aktiv, Gesperrt, Hauptadmin), **2FA** und **Letzte Anmeldung**. Dazu kommen **Letzte Buchung**, **Buchungen** und **Gutscheine gekauft**, wenn du die Rechte dafür hast. Darüber: Suche (Name, Benutzer, E-Mail, Rolle), Filter und Varianten.
 
 | Knopf oben | Wirkung |
 | --- | --- |
@@ -37,6 +37,8 @@ Die Liste zeigt **Name**, **Benutzer** (Anmeldename), **E-Mail**, **Rollen**, **
 | **Rollen** | eine oder mehrere Rollen |
 | **Aktiv** | ausgeschaltet = gesperrt; der Benutzer kann sich nicht mehr anmelden, seine Daten bleiben |
 | **Startpasswort (mind. 10 Zeichen)** | nur beim Anlegen; **Startkennwort per E-Mail senden**, wenn der Mailversand eingerichtet ist |
+
+Unter den Feldern steht der Abschnitt **Aktivität**: Buchungen, Gutscheine und Rechnungen der Person (siehe unten **Aktivität ansehen**).
 
 Am Benutzer: **Einmal-Link senden** (Link zum Setzen des Kennworts), **Passwort zurücksetzen** (neues Startpasswort), **Zwei-Faktor zurücksetzen** (mit Rückfrage), **Löschen** bzw. **Endgültig löschen**. Kennwörter sieht niemand, auch kein Administrator.
 
@@ -129,6 +131,12 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** wie oben; den Hauptadministrator kann niemand sperren oder herabstufen.
 - **Danach:** Rechte wirken sofort, auch in offenen Sitzungen. Gesperrt kann er sich nicht mehr anmelden, die Daten bleiben.
 
+### Aktivität ansehen
+- **So geht es:** Benutzer öffnen → Abschnitt **Aktivität**. Für alle auf einmal: in der Liste nach **Letzte Buchung**, **Buchungen** oder **Gutscheine gekauft** sortieren oder den Filter **Nie gebucht** bzw. **Gutschein** wählen.
+- **Wer darf:** *Benutzer anzeigen* und dazu das Recht der App, aus der die Angabe kommt: Halle mit *Rechnungen verwalten* oder *Platzverwaltung*, Freiplätze mit *Platzverwaltung*, Gutscheine und Guthaben mit *Gutscheine*, Rechnungen mit *Rechnungen verwalten*. Ohne Recht fehlen Zeile und Spalte.
+- **Danach:** nur Anzeige. Ein Datum öffnet die Belegung an diesem Tag, **Gutscheine** und **Rechnungen** öffnen die App mit dieser Person.
+- **Was zählt:** Ein Abo zählt als eine Buchung, stornierte Buchungen stehen getrennt. „ab 05.01.2027“ heißt: gebucht, aber noch nicht gespielt. Gutscheine zählen beim Käufer nur, wenn er sie selbst im Portal gekauft oder bestellt hat. Gutscheine, die der Verein ausstellt, kennen kein Käufer-Konto.
+
 ### Passwort zurücksetzen / Einmal-Link senden
 - **So geht es:** Benutzer öffnen → **Passwort zurücksetzen** → neues Startpasswort (mind. 10 Zeichen) → **Zurücksetzen**, oder **Einmal-Link senden**.
 - **Wer darf:** wie oben; Link nur mit hinterlegter E-Mail.
@@ -183,4 +191,5 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | Problem | Lösung |
 | --- | --- |
 | Ein Benutzer sieht eine App nicht. | Prüfe seine Rollen in der Verprobung und ob die App unter Funktionen eingeschaltet ist. |
+| Ein Benutzer steht auf „noch nie“, hat aber früher gebucht. | Ältere Buchungen hängen am Namen. Ordne dem Benutzer das Mitglied bzw. den EP3-Kunden zu. |
 | Die Einladung kommt nicht an. | Sieh im E-Mail-Protokoll nach und schick einen neuen Einmal-Link. |

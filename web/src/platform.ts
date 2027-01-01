@@ -156,6 +156,12 @@ export interface SchnittstellenAbschnitt {
   component: ComponentType;
 }
 
+/** Buchungen und Gutscheinkäufe je Benutzer-ID; wer fehlt, hat noch nichts gebucht und gekauft. null = Recht fehlt */
+export interface BenutzerAktivitaet {
+  rechte: { buchungen: boolean; gutscheine: boolean };
+  benutzer: Record<string, { buchungen: { einzel: number; abos: number; storniert: number; letzte: string | null; naechste: string | null } | null; gutscheine: number | null }>;
+}
+
 export interface WebModule {
   id: string;
   name: string;
@@ -200,6 +206,11 @@ export interface WebModule {
   einstellungen?: EinstellungsKapitel[];
   /** Knöpfe in der Benutzerverwaltung (Kopfzeile), z. B. „Rollen prüfen“ – nur mit der Berechtigung */
   benutzerAktionen?: { component: ComponentType<{ onGeaendert: () => void }>; permission?: string }[];
+  /**
+   * Aktivität der Benutzer (Benutzerverwaltung): Spalten und Filter der Liste sowie ein Abschnitt im Benutzer-Dialog, z. B. Buchungen
+   * und gekaufte Gutscheine. Der Server liefert nur, was der angemeldete Benutzer mit seinen Rechten sehen darf.
+   */
+  benutzerAktivitaet?: { liste: () => Promise<BenutzerAktivitaet>; component: ComponentType<{ benutzerId: string; angelegt: string; letzteAnmeldung: string | null }>; permission?: string };
   /** Logos dieser Anwendung – erscheinen im Kapitel „Erscheinungsbild“ (#232, E2) */
   logos?: LogoVerwendung[];
   /** Abschnitte dieser Anwendung in der App „Schnittstellen“ (Administration → Schnittstellen, #232 S1): Importe, Regeln, Felder je Schnittstelle */
