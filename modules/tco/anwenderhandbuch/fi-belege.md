@@ -103,17 +103,25 @@ Die neue Buchung ist sofort mit dem Auszug verknüpft, bei Entgelten ist er auch
 
 Die Übersicht ist nach Konten unterteilt, z. B. **1200**, **1210** und **654**. Am Konto steht, wie viele Zeilen noch offen sind; mit dem Pfeil klappst du es zu. Dort siehst du auch, welche Auszüge fehlen und welche Zeilen offen sind. Buchst du eine Zahlung später, wird sie dem Auszug von selbst zugeordnet.
 
-#### Fotografierte Auszüge der Sparkasse
+#### Auszüge fotografieren oder scannen
 
-Die Papierauszüge der Kreissparkasse (Konto 1210) fotografierst oder scannst du als PDF, auch mehrere Zettel auf einer Seite und mehrere Auszüge in einer Datei. Wie die Datei heißt, ist egal.
+Hast du den Auszug nur auf Papier, liest das Portal auch Fotos und Scans: die Auszüge der **Bank 1 Saar** (Konto 1200 und Darlehen) und die schmalen Zettel der **Kreissparkasse** (Konto 1210). Das PDF der Bank legst du weiter wie gewohnt ab, es wird sofort und ohne Texterkennung gelesen.
 
-1. Zieh das PDF in die FI-Belege. Liegt es schon in Paperless, klicke in **Kontoauszüge** auf **Aus Paperless wählen** und nimm es aus der Liste oder gib die **Paperless-Dokument-ID** ein.
-2. Das Portal liest die Fotos. Das dauert etwa 15 Sekunden je Seite, bei schlecht lesbaren Stellen länger. Lass den Dialog solange offen.
-3. Prüfe Konto, Zeitraum und Zuordnung und klicke auf **Auszüge ablegen und zuordnen**.
+1. Öffne **Kontoauszüge** und wähle einen Weg:
+   - **Scannen**: Seiten nacheinander mit der Kamera fotografieren. Auf dem Handy öffnet sich sofort die Kamera.
+   - **Fotos** (JPG, PNG) in das Feld ziehen oder anklicken und auswählen. Nimm alle Seiten eines Auszugs zusammen, sie werden ein PDF.
+   - Ein gescanntes **PDF** ablegen.
+   - **Aus Paperless wählen**, wenn das Dokument dort schon liegt: aus der Liste nehmen oder die **Paperless-Dokument-ID** eingeben.
+2. Das Portal liest die Seiten. Das dauert etwa 15 bis 20 Sekunden je Seite, bei neun Seiten also gut zwei Minuten; bei schlecht lesbaren Stellen länger. Lass den Dialog solange offen.
+3. Prüfe Konto, Zeitraum und Zuordnung und klicke auf **Auszug ablegen und zuordnen**.
+
+![Kontoauszüge: Feld für PDF und Fotos, daneben Scannen, darunter die Auswahl aus Paperless (Testdaten)](bilder/fi-auszug-ablegen.png)
+
+Fotografiere **alle Seiten** des Auszugs, auch die Anlagen; die Reihenfolge ist egal. Ist eine Seite unlesbar oder fehlt sie, nennt das Portal ihre Nummer. Bei den Zetteln der Sparkasse dürfen mehrere auf einem Foto und mehrere Auszüge in einer Datei sein.
 
 ![Kontoauszüge: Zwei fotografierte Auszüge aus einer Datei, Konto 1210 vorgeschlagen, alle Zeilen zugeordnet (Testdaten)](bilder/fi-auszug-foto.png)
 
-Bei Kontoführung und Kartenentgelt gilt der Auszug als Beleg, die Einzelposten kommen aus der Anlage. Ergibt alter Kontostand plus Zeilen nicht den neuen Kontostand, übernimmt das Portal den Auszug nicht. Fotografiere ihn dann gerade, vollständig und ohne Schatten noch einmal.
+Bei Kontoführung und Kartenentgelt gilt der Auszug als Beleg, die Einzelposten kommen aus der Anlage. Ergibt alter Kontostand plus Zeilen nicht den neuen Kontostand, übernimmt das Portal den Auszug nicht. Fotografiere ihn dann gerade, vollständig und ohne Schatten noch einmal. In den Texten kann auf Fotos einmal ein Umlaut oder Leerzeichen fehlen; die Beträge sind nachgerechnet.
 
 Ein Klick auf den Knopf mit der Belegnummer (z. B. **Beleg 3440**) öffnet das Dokument in Paperless. Hängen mehrere Belege an der Buchung, wechselst du die Vorschau mit **Vorschau** und der Nummer.
 

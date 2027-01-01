@@ -66,7 +66,7 @@ export async function vorschau(bild: ImageBitmap, ecken: Ecken | null): Promise<
 }
 
 /** fertige Seite als JPEG */
-export async function seiteJpeg(bild: ImageBitmap, ecken: Ecken | null, drehung: number, optimieren: boolean): Promise<Uint8Array> {
-  const b = await blob(bauen(bild, ecken, drehung, optimieren, MAX_PX), optimieren ? 0.75 : 0.85);
+export async function seiteJpeg(bild: ImageBitmap, ecken: Ecken | null, drehung: number, optimieren: boolean, max = MAX_PX): Promise<Uint8Array> {
+  const b = await blob(bauen(bild, ecken, drehung, optimieren, max), optimieren ? 0.75 : 0.85);
   return new Uint8Array(await b.arrayBuffer());
 }

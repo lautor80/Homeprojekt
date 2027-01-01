@@ -408,6 +408,30 @@ test('Kontoauszüge: Dokument aus Paperless wählen, Fotos im Hintergrund lesen,
   expect(abgelegt).toMatchObject({ dok: 3500, konto: '1210', auszuege: [{ nummer: 1, zuordnung: [{ pos: 1 }, { pos: 2 }] }, { nummer: 2, zuordnung: [{ pos: 1 }] }] });
 });
 
+test('Kontoauszüge: Fotos eines Auszugs ablegen, sie kommen als ein PDF an', async ({ page }) => {
+  await vorbereiten(page);
+  await page.setViewportSize({ width: 1600, height: 900 });
+  let gesendet: any = null;
+  const zeile = (pos: number, datum: string, betrag: number, text: string, alsBeleg = false) => ({ pos, datum, betrag, text, blatt: 1, alsBeleg, treffer: { internenr: [`${pos}`], datum, text, stand: 'sicher', tage: 0 } });
+  await page.route(`${F}/auszuege`, (r) => r.fulfill({ json: { hinweise: [], auszuege: [] } }));
+  await page.route(`${F}/auszuege/pruefen`, (r) => { gesendet = r.request().postDataJSON(); return r.fulfill({ json: { paperless: true, konten: ['1200'], auszuege: [{ datei: gesendet.dateien[0].datei, erkannt: true, nummer: 2, jahr: 2026, iban: 'DE02', konto: '1200', kontoBekannt: true, von: '2026-01-30', bis: '2026-03-31', endsaldo: 1530.2, fehler: null, vorhanden: false,
+    zeilen: [zeile(1, '2026-02-02', 24, 'Anna Beispiel Hallenmiete'), zeile(2, '2026-02-10', -89.9, 'Muster Gartenbau GmbH'), zeile(3, '2026-02-27', -4.3, 'Abschluss lt. Anlage 1', true)] }] } }); });
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi');
+  await page.locator('ui5-button:visible', { hasText: /^Mehr$/ }).first().click();
+  await page.locator('ui5-menu-item[text="Kontoauszüge"]').click();
+  const dlg = page.locator('ui5-dialog[open][header-text="Kontoauszüge"]');
+  await expect(dlg.locator('ui5-button', { hasText: 'Scannen' })).toBeVisible();
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/fi-auszug-ablegen.png' });
+  const foto = Buffer.from((await page.evaluate(() => { const c = document.createElement('canvas'); c.width = 60; c.height = 80; c.getContext('2d')!.fillRect(0, 0, 60, 80); return c.toDataURL('image/png'); })).split(',')[1], 'base64');
+  await dlg.locator('input[type=file]').first().setInputFiles([{ name: 'IMG_1.png', mimeType: 'image/png', buffer: foto }, { name: 'IMG_2.png', mimeType: 'image/png', buffer: foto }]);
+  await expect(dlg.locator('.fi-n__auszug')).toContainText('3 von 3 zugeordnet', { timeout: 15_000 });
+  expect(gesendet.dateien).toHaveLength(1);
+  expect(gesendet.dateien[0].datei).toMatch(/^Scan .*\.pdf$/);
+  expect(Buffer.from(gesendet.dateien[0].inhalt.split(',').pop(), 'base64').toString('latin1')).toMatch(/^%PDF-/);
+});
+
 test('Kontoauszüge: offene Zeilen eines Kontos ohne Bankdatei mit Buchungsvorschlag buchen', async ({ page }) => {
   const gesendet = await vorbereiten(page);
   await page.setViewportSize({ width: 1600, height: 900 });

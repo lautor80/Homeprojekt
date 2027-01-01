@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { istFoto } from '@core/scan-fotos';
 
 /**
  * Kontoauszüge: Wo immer in den FI-Belegen Dateien hineingezogen werden, führt ein erkannter Kontoauszug in denselben Dialog
@@ -13,6 +14,8 @@ const fertig = new Set<() => void>();
 const bucher = new Set<(konto: string) => void>();
 
 export const istPdf = (f: File) => /\.pdf$/i.test(f.name) || f.type === 'application/pdf';
+/** PDF der Bank oder Foto des Auszugs */
+export const istAuszugDatei = (f: File) => istPdf(f) || istFoto(f);
 /** Dialog öffnen: mit Dateien zum Prüfen, ohne (null) die Übersicht */
 export const auszuegeOeffnen: Oeffnen = (files) => oeffner.forEach((o) => o(files));
 export const auszuegeGespeichert = () => fertig.forEach((f) => f());

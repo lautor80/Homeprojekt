@@ -19,6 +19,7 @@ const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { auszugLesen, mitJahr, wertTag, zuordnen } = await import('../../modules/tco/server/fi/auszug-lesen.js');
 const { fotoAuszuegeLesen, ibanGueltig } = await import('../../modules/tco/server/fi/auszug-foto.js');
+const { bankFotoLesen, istBankSeite, mitUmlauten } = await import('../../modules/tco/server/fi/auszug-foto-bank.js');
 const { luecken, auszugSpeichern, abgleichen, auszuegeZurBuchung, nachziehen } = await import('../../modules/tco/server/fi/auszug.js');
 const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
 const { auszugHistorie, dauerbelege } = await import('../../modules/tco/server/fi/bank.js');
@@ -139,6 +140,45 @@ test('Foto: unlesbarer Betrag oder falsche Summe wird nicht übernommen, eine zw
   assert.deepEqual(fotoAuszuegeLesen([schlecht, { seite: 1, zeilen: fotoSeite() }]).auszuege.map((x) => x.fehler), [null, null]);
   assert.match(fotoAuszuegeLesen([{ seite: 1, zeilen: fotoSeite({ ende: '7.424,63+' }) }]).auszuege[1].fehler!, /Summe/);
   assert.deepEqual(fotoAuszuegeLesen([{ seite: 1, zeilen: zettelFoto(0.1, 0, [[0, 0.1, 'Rechnung Nr. 5'], [2, 0.1, 'Kreissparkasse Musterstadt']]) }]), { auszuege: [], nochmal: [] });
+});
+
+// ---------------------------------------------------------------- fotografierte Auszüge der Bank 1 Saar
+/** Foto zum Text eines Auszugs: gewölbtes Blatt (Neigung ändert sich von oben nach unten), Beträge liegen etwas höher, Umlaute fehlen */
+const blattFoto = (text: string) => text.split('\n').flatMap((l, n) => [...l.matchAll(/\S+(?: \S+)*/g)].map((m) => {
+  const t = m[0].normalize('NFD').replace(/[\u0300-\u036f]/g, ''), b = t.length * 0.006, x = 0.02 + m.index * 0.006 + b / 2, neigung = 0.02 - n * 0.001;
+  return { text: t, sicher: 1, schwach: 1, ziffern: '', rot: [], x, y: 0.1 + n * 0.014 + neigung * x - (/,\d\d [HS]$/.test(t) ? 0.003 : 0), b, h: 0.0105, neigung };
+}));
+const bankFoto = (text: string) => text.split('\f').map((s, i) => ({ seite: i + 1, zeilen: blattFoto(s), text: s }));
+
+test('Foto Bank 1 Saar: liest dasselbe wie das PDF, auch bei vertauschten, doppelten Seiten und fehlendem H oder S', () => {
+  const soll = auszugLesen(auszug())!, seiten = bankFoto(auszug());
+  const ohneSeite = (a: typeof soll) => ({ ...a, zeilen: a.zeilen.map(({ seite: _s, ...z }) => z) });
+  assert.ok(seiten.every((s) => istBankSeite(s.zeilen)) && !istBankSeite(fotoSeite()));
+  const r = bankFotoLesen(seiten);
+  assert.deepEqual([r.auszuege.map(ohneSeite), r.nochmal], [[soll], []]);
+  // Seite 2 zuerst fotografiert, Seite 1 doppelt: das Blatt zählt, der Verweis zeigt auf die Seite im PDF
+  const anders = bankFotoLesen([seiten[1], seiten[0], seiten[0], seiten[2]].map((s, i) => ({ ...s, seite: i + 1 })));
+  assert.deepEqual(anders.auszuege.map(ohneSeite), [soll]);
+  assert.deepEqual(anders.auszuege[0].zeilen.map((z) => z.seite), [2, 2, 1, 1, 1, 1]);
+  assert.deepEqual(bankFotoLesen(bankFoto(auszug().replace('200,00 S', '200,00'))).auszuege.map(ohneSeite), [soll]);
+});
+
+test('Foto Bank 1 Saar: unlesbare Seite wird benannt, eine zweite Lesung hilft, fehlende Seiten fallen auf', () => {
+  const gut = bankFoto(auszug()), schlecht = bankFoto(auszug().replace('90,00 H', '9?,00 H'));
+  const r = bankFotoLesen(schlecht);
+  assert.match(r.auszuege[0].fehler!, /^Seite 2 ist nicht vollständig lesbar/);
+  assert.deepEqual(r.nochmal, [2]);
+  assert.deepEqual([bankFotoLesen([...schlecht, gut[1]]).auszuege[0].fehler, bankFotoLesen([...schlecht, gut[1]]).nochmal], [null, []]);
+  assert.match(bankFotoLesen(bankFoto(auszug().replace('90,00 H', '91,00 H'))).auszuege[0].fehler!, /Seite 2/);
+  assert.match(bankFotoLesen([gut[0]]).auszuege[0].fehler!, /alle Seiten/);
+  assert.match(bankFotoLesen(bankFoto(auszug().replaceAll('Übertrag von Blatt 1                                  812,00 H', 'Übertrag von Blatt 1                                  813,00 H').replace('908,89', '909,89'))).auszuege[0].fehler!, /schließt nicht/);
+  assert.deepEqual(bankFotoLesen([]), { auszuege: [], nochmal: [] });
+});
+
+test('Foto: Umlaute und Leerzeichen aus der zweiten Texterkennung, Zahlen bleiben', () => {
+  assert.equal(mitUmlauten('TeilzahlungDarlehen', 'x\nTeilzahlung Darlehen\n'), 'Teilzahlung Darlehen');
+  assert.equal(mitUmlauten('0berthal Kaltekompressen 2025092 RG', 'Oberthal  Kältekompressen 2O25092 RG'), 'Oberthal Kältekompressen 2025092 RG');
+  assert.equal(mitUmlauten('Jugendtraining Marz 2026 neu', 'Training März'), 'Jugendtraining März 2026 neu');
 });
 
 test('Lücken: fehlende Nummern und Salden, die nicht anschließen', () => {

@@ -80,7 +80,7 @@ export function auszugLesen(text: string): Auszug | null {
     let kopfteil = true;
     for (const l of seite.split(/\r?\n/)) {
       if (kopfteil) { if (/Bu-Tag\s+Wert\s+Vorgang/.test(l)) kopfteil = false; continue; }
-      if (/Übertrag auf Blatt/.test(l)) break;
+      if (/Übertrag auf (Blatt|Seite)/.test(l)) break;
       const a = /^\s*Anlage (\d+)\s*$/.exec(l);
       if (a) { anlage = anlagen.get(Number(a[1])) ?? { posten: [], summe: null }; anlagen.set(Number(a[1]), anlage); continue; }
       if (anlage) {
@@ -96,7 +96,7 @@ export function auszugLesen(text: string): Auszug | null {
       if (m) {
         const datum = mitJahr(m[1], bis, von);
         zeilen.push({ pos: zeilen.length + 1, datum, wert: wertTag(m[2], datum), betrag: vz(m[4], m[5]), art: m[3].replace(/\s*PN:\d+\s*$/, '').replace(/\s+/g, ' '), text: '', roh: '', blatt: i + 1, gebuehr: false, anlage: null, posten: null });
-      } else if (zeilen.length && /^\s{12,}\S/.test(l) && !/Übertrag von Blatt|alter Kontostand|─/.test(l)) zeilen.at(-1)!.roh += ` ${l.trim()}`;
+      } else if (zeilen.length && /^\s{12,}\S/.test(l) && !/Übertrag von (Blatt|Seite)|alter Kontostand|─/.test(l)) zeilen.at(-1)!.roh += ` ${l.trim()}`;
     }
   }
   const summe = zeilen.reduce((s, z) => s + z.betrag, 0);
@@ -131,7 +131,8 @@ export interface Treffer { internenr: string[]; datum: string; text: string; sta
 
 const TAGE_MAX = 14;
 const TAGE_SICHER = 5;
-const worte = (s: string) => new Set(s.toLowerCase().replace(/[^a-z0-9äöüß]+/g, ' ').split(' ').filter((w) => w.length > 2));
+/** ohne Umlautpunkte: fotografierten Auszügen fehlen sie manchmal */
+const worte = (s: string) => new Set(s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9äöüß]+/g, ' ').split(' ').filter((w) => w.length > 2));
 const abstand = (a: string, b: string) => Math.abs(Date.parse(a) - Date.parse(b)) / 86_400_000;
 
 /**
