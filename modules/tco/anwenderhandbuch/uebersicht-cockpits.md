@@ -4,7 +4,7 @@ teil: 6
 reihenfolge: 10
 apps: /tco/uebersicht, /tco/cockpits
 fuer: Vorstand
-stand: 2026-12-31
+stand: 2027-01-01
 ---
 Die Vereinsübersicht zeigt die wichtigsten Zahlen des Vereins auf einen Blick. In Cockpits stellst du dir eigene Übersichten aus Kennzahlen, Diagrammen und Tabellen zusammen.
 
@@ -47,7 +47,7 @@ Die Karte zeigt den Stand aller Geldkonten: Kasse, Bankkonten, PayPal und **1360
 - **Nur das Geld auf der Bank sehen:** Nimm **1360** aus der Auswahl. Die Zeile **Liquidität** rechnet immer mit allen Geldkonten.
 - **Fällige Rechnungen:** Nicht bezahlte Rechnungen aus Halle, Verzehr und Beitragsläufen zählen erst ab ihrer Fälligkeit zur **Liquidität** und zur gestrichelten Linie **inkl. fälliger Rechnungen**. Ein Beitragslauf, den du im Dezember erstellst und der am 4. Januar eingezogen wird, hebt also den Januar und nicht den Dezember.
 - **Noch nicht fällig:** Gibt es solche Rechnungen, stehen sie mit Datum unter der Liquidität. **Ausblick Liquidität** rechnet sie dazu.
-- **Ausblick im Diagramm:** Der blasse Bereich zeigt immer die nächsten zwei Monate, bei späteren Fälligkeiten auch mehr. Er rechnet mit dem heutigen Kontostand und den Rechnungen, die bis dahin fällig werden. Weitere Einnahmen und Ausgaben sind darin nicht enthalten.
+- **Ausblick im Diagramm:** Der blasse Bereich zeigt immer die nächsten zwei Monate, bei späteren Fälligkeiten auch mehr. Er rechnet mit dem heutigen Kontostand und den Rechnungen, die bis dahin fällig werden. Abgezogen werden die eigenen [offenen Rechnungen](kapitel:tco-zahlungslauf), für die der Zahlungsweg gewählt ist. Weitere Einnahmen und Ausgaben sind darin nicht enthalten.
 - **Ältere Jahre:** Auch die Darlehensraten liefen über 1360. 2024 wurden sie erst am 31.12. auf das Darlehen umgebucht, deshalb liegt der Kontostand in den Monaten davor höher als auf der Bank.
 
 ### Bereich Halle

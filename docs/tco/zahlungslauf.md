@@ -115,6 +115,35 @@ Entscheidungen Torsten 31.12.2026: Rechnungen kommen nur mit Kennzeichen in den 
 - **Datenschutz:** An die KI geht nur der Beleg, und nur nach Klick. Ohne Schlüssel gibt es den Knopf nicht. Eine IBAN mit falscher
   Prüfziffer wird verworfen und als Hinweis gemeldet.
 
+## Offene Rechnungen (01.01.2027)
+
+Torsten, 01.01.2027: offene Eingangsrechnungen in einer Liste führen, Lastschriften als Merkposten; die Zahlungsart zuerst aus dem Dokument.
+Der Reiter ersetzt „Rechnungen“ und „E-Rechnungen“. Gebucht wird nichts (kein Verbindlichkeitenkonto im Kontenplan, EAR nach Zuflussprinzip).
+
+| Teil | Datei |
+|---|---|
+| Tabellen (Migration 292) | `tco.rechnung_gelesen` = Zwischenspeicher aus Paperless, jederzeit neu aufbaubar · `tco.rechnung_zahlweg` = Entscheidung je Beleg · `tco.rechnung_absender` = gemerkte Wahl je Absender |
+| Auffrischen, Liste, Entscheiden, Merkposten | `zahlungslauf/offene-rechnungen.ts` |
+| Ausblick und Arbeitsvorrat (nur Datenbank) | `zahlungslauf/rechnung-stand.ts` |
+| Zahlungsart und Termin im Text | `zahlungslauf/rechnung-lesen.ts` (`lastschriftImText`, `ueberweisungImText`, `terminImText`) |
+| Routen | `GET /zahlungslauf/offene-rechnungen`, `GET` und `POST /zahlungslauf/offene-rechnungen/:id` in `ueberweisung-routes.ts` |
+| Oberfläche | `web/zahlungslauf/OffeneRechnungen.tsx` |
+| Job | `tco.rechnungen.lesen`, stündlich; die Liste frischt beim Öffnen selbst auf |
+| Test | `server/test/tco_offene_rechnungen.test.ts` |
+
+- **Startmenge:** dieselbe Abfrage wie „nicht zugeordnete Belege“ der FI-Belege (`offeneDokumente`). Ausgeblendet und gezählt: eigene
+  Rechnungen (Titel beginnt mit einer Nummer aus `rgkopf`), negative Beträge, Zeitnachweise, Kontoauszüge, „Überweisung an Einreicher“, „gezahlt“.
+- **Zahlungsart:** Gutschrift/schon bezahlt → nichts; „wird abgebucht“ vor allem anderen, weil eine Überweisung dann doppelt wäre;
+  E-Rechnung, QR-Code oder IBAN **mit** Bitte um Überweisung → Überweisung; sonst leer. Widerspricht die gemerkte Wahl, wird nichts vorbelegt.
+- **Je Auffrischen** werden höchstens 10 neue Belege ganz gelesen (Datei, QR-Code). Neu gelesen wird, wenn sich die Textlänge ändert.
+- **Termin:** Beleg → Zahltag des Vorjahres + 1 Jahr → Rechnungsdatum + 14 Tage.
+- **Erledigt** wird nicht gespeichert, sondern aus `fipapermap` abgeleitet. Wird die Zuordnung gelöst, ist die Rechnung wieder offen.
+- **Ausgeblieben:** Bankumsätze bis 7 Tage nach dem Termin gebucht und keine Zuordnung, spätestens 30 Tage nach dem Termin.
+- **Bankimport:** Betrag gleich und Termin −30/+45 Tage; bei mehreren entscheidet der Name. Abweichender Betrag nur mit passendem Namen und
+  höchstens 50 % Unterschied, dann mit Hinweis.
+- **Doppelt zahlen verhindert:** Wird ein Beleg mit erkannter E-Rechnung als Überweisung geprüft, steht die E-Rechnung auf `IGNORIERT`.
+- **Entscheiden** kann nur ein Mensch mit eigener Anmeldung, nie ein API-Schlüssel.
+
 ## E-Rechnungen im Dokumenteneingang
 
 - Lesen: `server/src/lib/erechnung.ts`, ohne XML-Bibliothek und unabhängig von Namensraum-Präfixen. Formate: UN/CEFACT **CII**

@@ -1,10 +1,11 @@
 import { BusinessError } from '../../../../server/src/errors.js';
 import { csvParse, dekodieren } from '../../../../server/src/lib/sapcsv.js';
 import type { Db } from '../verein.js';
-import { addTage, runden } from '../format.js';
+import { addTage, eur, runden } from '../format.js';
 import { kontenLesen, kontostand, offeneRechnungen } from './daten.js';
 import type { Position } from './buchen.js';
 import { laufZuZahlung, offeneLaeufe, type OffenerLauf } from '../soll/logik.js';
+import { merkpostenFinden, merkpostenLesen } from '../zahlungslauf/offene-rechnungen.js';
 import { abgleichen, namensTeile, rechnungsNummern, type VorhandeneBuchung } from './abgleich.js';
 import { lsKonfigLesen, rueckKandidaten, rueckPositionen, rueckZuUmsatz } from '../halle/lastschrift.js';
 import { ERLOES_STANDARD, positionenLesen, rechnungAufteilung, zahlungAufteilen } from '../halle/daten.js';
@@ -519,6 +520,8 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
 
   // ---- Belegvorschlag
   const vergeben = new Set<number>();
+  // Merkposten aus „Offene Rechnungen“: nur, solange der Beleg noch offen ist
+  const merk = offeneBelege.length ? (await merkpostenLesen(db)).filter((m) => offeneBelege.some((b) => b.id === m.dok)) : [];
   for (const x of u.filter((y) => y.status === 'neu' && !y.laufid && !y.rueck)) {
     // Hallenrechnung erkannt: das Rechnungs-PDF in Paperless ist der Beleg (unabhängig von der Historie des Zahlers)
     const rgnr = rgZuUmsatz.get(x);
@@ -526,6 +529,14 @@ export async function bankAbgleich(db: Db, konto: string, quelle: Buffer | Geles
     if (rgnr && dok) {
       vergeben.add(dok);
       x.belegVorschlag = { doks: [dok], text: `Beleg-Vorschlag: Rechnung ${rgnr} (Paperless ${dok})` };
+      continue;
+    }
+    const m = merkpostenFinden(merk.filter((y) => !vergeben.has(y.dok)), { datum: x.datum, betrag: x.betrag, text: `${x.name} ${x.zweck}` });
+    if (m) {
+      vergeben.add(m.merk.dok);
+      x.belegVorschlag = { doks: [m.merk.dok], text: m.abweichung
+        ? `Merkposten ${m.merk.absender} (Paperless ${m.merk.dok}): Betrag weicht ab, erwartet waren ${eur(m.merk.betrag)} €. Bitte prüfen`
+        : `Beleg-Vorschlag: Merkposten ${m.merk.absender} (Paperless ${m.merk.dok}), Betrag stimmt` };
       continue;
     }
     // Offener Paperless-Beleg mit genau gleichem Betrag im Fenster −60/+10 Tage ist der genaueste Treffer und geht vor

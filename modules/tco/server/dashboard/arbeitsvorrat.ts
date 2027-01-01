@@ -57,6 +57,7 @@ import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import { hinweisAufgaben } from '../../../../server/src/lib/hinweise.js';
 import { emailUnzustellbarAnzahl } from '../emailsperre.js';
 import { betragText } from '../../../../server/src/zahlen.js';
+import { aufgaben as rechnungsAufgaben } from '../zahlungslauf/rechnung-stand.js';
 
 /** IBAN gekürzt: im Arbeitsvorrat steht nie die ganze Kontonummer */
 const maskiert = (iban: string) => (iban.length > 8 ? `${iban.slice(0, 4)} … ${iban.slice(-4)}` : iban);
@@ -469,6 +470,9 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
       });
     }
   }
+
+  // Kassenwart: neue Rechnungen aus Paperless ohne Zahlungsart, ausgebliebene Abbuchungen
+  out.push(...await rechnungsAufgaben(db, req));
 
   // Kassenwart: hochgeladene Rechnungen mit Folgeaktion „Zahlung durch Verein“, solange sie nicht bezahlt sind oder in einem Lauf stehen
   if (can(req, 'tco.zahlungslauf:edit')) {

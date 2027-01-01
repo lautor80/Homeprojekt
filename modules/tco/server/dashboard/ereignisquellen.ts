@@ -101,6 +101,7 @@ export const EREIGNISQUELLEN: Record<string, Abdeckung> = {
   'job:tco.zahlung.pruefen': { aufgabe: 'OZ_KLAEREN' },
   'job:tco.bank.abruf': { ohne: 'speichert nur abgerufene Umsätze und legt PDF-Kontoauszüge ab – gebucht wird im Bankimport; braucht die Bank eine TAN, scheitert der Lauf und der Planer meldet es (Quelle JOB), der Grund steht auch am Bankzugang' },
   'job:tco.bank.autobuchen': { aufgabe: 'FI_AUTO' },
+  'job:tco.rechnungen.lesen': { aufgabe: ['OFFENE_RECHNUNG', 'ABBUCHUNG_FEHLT'] },
   'job:tco.fi.belegzuordnung': { aufgabe: 'FI_BELEG_AUTO' },
   'job:tco.sumup.abholen': { ohne: 'speichert nur die Transaktionen des SumUp-Kontos – Abweichungen zeigt die App „Onlinezahlungen“ („Zu klären“), Ergebnis und Fehler stehen im Laufprotokoll, Störungen meldet der Planer (Quelle JOB)' },
   'job:tco.eingang.mailabruf': { ohne: 'Anstoß überwacht (V_MAILABRUF): Störungen stehen im Arbeitsvorrat; was n8n danach liefert, meldet der Dokumenteneingang selbst (Prüfliste)' },

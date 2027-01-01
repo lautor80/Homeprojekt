@@ -1029,6 +1029,25 @@ export const TCO_JOBS: JobDef[] = [
     },
   },
   {
+    id: 'tco.rechnungen.lesen',
+    text: 'Offene Rechnungen aus Paperless lesen',
+    beschreibung: 'Liest neue Rechnungen in Paperless, die noch keiner Buchung zugeordnet sind, und schlägt Zahlungsart und Termin vor (Lastschrift, Überweisung). '
+      + 'Eigene Rechnungen und Gutschriften bleiben außen vor. Die Rechnungen stehen danach im Zahlungslauf unter „Offene Rechnungen“ und auf der Startseite des Kassenwarts. '
+      + 'Gezahlt und gebucht wird nichts.',
+    bereich: 'Finanzen → Zahlungslauf',
+    standardPlan: { art: 'intervall', minuten: 60 },
+    recht: 'tco.zahlungslauf:edit',
+    ausfuehren: async (ctx) => {
+      const { auffrischenWennMoeglich } = await import('./zahlungslauf/offene-rechnungen.js');
+      const { eigeneKonten } = await import('./zahlungslauf/ueberweisung-routes.js');
+      const { DB, vereinLesen } = await import('./verein.js');
+      const v = await vereinLesen();
+      const r = await auffrischenWennMoeglich(v, DB, await eigeneKonten(v));
+      if (!r) return nichts(ctx, 'Paperless ist nicht eingerichtet.');
+      return r.gelesen ? `${n(r.gelesen, 'Rechnung', 'Rechnungen')} gelesen, ${r.offen} offen.` : nichts(ctx, `Nichts Neues, ${r.offen} offen.`);
+    },
+  },
+  {
     id: 'tco.fi.belegzuordnung',
     text: 'Neue Belege der gebuchten Zahlung zuordnen',
     beschreibung: 'Sucht zu jedem offenen Beleg in Paperless (z. B. aus dem Posteingang) die schon gebuchte Zahlung ohne Beleg. Nur wenn der Betrag genau '

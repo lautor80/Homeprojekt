@@ -25,8 +25,8 @@ export interface Verlauf { jahr: number; monat: number; einnahmen: number; ausga
 export interface OffeneRechnungen { halle: number; verzehr: number; beitraege: number; summe: number; anzahl: number;
   /** davon bis heute fällig, noch nicht fällig und dessen Termine */
   faellig: number; spaeter: number; termine: { faellig: string; betrag: number }[] }
-/** Monat nach heute (mindestens die nächsten zwei): erwartet = heutiger Kontostand + bis dahin fällige Rechnungen */
-export interface AusblickMonat { jahr: number; monat: number; offen: number; erwartet: number }
+/** Monat nach heute (mindestens die nächsten zwei): erwartet = heutiger Kontostand + bis dahin fällige Rechnungen − eigene offene Rechnungen (abgang) */
+export interface AusblickMonat { jahr: number; monat: number; offen: number; abgang: number; erwartet: number }
 
 export interface Finanzen {
   jahre: KeyText[]; jahreSel: string[]; konten: KeyText[]; kontenSel: string[]; jahreText: string; kontenText: string; mehrjahr: boolean;

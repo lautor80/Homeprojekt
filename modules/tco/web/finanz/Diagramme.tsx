@@ -124,7 +124,7 @@ export function VerlaufDiagramm({ punkte, schmal = false, zurFolie }: { punkte: 
         <text x={ML + slot * (ausblick.at(-1)! + 1)} y={y0 + 42} textAnchor="end" fontSize={10} fill={TEXT}>Ausblick</text>
         {ausblick.map((i) => (
           <circle key={i} cx={x(i)} cy={yl(punkte[i].erwartet!)} r={3} fill="#fff" stroke={C3} strokeWidth={1.5} opacity={0.75}>
-            <title>{`Ausblick Ende ${punkte[i].label}: ${fmt(punkte[i].erwartet!, 2)} € (heutiger Kontostand und bis dahin fällige Rechnungen)`}</title>
+            <title>{`Ausblick Ende ${punkte[i].label}: ${fmt(punkte[i].erwartet!, 2)} € (heutiger Kontostand, bis dahin fällige Rechnungen und offene eigene Rechnungen)`}</title>
           </circle>
         ))}
       </>}

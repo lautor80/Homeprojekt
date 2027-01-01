@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 190
 apps: /tco/dokumenteneingang, /tco/upload
 fuer: Vorstand, Kassenwart
-stand: 2026-12-22
+stand: 2027-01-01
 ---
 Belege und Schreiben, die per E-Mail kommen, legt der **Dokumenteneingang** automatisch nach einem Regelwerk in Paperless ab; was keiner Regel entspricht, steht in der Prüfliste. Mit dem **Dokumenten-Upload** legst du Dateien von Hand ab, auch mehrere auf einmal.
 
@@ -65,7 +65,7 @@ Im **Testlauf** wird nichts abgelegt – der Vorschlag steht in der Prüfliste. 
 
 Seit 2025 dürfen Firmen Rechnungen als **E-Rechnung** schicken: entweder als reine XML-Datei (**XRechnung**) oder als PDF mit eingebetteter XML (**ZUGFeRD** bzw. Factur-X). Der Dokumenteneingang erkennt beide Formen selbst, du musst dafür nichts einstellen.
 
-![Zahlungslauf, Reiter E-Rechnungen: erkannte Rechnungen mit Status, XML-Download und „Bezahlt“ bzw. „Nicht über Lauf“ (Beispiel mit erfundenen Firmen)](bilder/zahlungslauf-erechnungen.png)
+![Zahlungslauf, Reiter Offene Rechnungen: Rechnungen mit Zahlungsweg, Termin und Betrag (Beispiel mit erfundenen Firmen)](bilder/zahlungslauf-offene-rechnungen.png)
 
 ```ablauf
 Lieferant: schickt E-Rechnung per E-Mail
@@ -78,7 +78,7 @@ Kassenwart: bezahlt sie im Zahlungslauf oder kennzeichnet sie als anders bezahlt
 - Am Anhang steht der Hinweis *E-Rechnung … erkannt*. Eine reine XML-Datei kommt als **PDF** in Paperless an: vorne die Rechnung zum Lesen, die maßgebliche XML hängt im PDF. Ein ZUGFeRD-PDF bleibt unverändert.
 - In den **Regeln** gibt es die Bedingung **E-Rechnung erkannt (ja/nein)** und die Platzhalter **{rechnung.nummer}**, **{rechnung.datum}**, **{rechnung.faellig}**, **{rechnung.lieferant}** und **{rechnung.betrag}**, z. B. für Titel oder Dateiname.
 - Dieselbe Rechnung (gleicher Lieferant, Nummer und Datum) wird nur einmal vorgemerkt, auch wenn sie mit einer Mahnung noch einmal kommt.
-- Bezahlt wird im [Zahlungslauf](kapitel:tco-zahlungslauf), Reiter **E-Rechnungen**.
+- Bezahlt wird im [Zahlungslauf](kapitel:tco-zahlungslauf), Reiter **Offene Rechnungen**.
 
 ### Korrespondenten
 

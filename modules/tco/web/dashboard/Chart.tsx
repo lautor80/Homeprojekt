@@ -491,7 +491,7 @@ function Finanzen({ title, data, mehrjahr, zurFolie, W }: FinProps & { W: number
         ))}
         {ausblick.map((i) => (
           <circle key={`a${i}`} cx={x(i)} cy={ly(data[i].erwartet!)} r={3} fill="#fff" stroke={C1} strokeWidth={1.5} opacity={0.75}>
-            <title>{`Ausblick Ende ${mm(data[i])}/${data[i].jahr}: ${betrag(data[i].erwartet!)} EUR (heutiger Kontostand und bis dahin fällige Rechnungen)`}</title>
+            <title>{`Ausblick Ende ${mm(data[i])}/${data[i].jahr}: ${betrag(data[i].erwartet!)} EUR (heutiger Kontostand, bis dahin fällige Rechnungen und offene eigene Rechnungen)`}</title>
           </circle>
         ))}
       </>}

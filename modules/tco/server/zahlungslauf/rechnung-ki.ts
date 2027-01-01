@@ -79,6 +79,8 @@ export function rechnungAusKi(roh: unknown, eigene: (string | null | undefined)[
       zweck: text(a.verwendungszweck, 140) ?? (rechnungsnr ? `Rechnung ${rechnungsnr}` : null),
     }),
     hinweise,
+    faellig: faellig ? a.faellig_am as string : null,
+    weg: a.art === 'gutschrift' || a.art === 'angebot' ? 'NICHTS' : a.lastschrift === true ? 'LASTSCHRIFT' : a.schon_bezahlt === true ? 'NICHTS' : iban ? 'UEBERWEISUNG' : null,
   };
 }
 
