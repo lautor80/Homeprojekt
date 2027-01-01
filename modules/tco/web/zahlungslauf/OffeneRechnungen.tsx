@@ -21,7 +21,7 @@ type Weg = 'LASTSCHRIFT' | 'UEBERWEISUNG' | 'NICHTS';
 type Stand = 'ENTSCHEIDEN' | 'ERWARTET' | 'AUSGEBLIEBEN' | 'UEBERWEISEN' | 'BEREIT' | 'IM_LAUF' | 'BEZAHLT' | 'NICHTS';
 interface Zeile {
   art: 'DOK' | 'VEREIN' | 'ERE'; id: number; absender: string; titel: string; datum: string | null; betrag: number | null; stand: Stand; weg: Weg | null;
-  vorschlag: { weg: Weg | null; grund: string } | null; termin: string | null; geschaetzt: boolean; lauf: number | null; grund: string | null; erechnung: number | null;
+  vorschlag: { weg: Weg | null; grund: string } | null; termin: string | null; geschaetzt: boolean; lauf: number | null; grund: string | null; erechnung: number | null; gebucht?: boolean;
 }
 interface Liste { rechnungen: Zeile[]; ausgeblendet: { eigene: number; gutschriften: number; andere: number } | null; hinweis: string | null }
 interface Detail { zahlungen: { datum: string; betrag: number; text: string }[]; abbuchung: string | null; herkunft: 'BELEG' | 'MUSTER' | 'ZIEL' | null; grund: string | null; bekannt: Weg | null }
@@ -95,7 +95,8 @@ export function OffeneRechnungen({ start, onGeaendert, onLauf, onUeberweisen }: 
   const aktion = (r: Zeile): ReactNode => {
     if (r.lauf) return <Button design="Transparent" icon="journey-depart" onClick={() => onLauf(r.lauf!)}>{`Lauf ${r.lauf}`}</Button>;
     if (!darf) return null;
-    if (ERLEDIGT.includes(r.stand)) return r.stand === 'BEZAHLT' && r.grund?.startsWith('Gebucht') ? null : <Button design="Transparent" onClick={() => { void setzen(r, 'OFFEN', null); }}>Wieder öffnen</Button>;
+    if (r.gebucht) return <Button design="Transparent" onClick={() => setOffen(r)}>Ändern</Button>;
+    if (ERLEDIGT.includes(r.stand)) return <Button design="Transparent" onClick={() => { void setzen(r, 'OFFEN', null); }}>Wieder öffnen</Button>;
     if (r.art === 'DOK') {
       const ueb = onUeberweisen && (r.stand === 'UEBERWEISEN' || (r.stand === 'ENTSCHEIDEN' && r.vorschlag?.weg === 'UEBERWEISUNG'));
       return (
@@ -175,7 +176,7 @@ const HERKUNFT = { BELEG: 'Das Datum steht im Beleg.', MUSTER: 'Geschätzt nach 
 
 /** Dialog: Wie wird diese Rechnung bezahlt? Daneben der Beleg zum Vergleichen */
 function Entscheiden({ r, onClose, onFertig, onUeberweisen }: { r: Zeile; onClose: () => void; onFertig: (text: string) => void; onUeberweisen?: (id: number) => void }) {
-  const [weg, setWeg] = useState<Weg | null>(r.stand === 'ENTSCHEIDEN' ? r.vorschlag?.weg ?? null : r.weg);
+  const [weg, setWeg] = useState<Weg | null>(r.stand === 'ENTSCHEIDEN' ? r.vorschlag?.weg ?? null : r.stand === 'NICHTS' ? 'NICHTS' : r.weg);
   const [betrag, setBetrag] = useState(betragText(r.betrag));
   const [termin, setTermin] = useState(r.weg === 'LASTSCHRIFT' ? r.termin ?? '' : '');
   const [grund, setGrund] = useState('');
@@ -244,6 +245,7 @@ function Entscheiden({ r, onClose, onFertig, onUeberweisen }: { r: Zeile; onClos
           {error && <MessageStrip design="Negative" onClose={() => setError(null)}>{error}</MessageStrip>}
           <Text>{`${r.titel}${r.datum ? ` vom ${dat(r.datum)}` : ''}${r.betrag !== null ? `, ${eur(r.betrag)}` : ''}`}</Text>
           {r.stand === 'AUSGEBLIEBEN' && <MessageStrip design="Critical" hideCloseButton>{`Die Abbuchung wurde um den ${dat(r.termin)} erwartet und ist noch keiner Buchung zugeordnet. Bitte die Bankumsätze prüfen oder den Tag ändern.`}</MessageStrip>}
+          {r.gebucht && <MessageStrip design="Information" hideCloseButton>Der Beleg hängt schon an einer Buchung. Deine Entscheidung ändert die Buchung nicht.</MessageStrip>}
           {hinweis && <MessageStrip design={r.vorschlag?.weg || kiText ? 'Information' : 'Critical'} hideCloseButton>{hinweis}</MessageStrip>}
           <div className="zl-ueb__feld">
             <Label>Wie wird bezahlt?</Label>
@@ -278,7 +280,7 @@ function Entscheiden({ r, onClose, onFertig, onUeberweisen }: { r: Zeile; onClos
               <Text className="portal-muted portal-small">Nur wenn der Beleg schlecht erkannt wurde. Er geht dafür an die KI, jeder Aufruf kostet etwas.</Text>
             </div>
           )}
-          {(r.weg === 'LASTSCHRIFT' || r.stand === 'UEBERWEISEN') && <Link onClick={() => { void senden('OFFEN'); }}>Entscheidung zurücknehmen</Link>}
+          {(r.weg === 'LASTSCHRIFT' || r.stand === 'UEBERWEISEN' || (r.gebucht && r.stand === 'NICHTS')) && <Link onClick={() => { void senden('OFFEN'); }}>Entscheidung zurücknehmen</Link>}
         </div>
       </div>
     </Dialog>

@@ -58,7 +58,7 @@ Kassenwart: Abbuchung im Bankimport buchen, der Beleg ist schon vorgeschlagen
 Portal: Rechnung ist erledigt
 ```
 
-**Welche Belege hier stehen:** Dokumente in Paperless mit Dokumenttyp und Speicherpfad der Buchhaltung, die noch an keiner Buchung hängen. Eigene Rechnungen des Vereins (z. B. Hallenrechnungen), Gutschriften mit negativem Betrag, Erstattungen an Einreicher und Belege mit Status *gezahlt* blendet das Portal aus. Wie viele das sind, steht unter der Liste.
+**Welche Belege hier stehen:** Dokumente in Paperless mit Dokumenttyp und Speicherpfad der Buchhaltung, die noch an keiner Buchung hängen. Eigene Rechnungen des Vereins (z. B. Hallenrechnungen), Gutschriften mit negativem Betrag, Erstattungen an Einreicher, Kontoauszüge und Belege mit Status *gezahlt* blendet das Portal aus. Wie viele das sind, steht unter der Liste.
 
 **Woher der Vorschlag kommt:**
 
@@ -73,6 +73,8 @@ Ein Fragezeichen hinter dem Zahlungsweg heißt: Das ist ein Vorschlag, du hast n
 **Der Tag der Abbuchung** kommt aus dem Beleg. Steht dort keiner, nimmt das Portal den Tag der Abbuchung im Vorjahr, sonst 14 Tage nach dem Rechnungsdatum. Unter dem Feld steht, woher der Tag ist.
 
 **Abbuchung fehlt** erscheint rot und auf der Startseite, wenn die Bankumsätze schon eine Woche über den erwarteten Tag hinaus gebucht sind und der Beleg noch an keiner Buchung hängt, spätestens nach 30 Tagen.
+
+Für die **Bank 1 Saar** ist *Nichts zu zahlen* schon gemerkt, weil sie ihre Entgelte selbst abbucht.
 
 ## Rechnungen durch den Verein bezahlen
 
@@ -162,7 +164,7 @@ Die Grenzen (ab 2026: 3.300 € Übungsleiter-, 960 € Ehrenamtspauschale) steh
   - **Nichts zu zahlen:** z. B. schon einbehalten oder storniert, Grund freiwillig.
   - Mit dem Haken **Für … immer vorschlagen** merkt sich das Portal die Wahl für den Absender. Bei *Nichts zu zahlen* gelten dessen neue Rechnungen damit gleich als erledigt.
 - **Wer darf:** *Zahlungslauf zusammenstellen*, nur mit eigener Anmeldung.
-- **Danach:** Ein Merkposten zählt im Ausblick auf den Kontostand mit und wird nicht überwiesen. **Ansehen** → **Entscheidung zurücknehmen** macht die Wahl rückgängig.
+- **Danach:** Ein Merkposten zählt im Ausblick auf den Kontostand mit und wird nicht überwiesen. **Ansehen** → **Entscheidung zurücknehmen** macht die Wahl rückgängig. Hängt der Beleg schon an einer Buchung, kannst du trotzdem entscheiden (**Erledigte anzeigen** → **Ändern**), nur nicht überweisen: Das wäre doppelt. Die Buchung bleibt, wie sie ist.
 
 ### Abbuchung zum Merkposten buchen
 - **So geht es:** in den [FI-Belegen](kapitel:tco-fi-belege) die Bankumsätze einlesen. Bei der Abbuchung steht *Merkposten* mit dem Absender, der Beleg ist vorgeschlagen. Buchen wie gewohnt.

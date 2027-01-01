@@ -19,7 +19,7 @@ const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 const { addTage, heute } = await import('../../modules/tco/server/format.js');
 const { terminImText, ueberweisungImText } = await import('../../modules/tco/server/zahlungslauf/rechnung-lesen.js');
-const { eigeneRechnung, merkpostenFinden, terminAusHistorie, vorschlagen, wegAusBeleg } = await import('../../modules/tco/server/zahlungslauf/offene-rechnungen.js');
+const { eigeneRechnung, istKontoauszug, merkpostenFinden, terminAusHistorie, vorschlagen, wegAusBeleg } = await import('../../modules/tco/server/zahlungslauf/offene-rechnungen.js');
 const { ausgeblieben } = await import('../../modules/tco/server/zahlungslauf/rechnung-stand.js');
 
 const IBAN = 'DE89370400440532013000';
@@ -30,7 +30,7 @@ const ABBUCHUNG = addTage(H, 40);
 // ---------------------------------------------------------------- Paperless-Attrappe
 type Dok = { id: number; title: string; content: string; created: string; correspondent: number; document_type: number; storage_path: null; custom_fields: { field: number; value: unknown }[] };
 const F = { folge: 40, status: 41, sap: 42, betrag: 43, beleg: 44 };
-const KORR = [{ id: 1, name: 'Musterschutz Versicherung' }, { id: 2, name: 'Sportfachhandel Beispiel GmbH' }, { id: 3, name: 'Gartenbau Grünschnitt' }, { id: 4, name: 'Kartendienst Muster' }, { id: 5, name: 'Erika Beispiel' }];
+const KORR = [{ id: 1, name: 'Musterschutz Versicherung' }, { id: 2, name: 'Sportfachhandel Beispiel GmbH' }, { id: 3, name: 'Gartenbau Grünschnitt' }, { id: 4, name: 'Kartendienst Muster' }, { id: 5, name: 'Erika Beispiel' }, { id: 6, name: 'Bank1Saar' }];
 const FELDER = [
   { id: F.folge, name: 'Folgeaktion', data_type: 'select', extra_data: { select_options: [{ id: 'a1', label: 'Überweisung an Einreicher' }, { id: 'a2', label: 'Zahlung durch Verein' }] } },
   { id: F.status, name: 'Status', data_type: 'select', extra_data: { select_options: [{ id: 's1', label: 'Offen' }, { id: 's2', label: 'gezahlt' }] } },
@@ -223,10 +223,25 @@ test('Gebucht mit Beleg = erledigt, Zuordnung gelöst = wieder offen', async () 
   docs.get(501)!.custom_fields.push({ field: F.sap, value: true });
   const z = await zeile(501);
   assert.deepEqual([z.stand, /Gebucht am/.test(z.grund)], ['BEZAHLT', true]);
-  await entscheide(501, { weg: 'OFFEN' }, 400);
+  // auch mit Buchung entscheidbar, nur nicht überweisen
+  assert.match(JSON.stringify(await entscheide(501, { weg: 'UEBERWEISUNG' }, 400)), /doppelt/);
+  await entscheide(501, { weg: 'NICHTS', merken: true });
+  assert.deepEqual([(await zeile(501)).stand, (await zeile(501)).gebucht], ['NICHTS', true]);
+  await entscheide(501, { weg: 'OFFEN' });
+  assert.equal(await zeile(501), undefined, 'gebucht und ohne Entscheidung: nicht mehr in der Liste');
+  await sql`insert into tco.rechnung_zahlweg (doc_id, weg, betrag, termin, von) values (501, 'LASTSCHRIFT', 210.4, ${addTage(H, -10)}, 'Test')`;
   await sql`delete from tco.fipapermap where doknr = '501'`;
   docs.get(501)!.custom_fields.pop();
   assert.equal((await zeile(501)).stand, 'AUSGEBLIEBEN');
+});
+
+test('Kontoauszüge stehen nicht in der Liste, für die Bank 1 Saar ist nie etwas zu zahlen', async () => {
+  assert.deepEqual(['Kontoauszug Nr. 2/2026 Musterbank', 'Kontoauszüge 2026', 'Rechnung 4711'].map(istKontoauszug), [true, true, false]);
+  dok(550, 6, null, 'Bitte überweisen Sie auf unser Konto. IBAN: DE89 3704 0044 0532 0130 00', { title: 'Kontoauszug Nr. 2/2026 Bank1Saar' });
+  dok(551, 6, 12, 'Entgelt', { title: 'Entgeltinformation' });
+  assert.equal(await zeile(550), undefined);
+  const z = await zeile(551);
+  assert.deepEqual([z.stand, z.grund], ['NICHTS', 'Für diesen Absender gemerkt: nichts zu zahlen']);
 });
 
 test('Nichts zu zahlen mit gemerktem Absender: auch die nächste Rechnung ist gleich erledigt und lässt sich öffnen', async () => {
