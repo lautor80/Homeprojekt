@@ -173,11 +173,8 @@ test('Fehlende Belege: Textfilter wirkt beim Tippen, Konten über die Auswahl', 
   await page.locator('ui5-button', { hasText: 'Filter zurücksetzen' }).click();
   await expect(zeilen).toHaveCount(2);
   const konten = page.locator('ui5-multi-combobox[accessible-name="Konten"]');
-  await konten.locator('input').first().pressSequentially('654');
-  await expect(konten.locator('ui5-responsive-popover[open]').first()).toBeVisible(); // erst dann wirken die Pfeiltasten
-  await page.keyboard.press('ArrowDown');
-  await page.keyboard.press('Space');
-  await page.keyboard.press('Escape');
+  await konten.locator('ui5-icon').last().click();
+  await konten.locator('ui5-mcb-item[data-k="654"]').click();
   await expect(zeilen).toHaveCount(1);
   await expect(zeilen).toContainText('Umbuchung vom Darlehen');
   await page.screenshot({ path: 'test-results/fi-neu-belege-filter.png' });
