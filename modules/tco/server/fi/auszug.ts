@@ -22,7 +22,7 @@ export const auszugNr = (a: { nummer: number | null; jahr: number | null }) => `
 
 /**
  * PDF als Kontoauszug lesen; null = etwas anderes (Rechnung, anderes Format) – dann gilt der normale Weg als FI-Beleg.
- * 'foto' = fotografierter Auszug der Sparkasse: Das Lesen dauert und läuft über `fotoLauf`.
+ * 'foto' = fotografierter oder gescannter Auszug (Sparkasse, Bank 1 Saar): Das Lesen dauert und läuft über `fotoLauf`.
  */
 export async function auszugAusPdf(pdf: Buffer): Promise<Auszug | 'foto' | null> {
   if (pdf.subarray(0, 5).toString('latin1') !== '%PDF-') return null;
@@ -32,7 +32,7 @@ export async function auszugAusPdf(pdf: Buffer): Promise<Auszug | 'foto' | null>
   const a = /Kontoauszug/.test(erste) ? auszugLesen(await lesen(SEITEN_MAX)) : null;
   if (a) return a;
   // ohne Textebene oder mit der Texterkennung von Paperless: Foto oder Scan
-  if (erste && !/sparkasse|ontostandinE/i.test(erste)) return null;
+  if (erste && !/sparkasse|ontostandinE|ontoauszug.*(Bu-?Tag|ontostandvom)/i.test(erste)) return null;
   return fotoErgebnis(pruefsumme(pdf)) || await istFotoAuszug(pdf) ? 'foto' : null;
 }
 /** Ergebnis zum Ablegen: Text sofort, Fotos aus dem Speicher */

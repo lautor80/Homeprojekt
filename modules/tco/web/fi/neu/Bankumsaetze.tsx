@@ -10,7 +10,7 @@ import { dat, eur } from '../../util';
 import { BankZugangDialog } from '../BankZugang';
 import { ZuordnenDialog } from '../FiDialoge';
 import { fiBelegZiel } from '../ablage';
-import { auszuegeOeffnen, istPdf, type AuszugWunsch } from '../auszug';
+import { auszuegeOeffnen, istAuszugDatei, type AuszugWunsch } from '../auszug';
 import { abzugText, onlinePositionText } from '../positionen';
 import { PositionFelder } from '../PositionFelder';
 import { GebuehrHinweis } from '../GebuehrHinweis';
@@ -87,9 +87,9 @@ export function Bankumsaetze({ init, konto, auszugWunsch, rechnungen, onZurueck,
   const quellen = (
     <div className="fi-n__karte fi-n__block">
       {im.nurAuszug ? <Text>Konto {im.konto} wird aus Kontoauszügen gebucht. Lege den Auszug unter „Kontoauszüge“ ab, seine offenen Zeilen erscheinen dann hier mit Buchungsvorschlag.</Text>
-        : <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${im.konto}`, annehmen: (fs) => { if (fs.some(istPdf)) { auszuegeOeffnen(fs.filter(istPdf)); return; } setQuelle(false); void im.dateiLaden(fs[0]); } }} groesse="Dot"
-                     accept=".csv,.txt,.xml,.zip,.sta,.mt940,.940,.pdf,text/csv,text/plain,text/xml,application/xml,application/zip,application/pdf"
-                     titel="Bankdatei hier ablegen" text="CSV, camt oder MT940 hierher ziehen oder klicken; Kontoauszüge als PDF werden abgelegt und zugeordnet" />}
+        : <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${im.konto}`, annehmen: (fs) => { if (fs.some(istAuszugDatei)) { auszuegeOeffnen(fs.filter(istAuszugDatei)); return; } setQuelle(false); void im.dateiLaden(fs[0]); } }} groesse="Dot"
+                     accept=".csv,.txt,.xml,.zip,.sta,.mt940,.940,.pdf,image/*,text/csv,text/plain,text/xml,application/xml,application/zip,application/pdf"
+                     titel="Bankdatei hier ablegen" text="CSV, camt oder MT940 hierher ziehen oder klicken; Kontoauszüge als PDF oder Foto werden abgelegt und zugeordnet" />}
       {im.abrufAn && !im.nurAuszug && <div className="fi-n__knoepfe">
         {!im.abrufPassend && im.abrufFrei.length > 1 && <Select onChange={(e) => im.setAbrufIban((e.detail.selectedOption as HTMLElement).dataset.i ?? '')}>
           <Option data-i="" selected={!im.abrufIban}>– Bankkonto wählen –</Option>

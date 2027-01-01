@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { BusyIndicator, Button, CheckBox, Dialog, Label, MessageStrip, ObjectStatus, Option, Panel, Select, Text, Title } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
 import { AblageFlaeche } from '@core/ablage';
+import { fotosZuPdf, istFoto } from '@core/scan-fotos';
 import { FussLeiste } from '@core/components/DialogFuss';
 import { DIALOG_BREITE } from '@core/geraet';
 import { useCan, useFunktion } from '@core/session';
@@ -69,17 +70,24 @@ export function KontoauszuegeDialog() {
     setDateien(map);
     void pruefen(map);
   }
-  function annehmen(files: File[]) {
+  async function annehmen(files: File[]) {
+    const pdfs = files.filter(istPdf), fotos = files.filter((f) => !istPdf(f) && istFoto(f));
+    if (fotos.length) {
+      const nr = ++lauf.current;
+      setBusy(fotos.length === 1 ? 'Foto wird vorbereitet …' : `${fotos.length} Fotos werden vorbereitet …`); setFehler(null); setOk(null);
+      try { pdfs.push(await fotosZuPdf(fotos)); } catch (e) { if (nr === lauf.current) { setBusy(null); setFehler((e as Error).message); } return; }
+      if (nr !== lauf.current) return;
+    }
     // gleiche Namen aus verschiedenen Ordnern bleiben unterscheidbar
     const map = new Map<string, Quelle>();
-    for (const f of files.filter(istPdf)) { let n = f.name; for (let i = 2; map.has(n); i++) n = `${f.name} (${i})`; map.set(n, f); }
-    if (!map.size) { setFehler('Kontoauszüge bitte als PDF ablegen.'); return; }
+    for (const f of pdfs) { let n = f.name; for (let i = 2; map.has(n); i++) n = `${f.name} (${i})`; map.set(n, f); }
+    if (!map.size) { setFehler('Kontoauszüge bitte als PDF oder Foto ablegen.'); return; }
     setDateien(map);
     void pruefen(map);
   }
   useAuszuegeOeffnen((files) => {
     setOffen(true); setFehler(null); setOk(null); setGeprueft(null); setKonto('');
-    if (files?.length) annehmen(files); else { setListe(null); void listeLaden(); }
+    if (files?.length) void annehmen(files); else { setListe(null); void listeLaden(); }
   });
 
   /** eine Datei kann mehrere Auszüge enthalten */
@@ -180,7 +188,7 @@ export function KontoauszuegeDialog() {
         </>}
 
         {!geprueft && !busy && <>
-          {buchen && <AblageFlaeche ziel={{ titel: 'Kontoauszüge', annehmen }} accept=".pdf,application/pdf" groesse="Dot" titel="Kontoauszüge hier ablegen" text="PDF-Auszüge der Bank hierher ziehen oder klicken, auch mehrere auf einmal" />}
+          {buchen && <AblageFlaeche ziel={{ titel: 'Kontoauszüge', annehmen: (fs) => void annehmen(fs) }} scannen accept=".pdf,application/pdf,image/*" groesse="Dot" titel="Kontoauszüge hier ablegen" text="PDF der Bank oder Fotos, bei Fotos alle Seiten eines Auszugs zusammen" />}
           {buchen && <div><Button icon="documents" onClick={() => setWaehlen(true)}>Aus Paperless wählen</Button></div>}
           {uebersicht.rest.map((h) => <MessageStrip key={h} design="Information" hideCloseButton>{h}</MessageStrip>)}
           {liste && !liste.auszuege.length && <Text>Noch kein Auszug abgelegt.</Text>}

@@ -5,7 +5,7 @@ Stand 01.01.2027. PDF-Auszüge der Bank werden beim Hineinziehen erkannt, nach P
 | Teil | Wo |
 |---|---|
 | Lesen und Abgleichsregeln (ohne Datenbank) | `modules/tco/server/fi/auszug-lesen.ts` |
-| Fotografierte Sparkassen-Auszüge | `fi/auszug-foto.ts` (Auswertung, ohne Datenbank), `fi/auszug-scan.ts` (Seiten lesen im Hintergrund), Texterkennung `server/src/lib/bildtext.ts` (`dokumentZeilen`) |
+| Fotografierte Auszüge | `fi/auszug-foto.ts` (Sparkasse) und `fi/auszug-foto-bank.ts` (Bank 1 Saar), beide ohne Datenbank, `fi/auszug-scan.ts` (Seiten lesen im Hintergrund), Texterkennung `server/src/lib/bildtext.ts` (`dokumentZeilen`) |
 | Ablage, Zuordnung, Übersicht | `fi/auszug.ts`, `fi/auszug-routes.ts` (`/fi/auszuege…`) |
 | Tabellen (Migrationen 262, 289) | `tco.bank_auszug` (aus 249, erweitert), `tco.bank_auszug_zeile`, `tco.bank_auszug_buchung` (Änderungsbeleg `FIBELEG`) |
 | Oberfläche | `web/fi/FiAuszuege.tsx` (Dialog, hängt an der Seite), `web/fi/auszug.ts` (Öffnen von überall), `fiBelegZiel` |
@@ -13,7 +13,7 @@ Stand 01.01.2027. PDF-Auszüge der Bank werden beim Hineinziehen erkannt, nach P
 
 ## Regeln
 
-- **Erkennen am Inhalt**, nicht am Dateinamen: `POST /fi/belege/hochladen` mit `auszugErkennen` legt einen Auszug nicht als Beleg ab, die Oberfläche öffnet den Dialog. Unterstützt sind PDFs der Bank 1 Saar (Volks- und Raiffeisenbanken) und fotografierte oder gescannte Zettel aus dem Auszugsdrucker der Sparkasse. Andere PDFs laufen wie bisher als FI-Beleg.
+- **Erkennen am Inhalt**, nicht am Dateinamen: `POST /fi/belege/hochladen` mit `auszugErkennen` legt einen Auszug nicht als Beleg ab, die Oberfläche öffnet den Dialog. Unterstützt sind Auszüge der Bank 1 Saar (Volks- und Raiffeisenbanken) als PDF, Foto oder Scan und fotografierte oder gescannte Zettel aus dem Auszugsdrucker der Sparkasse. Andere PDFs laufen wie bisher als FI-Beleg.
 - **Verlässlich oder gar nicht:** Alter Kontostand + Zeilen müssen den neuen Kontostand ergeben, sonst wird nichts abgelegt.
 - **Zuordnung:** gleicher Betrag, jede Buchung nur einmal. Sicher ist der gleiche Buchungs- oder Wertstellungstag, bis 5 Tage nur bei eindeutigem Treffer oder passendem Text. Bis 14 Tage wird vorgeschlagen und muss bestätigt werden. Sammelgutschriften treffen alle Buchungen mit gleichem Tag und gleicher externer Nummer. Stornierte und von Hand gegengebuchte Doppelbuchungen bleiben außen vor.
 - **Gespeichert wird genau, was angezeigt wurde.** Der Server prüft Summe, Konto, Storno und ob die Buchung noch frei ist.
@@ -40,6 +40,17 @@ Per FinTS abgerufene PDF-Auszüge (siehe [Bankabruf](bankabruf.md)) werden wie b
 - **Konto:** Auszüge gibt es für Konten mit Bankdatei und für von Hand gebuchte Konten außer der Barkasse. Ist die IBAN noch unbekannt, schlägt das Portal das Konto vor, das wie die Bank heißt.
 - **Entgelte:** „Entgeltabrechnung“ und Kartenentgelt der Sparkasse sind mit dem Auszug belegt. Die Posten stammen aus der Anlage, die nach Betrag und Abrechnungstag zugeordnet wird.
 - **Alte Stornos** aus der Altdatenbank („Storno 36583: …“, ohne Verweis) heben sich mit ihrer Buchung auf.
+
+## Fotografierte Auszüge der Bank 1 Saar (01.01.2027)
+
+Torsten: „Sorge dafür, dass 3508 auch ausgelesen und per Foto als Kontoauszug importiert werden kann. Diese Funktion ist zusätzlich zum regulären PDF-Import zu bauen.“ Das PDF der Bank läuft unverändert über die Textebene.
+
+- **Eine Auswertung:** `bankFotoLesen` schreibt aus den Textstellen denselben Text, den das PDF enthält, und gibt ihn an `auszugLesen`. Jahr, Anlagen, Entgelte und das Weglassen von IBAN und Mandat gelten damit für beide Wege.
+- **Zeilen und Beträge** werden auf jeder Seite von oben nach unten gepaart, weil die Beträge auf gewölbtem Papier bis zu einer halben Zeile höher liegen. Anzahl und Lage müssen passen.
+- **Kontrolle je Seite:** Stand oder Übertrag oben + Zeilen = Übertrag oder Stand unten, und die Seiten müssen aneinander anschließen. Nur Seiten, die nicht aufgehen, werden in anderer Größe neu gelesen; bleibt es dabei, nennt die Meldung die Seite. Fehlt ein S oder H, entscheidet die Rechnung, aber nur bei genau einer Lösung. Eine unlesbare Anlage hält den Auszug nicht auf, dann fehlen nur die Einzelposten.
+- **Reihenfolge** nach der aufgedruckten Seitenzahl; doppelt fotografierte Seiten zählen einmal. `blatt` ist die aufgedruckte Seite, `seite` die im PDF.
+- **Umlaute:** PP-OCR kennt keine und verwechselt O/0 und l/1. Jede Seite wird deshalb zusätzlich mit tesseract gelesen; dessen Schreibweise gilt nur bei sonst gleichen Zeichen (`mitUmlauten`), Zahlen bleiben. Der Abgleich mit den Buchungen vergleicht ohne Umlautpunkte.
+- **Fotos statt PDF:** `web/src/scan-fotos.ts` macht im Browser aus den gewählten Bildern ein PDF, **Scannen** nutzt den vorhandenen Scan-Dialog. Der Server bekommt immer ein PDF. Fotos, die auf eine Buchung gezogen werden, bleiben Belege.
 
 ## Offene Zeilen buchen (31.12.2026)
 

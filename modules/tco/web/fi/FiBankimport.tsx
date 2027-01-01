@@ -10,7 +10,7 @@ import { ZuordnenDialog } from './FiDialoge';
 import { PositionFelder } from './PositionFelder';
 import { AblageFlaeche } from '@core/ablage';
 import { fiBelegZiel } from './ablage';
-import { auszuegeOeffnen, istPdf } from './auszug';
+import { auszuegeOeffnen, istAuszugDatei } from './auszug';
 import { betragParse, betragText, rechnungsKonto } from './typen';
 import { abzugText, onlinePositionText } from './positionen';
 import { GebuehrHinweis } from './GebuehrHinweis';
@@ -185,9 +185,9 @@ export function BankimportDialog(props: BankimportProps) {
       {nurAuszug && !datei && !busy && <Text>Konto {konto} wird aus Kontoauszügen gebucht. Lege den Auszug unter „Kontoauszüge“ ab, seine offenen Zeilen erscheinen dann hier mit Buchungsvorschlag.</Text>}
       {!manuell && konto && !nurAuszug && (
         <div style={{ marginBottom: '0.75rem' }}>
-          <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${konto}`, annehmen: (fs) => { if (fs.some(istPdf)) auszuegeOeffnen(fs.filter(istPdf)); else dateiLaden(fs[0]); } }} accept=".csv,.txt,.xml,.zip,.sta,.mt940,.940,.pdf,text/csv,text/plain,text/xml,application/xml,application/zip,application/pdf"
+          <AblageFlaeche ziel={{ titel: `Bankdatei Konto ${konto}`, annehmen: (fs) => { if (fs.some(istAuszugDatei)) auszuegeOeffnen(fs.filter(istAuszugDatei)); else dateiLaden(fs[0]); } }} accept=".csv,.txt,.xml,.zip,.sta,.mt940,.940,.pdf,image/*,text/csv,text/plain,text/xml,application/xml,application/zip,application/pdf"
                          groesse={datei ? 'Dot' : 'Spot'} titel="Bankdatei (CSV, camt oder MT940) hier ablegen"
-                         text="Umsatzexport der Bank hierher ziehen oder klicken zum Auswählen (CSV, camt.052/.053 als XML oder ZIP, MT940) – danach werden die Umsätze abgeglichen und Belege vorgeschlagen. Kontoauszüge als PDF werden abgelegt und den Buchungen zugeordnet." />
+                         text="Umsatzexport der Bank hierher ziehen oder klicken zum Auswählen (CSV, camt.052/.053 als XML oder ZIP, MT940) – danach werden die Umsätze abgeglichen und Belege vorgeschlagen. Kontoauszüge als PDF oder Foto werden abgelegt und den Buchungen zugeordnet." />
           {abrufAn && (
             <FlexBox wrap="Wrap" alignItems="End" style={{ gap: '0.75rem', marginTop: '0.5rem' }}>
               {!abrufPassend && abrufFrei.length > 1 && (

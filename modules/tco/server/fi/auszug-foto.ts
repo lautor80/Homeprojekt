@@ -54,7 +54,7 @@ export function ibanGueltig(iban: string): boolean {
   return r === 1;
 }
 /** IBAN aus Bankleitzahl und Kontonummer – die stehen auf jedem Zettel */
-function ibanAus(blz: string, konto: string): string {
+export function ibanAus(blz: string, konto: string): string {
   const bban = blz + konto.padStart(10, '0');
   let r = 0;
   for (const c of `${bban}131400`) r = (r * 10 + Number(c)) % 97;
@@ -168,7 +168,7 @@ function haeufigster(l: (number | null | undefined)[]): number | null {
   return [...da].sort((a, b) => zahl(b) - zahl(a))[0] ?? null;
 }
 
-export interface Lesung { seite: number; zeilen: BildZeile[] }
+export interface Lesung { seite: number; zeilen: BildZeile[]; /** dieselbe Seite mit tesseract gelesen, für Umlaute */ text?: string }
 
 /**
  * Alle Auszüge einer Datei. Eine Seite darf mehrfach gelesen vorliegen (andere Bildgröße); je Zettel zählt die beste Lesung.
