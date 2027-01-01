@@ -94,6 +94,8 @@ export interface RangZeile { /** Kennung für das Profil */ wer: string; platz: 
 export interface TrainingAntwort { punkt: boolean; gesammelt: number }
 
 const T = `${TCO}/tour`;
+/** Aushang als PDF mit dem gültigen QR-Code (Recht tco.tour:pflege) */
+export const AUSHANG_PDF = `${T}/pflege/halle/pdf`;
 export const tourApi = {
   stand: () => api.get<TourStand>(T),
   spielerSichern: (spieler: TourSpieler) => api.put<unknown>(`${T}/spieler`, { spieler }),

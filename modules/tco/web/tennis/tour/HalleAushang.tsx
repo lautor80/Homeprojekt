@@ -1,38 +1,27 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BusyIndicator, Button, MessageStrip } from '@ui5/webcomponents-react';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
-import { druckFenster } from '@core/dateiAnsicht';
-import { fehlerMelden } from '@core/fehler';
+import { PdfDialog } from '@core/components/PdfDialog';
 import { toast } from '@core/toast';
-import { datum, fehlerText, tourApi, type HalleAushang } from './api';
+import { AUSHANG_PDF, datum, fehlerText, tourApi, type HalleAushang } from './api';
 import { Karte } from './teile';
 
 /**
- * Club-Tour – Aushang für die Halle (Reiter „Pflege“): A4-Blatt mit dem gültigen QR-Code drucken, neuen Code vergeben.
- * Das Blatt ist ein fertiges Bild (gezeichnet mit scripts/club-tour-aushang/), nur der QR-Code liegt darüber.
+ * Club-Tour – Aushang für die Halle (Reiter „Pflege“): A4-Blatt mit dem gültigen QR-Code als PDF öffnen, neuen Code vergeben.
+ * Drucken, Teilen und Herunterladen übernimmt der PdfDialog – auch in der installierten App. Hier steht nur die Vorschau:
+ * ein fertiges Bild (gezeichnet mit scripts/club-tour-aushang/), darüber der QR-Code.
  */
 const BLATT = '/tennis/aushang/club-tour-halle.webp';
-/** Platz des QR-Codes auf dem Blatt in mm (gleich in scripts/club-tour-aushang/aushang.cjs) */
+/** Platz des QR-Codes auf dem Blatt in mm (gleich in scripts/club-tour-aushang/aushang.cjs und aushangPdf in server/tour/halle.ts) */
 const QR = { links: 20, oben: 98, breite: 68 };
 const prozent = (x: number, von: number) => `${(x / von) * 100}%`;
 const lage = { position: 'absolute', left: prozent(QR.links, 210), top: prozent(QR.oben, 297), width: prozent(QR.breite, 210) } as const;
-
-function drucken(qr: string) {
-  const w = druckFenster('width=820,height=1000');
-  if (!w) { toast('Bitte Pop-ups für das Portal erlauben, um den Aushang zu drucken.'); return; }
-  w.document.write(`<!doctype html><html lang="de"><head><meta charset="utf-8"><title>Aushang Club-Tour</title>
-    <style>@page{size:A4 portrait;margin:0}*{margin:0;padding:0}html,body{width:210mm;height:296.5mm;overflow:hidden}.b{position:relative;width:210mm;height:296.5mm;overflow:hidden;-webkit-print-color-adjust:exact;print-color-adjust:exact}
-    .b img{position:absolute;left:0;top:0;width:210mm}.b img.q{left:${QR.links}mm;top:${QR.oben}mm;width:${QR.breite}mm}</style></head>
-    <body><div class="b"><img src="${window.location.origin}${BLATT}" alt="Aushang Club-Tour"><img class="q" src="${qr}" alt="QR-Code"></div></body></html>`);
-  w.document.close();
-  // Drucken, sobald beide Bilder da sind – von hier aus angestoßen (ein Skript im Dokument ließe die Content-Security-Policy nicht zu)
-  void Promise.all(Array.from(w.document.images).map((b) => b.decode().catch(fehlerMelden('Bild des Aushangs')))).then(() => window.setTimeout(() => w.print(), 200));
-}
 
 export function PflegeHalle() {
   const [d, setD] = useState<HalleAushang | null>(null);
   const [fehler, setFehler] = useState<string | null>(null);
   const [frage, setFrage] = useState(false);
+  const [offen, setOffen] = useState(false);
   const [laeuft, setLaeuft] = useState(false);
   const laden = useCallback(() => { tourApi.pflegeHalle().then((r) => { setD(r); setFehler(null); }).catch((e) => setFehler(`Der Aushang konnte nicht geladen werden: ${fehlerText(e)}`)); }, []);
   useEffect(laden, [laden]);
@@ -54,10 +43,11 @@ export function PflegeHalle() {
         </div>
         <span className="tco-tour-leise tco-tour-klein">Code gültig seit {datum(d.seit!)}{d.von ? `, vergeben von ${d.von}` : ''}</span>
         <div className="tco-tour-zeile">
-          <Button design="Emphasized" icon="print" onClick={() => drucken(d.qr!)}>Aushang drucken</Button>
+          <Button design="Emphasized" icon="pdf-attachment" onClick={() => setOffen(true)}>Drucken oder verschicken</Button>
           <Button disabled={laeuft} onClick={() => setFrage(true)}>Neuer Code</Button>
         </div>
       </>}
+      <PdfDialog url={offen ? AUSHANG_PDF : null} title="Aushang Club-Tour" filename="Aushang_Club-Tour.pdf" onClose={() => setOffen(false)} />
       <ConfirmDialog open={frage} title="Neuen QR-Code vergeben" confirmText="Neuer Code" danger
                      text="Der Aushang, der jetzt in der Halle hängt, gilt danach nicht mehr. Drucke ihn neu und tausche ihn aus." onConfirm={neu} onCancel={() => setFrage(false)} />
     </Karte>
