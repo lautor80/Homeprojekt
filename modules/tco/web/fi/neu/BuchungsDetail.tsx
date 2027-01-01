@@ -82,7 +82,7 @@ export function BuchungsDetail({ z, ziele, stand, rechnungen, buchen, storno, ko
         {v && <Button design="Emphasized" disabled={busy} onClick={() => tun(() => vorschlagZuordnen(v, nr, ziele))}>Zuordnen</Button>}
         {paperless && <Button icon="add-document" onClick={() => aktionen.zuordnen(z)}>{v ? 'Anderer Beleg' : 'Beleg suchen'}</Button>}
         {paperless && <ScanKnopf titel={`Buchung ${nr}`} onAblegen={(files) => ablegen(files, ziel)} />}
-        {auszugDok && <Button design="Transparent" disabled={busy} tooltip="Zum Beispiel für Darlehensraten: Der Kontoauszug wird als Beleg zugeordnet"
+        {auszugDok && <Button design="Transparent" disabled={busy} tooltip="Wenn es keine weiteren Unterlagen gibt: Der Kontoauszug wird als Beleg zugeordnet"
                               onClick={() => tun(() => api.post(`${F}/belege/zuordnen`, { internenr: ziele, doks: [auszugDok], dauer: true }))}>Kontoauszug genügt</Button>}
         <Button design="Transparent" onClick={() => setKeinBeleg({ internenr: ziele, datum: z.datum, text: z.text, konto: z.konto, betrag: z.betrag })}>Kein Beleg nötig</Button>
         {z.gkonto && paperless && <Button design="Transparent" icon="history" onClick={() => aktionen.frueher(z)}>Wie frühere Zahlung</Button>}

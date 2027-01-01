@@ -14,7 +14,7 @@ import { F } from './typen';
 import './neu/neu.css';
 
 interface Treffer { internenr: string[]; datum: string; text: string; stand: 'sicher' | 'pruefen'; tage: number }
-interface Zeile { pos: number; datum: string; betrag: number; text: string; blatt: number; gebuehr: boolean; treffer: Treffer | null }
+interface Zeile { pos: number; datum: string; betrag: number; text: string; blatt: number; /** Der Auszug ist zugleich der Beleg (Entgelt, Abschluss, Darlehensrate) */ alsBeleg: boolean; treffer: Treffer | null }
 interface Offen { pos: number; datum: string; betrag: number; text: string; treffer: Treffer | null }
 interface Geprueft {
   datei: string; erkannt: boolean; /** nicht erkannt: Grund, wenn bekannt */ meldung?: string | null; nummer: number; jahr: number; iban: string; konto: string | null; kontoBekannt: boolean; von: string; bis: string; endsaldo: number;
@@ -87,7 +87,7 @@ export function KontoauszuegeDialog() {
   const schluessel = (a: Geprueft, z: Zeile) => `${kennung(a)}|${z.pos}`;
   const bereit = (geprueft ?? []).filter((a) => a.erkannt && !a.fehler && !a.vorhanden && a.konto);
   const kontoFehlt = (geprueft ?? []).some((a) => a.erkannt && !a.kontoBekannt && !a.vorhanden);
-  const gebuehren = bereit.flatMap((a) => a.zeilen).filter((z) => z.gebuehr && z.treffer).length;
+  const alsBeleg = bereit.flatMap((a) => a.zeilen).filter((z) => z.alsBeleg && z.treffer).length;
   const wahl = (a: Geprueft) => a.zeilen.filter((z) => z.treffer && (z.treffer.stand === 'sicher' || passt.has(schluessel(a, z)))).map((z) => ({ pos: z.pos, internenr: z.treffer!.internenr }));
 
   async function ablegen() {
@@ -176,7 +176,7 @@ export function KontoauszuegeDialog() {
             })}
           </div>
           {bereit.some((a) => a.zeilen.some((z) => !z.treffer)) && <Text>Noch nicht gebuchte Zeilen kannst du nach dem Ablegen mit Buchungsvorschlag buchen.</Text>}
-          {gebuehren > 0 && <Text>{gebuehren === 1 ? 'Für 1 Entgelt der Bank' : `Für ${gebuehren} Entgelte der Bank`} gilt der Auszug zugleich als Beleg.</Text>}
+          {alsBeleg > 0 && <Text>{alsBeleg === 1 ? 'Für 1 Zeile' : `Für ${alsBeleg} Zeilen`} (Entgelt, Abschluss, Darlehensrate) gilt der Auszug zugleich als Beleg.</Text>}
         </>}
 
         {!geprueft && !busy && <>

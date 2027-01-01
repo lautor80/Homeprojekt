@@ -2,8 +2,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { filtern, gegenkontenVon, gruppeVon, monatText, monatVerschieben, nachTagen, rechnungenSortiert, teilVorzeichen, vorzeichen } from '../../modules/tco/web/fi/neu/regeln.js';
-import type { Zeile } from '../../modules/tco/web/fi/typen.js';
+import { fehlendeFiltern, fehlendeKonten, filtern, gegenkontenVon, gruppeVon, monatText, monatVerschieben, nachTagen, rechnungenSortiert, teilVorzeichen, vorzeichen } from '../../modules/tco/web/fi/neu/regeln.js';
+import type { FehlendeBuchung, Zeile } from '../../modules/tco/web/fi/typen.js';
 
 const zeile = (x: Partial<Zeile>): Zeile => ({
   key: x.internenr ?? '1', internenr: '1', konto: '1200', posnr: 0, datum: '2026-12-21', text: 'Getränke Huber', betrag: -1243.18, gkonto: '4900', gkontoName: 'Aufwand', kontoName: 'Bank', belnr: '752',
@@ -20,6 +20,15 @@ test('Filter: ohne Beleg ohne Stornos und „Kein Beleg nötig“; Rechnung fehl
   assert.deepEqual(nrn('ohne'), ['1']);
   assert.deepEqual(nrn('rechnung'), ['5', '6']);
   assert.deepEqual(nrn('mit'), ['5', '6']);
+});
+
+test('Fehlende Belege: Textfilter und Konten (Geld- oder Gegenkonto) zusammen', () => {
+  const b = (internenr: string, text: string, konto: string, gkonto: string, betrag: number): FehlendeBuchung =>
+    ({ internenr, text, konto, kontoName: `Name ${konto}`, gkonto, gkontoName: `Name ${gkonto}`, betrag, datum: '2026-11-30', belnr: '', ziele: [internenr], vorschlaege: [] });
+  const f = [b('1', 'Teilzahlung Darlehen', '1200', '654', -394.96), b('2', 'Abschluss per 30.11.', '654', '2100', -6.33), b('3', 'Allianz', '1200', '4360', -1429.5)];
+  const n = (s: string, k: string[] = []) => fehlendeFiltern(f, s, k).map((x) => x.internenr);
+  assert.deepEqual([n(''), n('', ['654']), n('darl 394,96'), n('1.429,50'), n('30.11.2026', ['4360']), n('allianz', ['654'])], [['1', '2', '3'], ['1', '2'], ['1'], ['3'], ['3'], []]);
+  assert.deepEqual(fehlendeKonten(f).map((k) => [k.konto, k.anzahl]), [['654', 2], ['1200', 2], ['2100', 1], ['4360', 1]]);
 });
 
 test('Filter „Kontierung unvollständig“: Soll ≠ Haben, keine Sammelposition', () => {

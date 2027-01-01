@@ -17,7 +17,7 @@ Stand 01.01.2027. PDF-Auszüge der Bank werden beim Hineinziehen erkannt, nach P
 - **Verlässlich oder gar nicht:** Alter Kontostand + Zeilen müssen den neuen Kontostand ergeben, sonst wird nichts abgelegt.
 - **Zuordnung:** gleicher Betrag, jede Buchung nur einmal. Sicher ist der gleiche Buchungs- oder Wertstellungstag, bis 5 Tage nur bei eindeutigem Treffer oder passendem Text. Bis 14 Tage wird vorgeschlagen und muss bestätigt werden. Sammelgutschriften treffen alle Buchungen mit gleichem Tag und gleicher externer Nummer. Stornierte und von Hand gegengebuchte Doppelbuchungen bleiben außen vor.
 - **Gespeichert wird genau, was angezeigt wurde.** Der Server prüft Summe, Konto, Storno und ob die Buchung noch frei ist.
-- **Der Auszug zählt nicht als Beleg** – sonst sähe eine Zahlung ohne Rechnung belegt aus. Ausnahme sind Entgelte der Bank: Kontoführung, wenn die Anlage des Auszugs in Summe zur Buchung passt, und Rücklastschriftgebühren. Im Einzelfall setzt „Kontoauszug genügt“ den Auszug als Beleg.
+- **Der Auszug zählt nicht als Beleg** – sonst sähe eine Zahlung ohne Rechnung belegt aus. Ausnahme (`auszugIstBeleg`): Kontoabschluss („Abschluss …“; Einzelposten nur, wenn die Anlage in Summe passt), Rücklastschriftgebühren und Darlehensraten („Teilzahlung Darlehen“), weil es dazu keine anderen Unterlagen gibt (Torsten, 01.01.2027; Bestand: Migration 291). Eine Rate steht auf zwei Auszügen und bekommt nur einen als Beleg. Im Einzelfall setzt „Kontoauszug genügt“ den Auszug als Beleg.
 - Auszüge gelten nicht als Dauerbeleg (`dauerbelege`): Der Auszug vom November belegt nicht die Gebühr vom Dezember.
 - **Nachziehen:** Nach dem Buchen aus dem Bankimport und über „Offene Zeilen erneut abgleichen“ werden offene Zeilen nachträglich zugeordnet. Wird eine Buchung storniert, wird ihr Platz frei.
 - Dieselbe Datei oder Nummer wird nicht zweimal abgelegt; liegt das PDF schon in Paperless, wird dieses Dokument benutzt.
@@ -49,7 +49,7 @@ Torsten: „warum erweitern wir das nicht, dass er genau wie bei der Bank 1 Saar
 - **Ohne eigenen Abgleich in `bankAbgleich`:** Die Zeilen sind schon mit den Buchungen abgeglichen. Unsichere Treffer stehen als „Vielleicht schon gebucht“ dabei und gelten nie als sicher.
 - **Schlüssel** aus Auszug und Position statt aus dem Inhalt: Zwei gleiche Entgelte am selben Tag bleiben einzeln buchbar. Beim Buchen wird der Auszug gesperrt; hat die Zeile inzwischen eine Buchung, wird nichts gebucht (409).
 - **Verknüpfung** in derselben Transaktion wie die Buchung (`verknuepfen`), bei Entgelten samt Beleg.
-- **Gegenkonto:** Entgelte auf das Konto, auf das verknüpfte Entgelte dieses Bankkontos bisher gingen, sonst 4970. Sonst zählt der längste gemeinsame Textanfang früherer Buchungen, weil der Auszug Name und Zweck nicht trennt.
+- **Gegenkonto:** Entgelte auf das Konto, auf das verknüpfte Entgelte dieses Bankkontos bisher gingen, sonst 4970, beim Darlehen (Kennzahl BK) 2100. Sonst zählt der längste gemeinsame Textanfang früherer Buchungen, weil der Auszug Name und Zweck nicht trennt.
 - **Keine Automatik:** Aus Auszügen wird nur auf Klick gebucht.
 - **Konten:** `bankkonten` und `auszugKonten` (`/fi/init`). Für Konten ohne Bankdatei nimmt `POST /fi/buchen` im Modus „bank“ nur Umsätze mit Auszugszeile an.
 
