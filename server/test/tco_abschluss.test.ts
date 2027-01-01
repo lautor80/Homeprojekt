@@ -104,7 +104,7 @@ test('Jahresabschluss: EAR, Überschussrechnung, Bankbestände, Anlagen, PDF', a
 
   let r = await call('GET', `${A}/init?jahr=2026`);
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.deepEqual(r.body.jahre.slice(0, 2), [2026, 2025]);
+  assert.deepEqual(r.body.jahre.filter((j: number) => j <= 2026).slice(0, 2), [2026, 2025]);
   const ear = r.body.ear;
   const bereich = (k: string) => ear.bereiche.find((x: any) => x.bereich === k);
   assert.deepEqual(bereich('A').einnahmen.map((k: any) => [k.konto, k.wert]), [['8000', 1200], ['8100', 50]]);

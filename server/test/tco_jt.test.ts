@@ -135,11 +135,11 @@ test('Jugendtraining: Entgelte, Zeiten, Import, Nachweis, Bezahlt, Nachmeldung',
   assert.deepEqual(yury.map((e: any) => [e.valid_from, e.valid_to, e.betrag]), [[null, '2026-10-15', 30], ['2026-10-16', '9999-12-31', 32]]);
 
   // ---- Neues Entgelt ab Stichtag grenzt den laufenden Satz ab
-  r = await call('POST', `${J}/entgelte`, { adrnr: '0000000281', ab: '2027-01-01', betrag: 22 });
+  r = await call('POST', `${J}/entgelte`, { adrnr: '0000000281', ab: '2099-01-01', betrag: 22 });
   assert.match(r.body.text, /abgegrenzt/);
   r = await call('GET', `${J}/entgelte`);
   assert.deepEqual(r.body.entgelte.filter((e: any) => e.adrnr === '0000000281').map((e: any) => [e.valid_to, e.betrag, e.status]),
-    [['2026-12-31', 20, 'CUR'], ['9999-12-31', 22, 'FUT']]);
+    [['2098-12-31', 20, 'CUR'], ['9999-12-31', 22, 'FUT']]);
 
   // ---- Monat lädt Ferien automatisch über n8n
   r = await call('GET', `${J}/monat?monat=202610`);
@@ -345,11 +345,11 @@ test('Freigabe durch den Trainer, Arbeitsvorrat, Zahlung mit neuer Version', asy
   assert.equal((await jan('GET', Z)).status, 403);
   assert.equal((await call('GET', `${J}/nachweis/zahlung?adrnr=0000000281&monat=202609`)).status, 400);
   // Entgelt nach der Ablage geändert: der Betrag im Code passte nicht mehr zum Vermerk „bezahlt“
-  await sql`update tco.trentgelt set betrag = 21 where adrnr = '0000000281' and valid_to = '2026-12-31'`;
+  await sql`update tco.trentgelt set betrag = 21 where adrnr = '0000000281' and valid_to = '2098-12-31'`;
   r = await call('GET', Z);
   assert.equal(r.status, 400);
   assert.match(r.body.message, /neu nach Paperless/);
-  await sql`update tco.trentgelt set betrag = 20 where adrnr = '0000000281' and valid_to = '2026-12-31'`;
+  await sql`update tco.trentgelt set betrag = 20 where adrnr = '0000000281' and valid_to = '2098-12-31'`;
   // steht der Nachweis im Zahlungslauf, wird nicht doppelt überwiesen
   const [lauf] = await sql`insert into tco.zahlungslaeufe (ausfuehrung_am, status, erstellt_von) values ('2026-11-07', 'FREIGEGEBEN', 'Admin') returning id`;
   await sql`insert into tco.zahlungslauf_positionen (lauf_id, quelle, quelle_ref, adrnr, empfaenger, iban, betrag, zweck)

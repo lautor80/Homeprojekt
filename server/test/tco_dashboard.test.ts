@@ -28,7 +28,9 @@ function client() {
 }
 const admin = client();
 const D = '/api/m/tco/dashboard';
-const J = new Date().getFullYear();
+const HEUTE = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+const J = Number(HEUTE.slice(0, 4));
+const MONAT = Number(HEUTE.slice(5, 7));
 /** Kennzahlen und alle Diagramme in einer Antwort wie vor den Diagrammen je Bereich (GET /dashboard/diagramm/:bereich) */
 async function alles(q: string) {
   const r = await admin('GET', `${D}?${q}`);
@@ -126,18 +128,19 @@ test('Dashboard: Bereiche, Kennzahlen und Diagrammdaten', async () => {
   assert.equal(kpi('FIN_SALDO').details, 'Anfangsbestand 1.000,00 EUR');
   const fin = d.charts.finanzen;
   assert.equal(fin.anfangsbestand, 1000);
-  assert.equal(fin.kontostand, 1450);
+  // Kontostand = Ende des laufenden Monats: Im Januar ist die Ausgabe vom Februar noch nicht dabei
+  assert.equal(fin.kontostand, MONAT === 1 ? 1600 : 1450);
   assert.equal(fin.einnahmen, 600);
-  assert.equal(fin.ausgaben, 150);
+  assert.equal(fin.ausgaben, MONAT === 1 ? 0 : 150);
   assert.equal(fin.verlauf.length, 12);
   assert.equal(fin.verlauf[0].einnahmen, 600);
   assert.equal(fin.verlauf[1].bestand, 1450);
   assert.deepEqual(fin.konten.map((k: any) => k.key), ['1000']);
   // Liquidität: Geld 1450 + Forderungen Clubhaus -220 (Einzahlungen laut FI; Stand 02/J) + Kredit -5000
   assert.equal(fin.liquiditaet.geld, 1450);
-  assert.equal(fin.liquiditaet.forderung, -220);
+  assert.equal(fin.liquiditaet.forderung, MONAT === 1 ? -450 : -220);
   assert.equal(fin.liquiditaet.kredit, -5000);
-  assert.equal(fin.liquiditaet.liquiditaet, -3770);
+  assert.equal(fin.liquiditaet.liquiditaet, MONAT === 1 ? -4000 : -3770);
 
   // Jugend: 3 Std im Januar + 2 im Februar = 5 im Jahr
   assert.equal(kpi('JUG_TRAINING').details, `5 Std im Jahr ${J}`);
@@ -246,13 +249,14 @@ test('Dashboard: Buchungen ohne Beleg im laufenden Monat, Abgleich Gewinn/Ergebn
   assert.equal(r.status, 200, JSON.stringify(r.body));
   const kpi = (k: string) => r.body.bereiche.flatMap((b: any) => b.kpis).find((x: any) => x.key === k);
   // 91 und 95 ohne Beleg; 92 hat Beleg; 93/94 Storno-Paar zählt nicht
-  assert.equal(kpi('FIN_OHNE_BELEG').value, '2');
+  // im Januar und Februar liegt zusätzlich je eine Buchung der Testdaten (ebenfalls ohne Beleg) im laufenden Monat
+  assert.equal(kpi('FIN_OHNE_BELEG').value, MONAT <= 2 ? '3' : '2');
   assert.equal(kpi('FIN_OHNE_BELEG').todo, false);
   assert.equal(kpi('FIN_OHNE_BELEG').state, 'Critical');
   // Gewinn 450 + 10 + 20 + 50 = 530; die 50 gegen das Darlehen fehlen im Ergebnis der Card
   assert.equal(kpi('FIN_GEWINN').value, '530,00');
   assert.match(kpi('FIN_GEWINN').details, /davon ohne Geldkonto 50,00/);
-  assert.equal(r.body.charts.finanzen.ergebnis, 480);
+  assert.equal(r.body.charts.finanzen.ergebnis, MONAT === 1 ? 630 : 480);
 });
 
 test('Dashboard: Belegungsquote der Halle innerhalb der Buchungszeiten', async () => {
@@ -282,6 +286,8 @@ test('Dashboard: Belegungsquote der Halle innerhalb der Buchungszeiten', async (
 test('Dashboard: offene Hallenstunden – ohne Rechnung, künftig, Rechnungen nicht bezahlt (#103)', async () => {
   const { halleOffen } = await import('../../modules/tco/server/dashboard/kpi.js');
   const tagRel = (n: number) => new Date(Date.now() + n * 86_400_000).toLocaleDateString('sv-SE', { timeZone: 'Europe/Berlin' });
+  // Testbuchungen vom Januar lägen Anfang des Jahres sonst im geprüften Zeitraum
+  await sql`update tco.bookings set status = '2' where bid in ('B1', 'B2', 'B3', 'B4')`;
   await sql`update tco.verein set halle_stichtag = ${tagRel(-20)}, halle_ausschluss = 'Platzwart'`;
   await sql`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, assigned) values
             ('O1', ${tagRel(-5)}, '10:00', '11:00', 'ERIKA MUSTER', '1', ''), ('O2', ${tagRel(30)}, '10:00', '12:00', 'ERIKA MUSTER', '1', ''),
