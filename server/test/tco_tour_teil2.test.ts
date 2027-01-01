@@ -390,9 +390,10 @@ test('Echtes Tennis: Buchung, Trainerstunde, Sieg im Spielbericht, bessere LK �
     sql`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, platz, benutzer_id, spieler)
         values (${bid}, ${tag}, ${von}, ${bis}, ${mehr.kunde ?? 'ANNA AUFSCHLAG'}, ${status}, 'Platz 1', ${benutzer}, ${mehr.spieler ?? null})`;
   await buchung('T1', '2027-01-04', '18:00', '19:00', '1', benutzerAnna);                              // Woche 1: zählt
-  await buchung('T2', '2027-01-05', '10:00', '11:00', '3', benutzerAnna);                              // Abo-Termin: zählt
+  await buchung('T2', '2027-01-05', '10:00', '11:00', '3', benutzerAnna);                              // Abo-Termin: zählt nur über den QR-Code in der Halle
   await buchung('T3', '2027-01-06', '18:00', '19:00', '2', benutzerAnna);                              // storniert
-  await buchung('T4', '2027-01-08', '18:00', '19:00', '1', benutzerAnna);                              // vierte der Woche: über dem Deckel
+  await buchung('T4', '2027-01-08', '18:00', '19:00', '1', benutzerAnna);                              // dritte der Woche: zählt
+  await buchung('T4b', '2027-01-08', '20:00', '21:00', '1', benutzerAnna);                             // vierte der Woche: über dem Deckel
   await buchung('T5', '2026-12-31', '10:00', '11:00', '1', benutzerAnna);                              // vor dem Anlagetag
   await buchung('T6', '2027-01-11', '18:00', '19:00', '1', benutzerBen, { spieler: 'Anna  Aufschlag', kunde: 'BEN BEISPIEL' }); // Ben bucht für Anna
   await buchung('T7', '2027-01-12', '18:00', '19:00', '1', benutzerAnna);                              // Woche 2: zählt
@@ -425,7 +426,7 @@ test('Echtes Tennis: Buchung, Trainerstunde, Sieg im Spielbericht, bessere LK �
   assert.deepEqual(e, { spieler: 2, gutschriften: 6, ausgelassen: 2 });
   const liste = await sql`select art, quelle, tag::text as tag, punkte, form from tco.tour_echt where spieler_id = ${annaId} order by tag, art, quelle`;
   assert.deepEqual(liste.map((x) => [x.art, x.tag, x.punkte, x.form]), [
-    ['buchung', '2027-01-04', 1, 0], ['buchung', '2027-01-05', 1, 0], ['trainer', '2027-01-05', 1, 0], ['sieg', '2027-01-09', 0, 2],
+    ['buchung', '2027-01-04', 1, 0], ['trainer', '2027-01-05', 1, 0], ['buchung', '2027-01-08', 1, 0], ['sieg', '2027-01-09', 0, 2],
     ['buchung', '2027-01-11', 1, 0], ['buchung', '2027-01-12', 1, 0],
   ]);
   assert.deepEqual(await vorher(), { punkte_frei: start.punkte_frei + 5, form: 2 }, 'fünf Trainingspunkte, Form +2');

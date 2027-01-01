@@ -6,6 +6,7 @@ import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { toast } from '@core/toast';
 import { NAME_MAX, nameFehler } from './Anlegen';
 import { datum, fehlerText, termin, tourApi, type ForderungStatus, type PflegeForderung, type PflegeSpieler } from './api';
+import { PflegeHalle } from './HalleAushang';
 import { Karte } from './teile';
 
 /**
@@ -123,6 +124,7 @@ export function Pflege({ onGeaendert }: { onGeaendert: () => void }) {
       </Dialog>
     </Karte>
     <PflegeForderungen />
+    <PflegeHalle />
     </div>
   );
 }

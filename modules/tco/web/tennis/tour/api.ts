@@ -48,7 +48,7 @@ export interface SpielVoll {
 }
 export interface SpielWechsel { /** so viele Wechsel sind noch übrig */ uebrig: number; /** false: keiner übrig oder das Spiel ist an der Live-Stelle schon vorbei */ moeglich: boolean; /** Plan, der gerade gilt */ plan: PlanId }
 /** Gutschrift aus echtem Tennis: gespielte Platzbuchung, Trainerstunde, Sieg im Spielbericht, verbesserte LK */
-export interface EchtZeile { art: 'buchung' | 'trainer' | 'sieg' | 'lk'; /** JJJJ-MM-TT */ tag: string; text: string; /** Trainingspunkte */ punkte: number; form: number }
+export interface EchtZeile { art: 'buchung' | 'trainer' | 'sieg' | 'lk' | 'halle'; /** JJJJ-MM-TT */ tag: string; text: string; /** Trainingspunkte */ punkte: number; form: number }
 export interface EchtStand { /** Trainingspunkte dieser Woche aus Buchungen und Trainerstunden */ woche: number; hoechstens: number; /** letzte 14 Tage */ liste: EchtZeile[] }
 export interface TourStand {
   /** false: dem Benutzer ist kein Mitglied zugeordnet – er kann nicht mitspielen */ mitglied: boolean;
@@ -78,6 +78,11 @@ export interface ForderungenStand {
   woche: { gewertet: number; hoechstens: number }; /** eigene Kraft in Prozent */ kraft: number; kraftMin: number; offenMax: number;
   gegner: ForderungGegner[]; liste: ForderungZeile[];
 }
+/** belegte Hallenzeit, die sich gerade bestätigen lässt */
+export interface HallenZeit { id: string; platz: string; von: string; bis: string; art: string }
+export interface HalleScanStand { spieler: string | null; zeiten: HallenZeit[]; tag: string; woche: number; hoechstens: number; /** heute schon bestätigt */ bestaetigt: boolean }
+/** Aushang für die Halle (Recht tco.tour:pflege) */
+export interface HalleAushang { portal_fehlt: boolean; seit: string | null; von: string | null; link: string | null; /** SVG als Data-URL */ qr: string | null }
 /** Zeile der Pflege: Forderung mit beiden Spielernamen */
 export interface PflegeForderung { id: string; von: string; an: string; status: ForderungStatus; angelegt: string; termin: string | null; absagbar: boolean }
 /** Tasse zu einem Turniersieg */
@@ -116,6 +121,11 @@ export const tourApi = {
   forderungAnnehmen: (id: string, plan: PlanId) => api.post<{ ok: boolean; spiel: string; termin: string }>(`${T}/forderung/${encodeURIComponent(id)}/annehmen`, { plan }),
   forderungAblehnen: (id: string) => api.post<unknown>(`${T}/forderung/${encodeURIComponent(id)}/ablehnen`, {}),
   forderungZurueck: (id: string) => api.del<unknown>(`${T}/forderung/${encodeURIComponent(id)}`),
+  halle: (c: string) => api.get<HalleScanStand>(`${T}/halle?c=${encodeURIComponent(c)}`),
+  halleBestaetigen: (c: string, zeit: string) => api.post<{ ok: boolean; woche: number; hoechstens: number }>(`${T}/halle`, { c, zeit }),
+  halleFoto: (data: string) => api.post<{ c: string }>(`${T}/halle/foto`, { data }),
+  pflegeHalle: () => api.get<HalleAushang>(`${T}/pflege/halle`),
+  pflegeHalleCode: () => api.post<HalleAushang>(`${T}/pflege/halle/code`, {}),
   pflegeForderungen: () => api.get<PflegeForderung[]>(`${T}/pflege/forderungen`),
   pflegeAbsagen: (id: string) => api.post<unknown>(`${T}/pflege/forderung/${encodeURIComponent(id)}/absagen`, {}),
 };

@@ -7,6 +7,7 @@ import { datum, fehlerText, STATUS_TEXT, tagKurz, termin, tourApi, wocheKurz, za
 import { handName, istFrau, meinSpieler, stilName } from './geschlecht';
 import { Sammelregal } from './KollektionWahl';
 import { FigurVorschau } from './FigurVorschau';
+import { HalleScannen } from './HalleScan';
 import { BAUM, COACHES, COACH_IDS, ECHT_WOCHE, FORM_MAX, GRUPPEN, HOECHST_WERT, PLAENE, TRAINER_SPERRE_TAGE, WERT_NAME, ZUEGE, achsenVon, coachRabatt, coachTipp, preis, profil, sterne, staerke, trainingSterne, werteMitSkills, type Achse, type CoachId, type GruppeId, type TourSpieler, type WertId } from './regeln';
 import { PlanWahl } from './PlanWahl';
 import { Balken, Karte, KatMarke } from './teile';
@@ -221,22 +222,24 @@ function TrainingsProfil({ s }: { s: TourSpieler }) {
   );
 }
 
-const ECHT_ART: Record<EchtZeile['art'], string> = { buchung: 'Platz gebucht und gespielt', trainer: 'Trainerstunde', sieg: 'Sieg im Spielbericht', lk: 'Leistungsklasse verbessert' };
+const ECHT_ART: Record<EchtZeile['art'], string> = { halle: 'In der Halle gespielt', buchung: 'Platz gebucht und gespielt', trainer: 'Trainerstunde', sieg: 'Sieg im Spielbericht', lk: 'Leistungsklasse verbessert' };
 /** Gutschriften aus echtem Tennis – nur für das eigene Mitglied */
 function EchtKarte({ d }: { d: TourStand }) {
   const e = d.echt, hoechstens = e.hoechstens || ECHT_WOCHE;
   const plus = (z: EchtZeile) => [z.punkte ? `+${z.punkte} ${z.punkte === 1 ? 'Trainingspunkt' : 'Trainingspunkte'}` : '', z.form ? `Form +${z.form.toLocaleString('de-DE')}` : ''].filter(Boolean).join(' · ');
   return (
     <Karte titel="Echtes Tennis" zusatz={`${e.woche} von ${hoechstens} Punkten diese Woche`} className="tco-tour-zwei">
-      <Balken name="Platzbuchungen und Trainerstunden" anteil={e.woche / hoechstens} text={`${e.woche} / ${hoechstens}`} art="gut" />
-      <span className="tco-tour-leise">Wer wirklich Tennis spielt, kommt auch auf der Club-Tour voran. Das Portal schreibt einmal am Tag von selbst gut:</span>
+      <Balken name="Halle, Platzbuchungen und Trainerstunden" anteil={e.woche / hoechstens} text={`${e.woche} / ${hoechstens}`} art="gut" />
+      <span className="tco-tour-leise">Wer wirklich Tennis spielt, kommt auch auf der Club-Tour voran. Den QR-Code in der Halle scannst du selbst, alles andere schreibt das Portal einmal am Tag gut:</span>
       <ul className="tco-tour-punkte tco-tour-leise">
-        <li>gespielte Platzbuchung (Freiplatz oder Halle, als Bucher oder Mitspieler): 1 Trainingspunkt</li>
+        <li>QR-Code in der Halle gescannt, auch beim Abo, Jugend- oder Mannschaftstraining: 1 Trainingspunkt, sofort</li>
+        <li>gespielte Einzelbuchung (Freiplatz oder Halle) für dich selbst: 1 Trainingspunkt</li>
         <li>Trainerstunde als Teilnehmer: 1 Trainingspunkt</li>
         <li>Sieg in einem Spielbericht (Einzel oder Doppel): Form +2</li>
         <li>verbesserte Leistungsklasse: 2 Trainingspunkte</li>
       </ul>
-      <span className="tco-tour-leise tco-tour-klein">Buchungen und Trainerstunden bringen zusammen höchstens {hoechstens} Punkte in der Woche, zusätzlich zu den Punkten aus dem Training. Diese Liste siehst nur du.</span>
+      <span className="tco-tour-leise tco-tour-klein">QR-Code, Buchungen und Trainerstunden bringen zusammen höchstens {hoechstens} Punkte in der Woche, zusätzlich zu den Punkten aus dem Training. Diese Liste siehst nur du.</span>
+      <HalleScannen />
       <h4 className="tco-tour-zwischentitel">Gutschriften der letzten 14 Tage</h4>
       {e.liste.length ? (
         <ul className="tco-tour-liste">
