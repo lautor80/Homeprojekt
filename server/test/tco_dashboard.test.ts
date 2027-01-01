@@ -145,9 +145,11 @@ test('Dashboard: Bereiche, Kennzahlen und Diagrammdaten', async () => {
   // Jugend: 3 Std im Januar + 2 im Februar = 5 im Jahr
   assert.equal(kpi('JUG_TRAINING').details, `5 Std im Jahr ${J}`);
   // aktive Jugendliche: Jana (unter 18, im Jugendtraining)
-  assert.equal(kpi('JUG_MITGL').value, '1');
+  // (Eintritt und Training ab Februar, im Januar also noch niemand)
+  const jugend = MONAT === 1 ? 0 : 1;
+  assert.equal(kpi('JUG_MITGL').value, String(jugend));
   assert.equal(kpi('JUG_MITGL').todo, false);
-  assert.match(kpi('JUG_MITGL').details, /^1 davon im Jugendtraining · 1 Trainingsteilnehmer gesamt/);
+  assert.match(kpi('JUG_MITGL').details, new RegExp(`^${jugend} davon im Jugendtraining · ${jugend} Trainingsteilnehmer gesamt`));
   assert.equal(kpi('HAL_ABR').todo, false);
   assert.equal(kpi('HAL_BELEGUNG').value, '–', 'ohne Hallenplätze keine Quote');
   const jug = d.charts.jugend;
@@ -159,7 +161,8 @@ test('Dashboard: Bereiche, Kennzahlen und Diagrammdaten', async () => {
   // Halle: Abo 1 Std, Einzel 1,5 + 2 (Abo mit Einzelabrechnung) = 3,5 Std; Storno zählt nicht
   const hal = d.charts.halle;
   assert.equal(hal.values.find((v: any) => v.stack === 'ABO').value, 1);
-  assert.equal(hal.values.find((v: any) => v.stack === 'EINZEL').value, 3.5);
+  // in den ersten Januartagen sind die Termine noch geplant (EINZEL_PLAN)
+  assert.equal(hal.values.filter((v: any) => String(v.stack).startsWith('EINZEL')).reduce((x: number, v: any) => x + v.value, 0), 3.5);
   assert.equal(hal.bars[0].text, `${J}: 4,5 Std`);
   // Jahresvergleich als gestapelte Balken: aktuelles Jahr Abo 1 + Einzel 3,5 Std (ohne Jugendtraining in den Testdaten)
   const jv = hal.jahreVerlauf;
