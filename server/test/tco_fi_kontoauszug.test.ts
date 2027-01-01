@@ -16,7 +16,7 @@ const { sql } = await import('../src/db.js');
 const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
-const { auszugLesen, mitJahr, zuordnen } = await import('../../modules/tco/server/fi/auszug-lesen.js');
+const { auszugLesen, mitJahr, wertTag, zuordnen } = await import('../../modules/tco/server/fi/auszug-lesen.js');
 const { fotoAuszuegeLesen, ibanGueltig } = await import('../../modules/tco/server/fi/auszug-foto.js');
 const { luecken, auszugSpeichern, abgleichen, auszuegeZurBuchung, nachziehen } = await import('../../modules/tco/server/fi/auszug.js');
 const { verbindungenCacheLeeren } = await import('../src/lib/verbindungen.js');
@@ -65,6 +65,17 @@ test('Lesen: Auszug über ein ganzes Jahr (Darlehen) – jede Zeile liegt im Zei
   assert.equal(mitJahr('29.12.', '2026-06-30', '2025-12-30'), '2025-12-29');
   assert.equal(mitJahr('29.02.', '2028-12-30', '2027-12-30'), '2028-02-29');
   assert.equal(mitJahr('31.12.', '2026-01-02'), '2025-12-31');
+});
+
+test('Lesen: Wertstellung „30.02.“ beim Darlehen (30 Tage je Monat) – es gilt der Buchungstag', () => {
+  const text = [...kopf('1/2026', 1), '                                      alter Kontostand vom 30.12.2025                      1.000,00 S',
+    ...zeile(['30.01.', '31.01.', 'DARLEHEN PN:940', '10,00 H', []]), ...zeile(['27.02.', '30.02.', 'DARLEHEN PN:940', '10,00 H', []]), ...zeile(['27.02.', '30.02.', 'Abschluss PN:941', '2,00 S', []]),
+    '                                      neuer Kontostand vom 30.12.2026                        982,00 S'].join('\n');
+  const a = auszugLesen(text)!;
+  assert.equal(a.fehler, null);
+  assert.deepEqual(a.zeilen.map((z) => [z.datum, z.wert, z.betrag]), [['2026-01-30', '2026-01-31', 10], ['2026-02-27', '2026-02-27', 10], ['2026-02-27', '2026-02-27', -2]]);
+  // 29.02. bleibt im Schaltjahr
+  assert.deepEqual([wertTag('29.02.', '2028-02-28'), wertTag('29.02.', '2027-02-26')], ['2028-02-29', '2027-02-26']);
 });
 
 test('Lesen: Summe muss aufgehen, Anlage muss zur Buchung passen, eine Rechnung ist kein Auszug', () => {
