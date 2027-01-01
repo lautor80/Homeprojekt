@@ -230,6 +230,7 @@ flowchart LR
 | arbeitsstunden | 16 |
 | baukasten | 7 |
 | beitraege | 8 |
+| benutzer | 2 |
 | checklisten | 25 |
 | clubhaus | 28 |
 | cockpit | 12 |
