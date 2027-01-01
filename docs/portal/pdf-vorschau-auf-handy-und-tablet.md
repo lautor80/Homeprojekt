@@ -1,10 +1,11 @@
 # PDF-Vorschau auf Handy und Tablet
 
-**Stand:** 12.12.2026
+**Stand:** 01.01.2027
 
 Alle PDF-Vorschauen im Portal laufen über eine gemeinsame Anzeige (`web/src/components/PdfAnzeige.tsx`):
 
 - **Am Rechner** zeigt der Browser das PDF wie bisher selbst im Rahmen – mit Suchen, Drucken und Zoom des Browsers.
+  Die Anzeige startet ohne Miniaturansicht und mit der Seite in voller Breite des Rahmens (`pdfAdresse`).
 - **Auf Handy und Tablet** zeichnet das Portal die Seiten mit pdf.js selbst untereinander, in der Breite des Bereichs. Chrome
   auf Android kann eingebettete PDFs nicht anzeigen (nur Dateiname und „Öffnen“), Safari auf iPhone/iPad zeigt nur die erste
   Seite. Oben gibt es Verkleinern, Vergrößern und „Im Gerät öffnen“ (Betrachter des Geräts).

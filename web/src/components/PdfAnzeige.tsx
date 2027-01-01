@@ -20,6 +20,15 @@ export function kannPdfEinbetten(): boolean {
   return !(window.matchMedia?.('(pointer: coarse)').matches && !window.matchMedia?.('(any-pointer: fine)').matches);
 }
 
+/**
+ * Start der Browser-Anzeige (01.01.2027): ohne Miniaturansicht, Seite in voller Breite des Rahmens. Sonst merkt sich der Browser die
+ * zuletzt offene Seitenleiste und vom Beleg bleibt im schmalen Rahmen kaum etwas lesbar. Chrome/Edge und Firefox kennen verschiedene Angaben.
+ */
+export function pdfAdresse(src: string, browser = typeof navigator === 'undefined' ? '' : navigator.userAgent): string {
+  if (src.includes('#')) return src;
+  return `${src}#${/firefox/i.test(browser) ? 'pagemode=none&zoom=page-width' : 'navpanes=0&view=FitH'}`;
+}
+
 type PdfJs = typeof import('pdfjs-dist');
 let pdfjs: Promise<PdfJs> | null = null;
 function pdfjsLaden(): Promise<PdfJs> {
@@ -45,7 +54,7 @@ export function PdfAnzeige({ src, title, style, rahmenRef, nativ }: {
   nativ?: boolean;
 }) {
   const [einbetten] = useState(() => nativ ?? kannPdfEinbetten());
-  if (einbetten) return <iframe ref={rahmenRef} title={title} src={src} style={style} />;
+  if (einbetten) return <iframe ref={rahmenRef} title={title} src={pdfAdresse(src)} style={style} />;
   return <PdfSeiten src={src} title={title} style={style} />;
 }
 
