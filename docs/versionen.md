@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 01.01.2027 | KW 53 | 56 | 12 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 01.01.2027 | KW 53 | 57 | 12 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 01.01.2027 · KW 53 · 56 Änderungen
+28.12.2026 – 01.01.2027 · KW 53 · 57 Änderungen
 
-Schwerpunkte: TC Oberthal 49 · Euroflex 6 · Portalbasis 1
+Schwerpunkte: TC Oberthal 50 · Euroflex 6 · Portalbasis 1
 
 ### TC Oberthal
 
@@ -65,6 +65,7 @@ Schwerpunkte: TC Oberthal 49 · Euroflex 6 · Portalbasis 1
 - 31.12.2026 [#1116](https://github.com/lautor80/Homeprojekt/pull/1116) FI-Belege: Kontoauszüge auch aus „Bankumsätze buchen“ öffnen
 - 31.12.2026 [#1117](https://github.com/lautor80/Homeprojekt/pull/1117) FI-Belege: offene Zeilen aus Kontoauszügen mit Buchungsvorschlag buchen
 - 01.01.2027 [#1119](https://github.com/lautor80/Homeprojekt/pull/1119) feat(fi): Übersicht der Kontoauszüge nach Konten unterteilt
+- 01.01.2027 [#1121](https://github.com/lautor80/Homeprojekt/pull/1121) Club-Tour: QR-Code in der Halle mit Aushang
 
 **Fehlerbehebung**
 
