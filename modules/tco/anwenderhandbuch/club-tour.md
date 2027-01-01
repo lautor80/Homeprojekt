@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 109
 apps: /tco/tour
 fuer: Mitglieder
-stand: 2026-12-31
+stand: 2027-01-01
 ---
 Auf der Club-Tour führst du eine eigene Spielerin oder einen eigenen Spieler durch die Saison. Jede Woche gibt es ein Turnier im K.-o.-System. Du steuerst die Spiele nicht selbst: Du legst vorher einen Matchplan fest, deine Figur tritt abends von selbst an. Du kannst live zuschauen oder das Spiel später ansehen. Für jede gewonnene Runde gibt es Punkte für die Rangliste des Vereins.
 
@@ -216,18 +216,40 @@ Außer der Reihe kannst du die Spielerin oder den Spieler eines anderen Mitglied
 
 ![Karte Echtes Tennis: Stand der Woche, was zählt, und die Gutschriften der letzten 14 Tage](bilder/club-tour-echt.png)
 
-Wer wirklich Tennis spielt, bringt auch seinen Tour-Spieler voran. Das Portal schreibt einmal am Tag von selbst gut. Du musst nichts melden.
+Wer wirklich Tennis spielt, bringt auch seinen Tour-Spieler voran. Den QR-Code in der Halle scannst du selbst. Alles andere schreibt das Portal einmal am Tag von selbst gut.
 
 | Was zählt | Gutschrift |
 |---|---|
-| gespielte Platzbuchung (Freiplatz oder Halle), als Bucher oder Mitspieler | 1 Trainingspunkt |
+| QR-Code in der Halle gescannt: Abo, Einzelstunde, Jugendtraining oder Mannschaftstraining | 1 Trainingspunkt, sofort |
+| gespielte Einzelbuchung (Freiplatz oder Halle) für dich selbst | 1 Trainingspunkt |
 | Trainerstunde als Teilnehmer | 1 Trainingspunkt |
 | Sieg in einem Spielbericht (Einzel oder Doppel) | Form +2, einmal je Spiel |
 | verbesserte Leistungsklasse | 2 Trainingspunkte |
 
 - **Wo du es siehst:** Reiter **Mein Spieler**, Karte **Echtes Tennis**: die Gutschriften der letzten 14 Tage und der Stand der Woche („2 von 3 Punkten diese Woche“).
-- **Grenzen:** Buchungen und Trainerstunden bringen zusammen höchstens 3 Punkte in der Woche. Sie kommen zu den 6 Punkten aus dem Simulator dazu.
+- **Abo:** Hier zählt nur, wer den QR-Code scannt. Das gilt auch für den Inhaber des Abos.
+- **Mitspieler:** Wer bei einer Buchung mitspielt, scannt in der Halle selbst den QR-Code. Das Portal kennt nur die Person, für die gebucht wurde.
+- **Grenzen:** QR-Code, Buchungen und Trainerstunden bringen zusammen höchstens 3 Punkte in der Woche. Sie kommen zu den 6 Punkten aus dem Simulator dazu.
 - **Gut zu wissen:** Nur du siehst deine Gutschriften. Deine echte Leistungsklasse bestimmt nicht die Stärke deines Tour-Spielers.
+
+### QR-Code in der Halle scannen
+
+![Seite nach dem Scannen auf dem Handy: die laufende Hallenzeit mit dem Knopf „Ich habe hier gespielt“ (Testdaten)](bilder/club-tour-halle-scan.png)
+
+In der Halle hängt ein Aushang mit einem QR-Code. Damit bestätigst du, dass du mitgespielt hast, auch wenn jemand anderes gebucht hat.
+
+- **So geht es:** Den Code mit der Kamera vom Handy scannen, im Portal anmelden, **Ich habe hier gespielt** antippen. Der Punkt ist sofort da.
+- **In der installierten App:** Reiter **Mein Spieler**, Karte **Echtes Tennis**, **QR-Code in der Halle scannen**. Dann den Aushang fotografieren.
+- **Wann es geht:** während die Halle gebucht ist oder Training läuft, von 15 Minuten vor Beginn bis 30 Minuten nach dem Ende.
+- **Wer zählt:** jedes Mitglied mit eigenem Tour-Spieler und eigener Anmeldung. Bei einem Abo oder einer Einzelstunde können bis zu 8 Personen bestätigen. Bei Jugendtraining und Mannschaftstraining gibt es keine Grenze.
+- **Grenzen:** einmal am Tag. Dieselbe Stunde zählt nicht doppelt, auch wenn du sie selbst gebucht hast.
+
+| Meldung | Was tun |
+|---|---|
+| „Dieser QR-Code gilt nicht (mehr)“ | Der Vorstand hat einen neuen Code vergeben. Scanne den aktuellen Aushang in der Halle. |
+| „Du hast heute schon bestätigt“ | Morgen geht es wieder. |
+| „Diese Stunde ist dir schon gutgeschrieben“ | Nichts. Der Punkt aus deiner Buchung ist schon da. |
+| „Du hast diese Woche schon alle 3 Punkte“ | Ab Montag zählt es wieder. |
 
 ### Skills freischalten
 
@@ -343,6 +365,14 @@ Tassen sind Sammelstücke. Du bekommst sie nur, wenn du ein Turnier gewinnst. Ka
 - **Wer darf:** wer das Recht *Club-Tour: Pflege* hat. Ohne dieses Recht fehlt der Reiter.
 - **Danach:** Der neue Name steht sofort im Tableau und in der Rangliste. Werte, Punkte und Ergebnisse bleiben, wie sie sind.
 - **Forderungen:** Unter der Tabelle steht die Karte **Forderungen** mit den laufenden Forderungen und denen der letzten vier Wochen. Mit **Absagen** nimmst du eine Forderung zurück, solange das Spiel nicht begonnen hat. Das kostet niemanden etwas.
+
+### Aushang mit dem QR-Code drucken (Vorstand)
+
+![Reiter Pflege, Karte „QR-Code für die Halle“: Vorschau des Aushangs, darunter Aushang drucken und Neuer Code (Testdaten)](bilder/club-tour-halle-aushang.png)
+
+- **So geht es:** Reiter **Pflege**, Karte **QR-Code für die Halle**. Beim ersten Mal **QR-Code erzeugen**, dann **Aushang drucken**: A4, Hochformat, in Farbe. Häng das Blatt gut sichtbar in die Halle.
+- **Neuer Code:** Wurde der Code weitergegeben, vergibst du mit **Neuer Code** einen anderen. Der alte Aushang gilt dann nicht mehr. Drucke ihn neu und tausche ihn aus.
+- **Gut zu wissen:** Der QR-Code beweist nicht, dass jemand gespielt hat. Er ist ein Hinweis, mehr braucht das Spiel nicht.
 
 ### Stadion-Ansicht
 

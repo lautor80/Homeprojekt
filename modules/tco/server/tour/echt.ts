@@ -5,17 +5,20 @@ import { matchWerten, type SbDaten, type SbMatch } from '../sport/spielbericht-l
 import { saisonAm } from '../teilnehmer/zeiten.js';
 import { trainingsfreiLesen } from '../trainingsplan/logik.js';
 import { DB, type Db } from '../verein.js';
+import { ueberschneidet } from './halle.js';
 import { ECHT_LK_PUNKTE, ECHT_SIEG_FORM, ECHT_TAGE, berlinTag, berlinUhrzeit, plusTage } from './regeln.js';
 
 /**
  * Club-Tour – echtes Tennis als Punktequelle. Der Lauf sieht je Tour-Spieler höchstens einmal am Tag nach
  * (`tour_spieler.echt_stand`) und schreibt gut, was das Mitglied in den letzten 14 Tagen – frühestens ab dem Anlagetag
  * des Tour-Spielers – wirklich gespielt hat:
- *  - buchung: gespielte Platzbuchung, Freiplatz oder Halle (tco.bookings, Status 1 = Einzel oder 3 = Abo, Ende vorbei) → 1 Trainingspunkt.
+ *  - buchung: gespielte Platzbuchung, Freiplatz oder Halle (tco.bookings, Status 1 = Einzel, Ende vorbei) → 1 Trainingspunkt.
+ *             Abo-Termine zählen hier nicht: Der Inhaber ist nicht immer dabei – beim Abo zählt, wer den QR-Code in der Halle scannt (halle.ts).
  *             Wer gespielt hat: steht in `spieler` ein Name („gebucht für“), dieses Mitglied – sonst der Bucher (`benutzer_id`).
  *  - trainer: Trainerstunde als Teilnehmer – feste Trainingszeit (tco.tn_trainingszeit) an einem Tag, der laut
  *             Trainingsplan nicht trainingsfrei war → 1 Trainingspunkt.
- *  - buchung und trainer zusammen höchstens `ECHT_WOCHE` je Woche (Montag bis Sonntag des Ereignisses).
+ *  - halle:   Bestätigung über den QR-Code in der Halle – schreibt halle.ts sofort gut. Dieselbe Zeit zählt hier nicht noch einmal.
+ *  - buchung, trainer und halle zusammen höchstens `ECHT_WOCHE` je Woche (Montag bis Sonntag des Ereignisses).
  *  - sieg:    gewonnenes Einzel oder Doppel in einem eingereichten Spielbericht (tco.sb_berichte; Spieler über die
  *             ID-Nr. aus nuLiga) → Form +2, einmal je Spiel. Kampflose Siege zählen nicht.
  *  - lk:      Leistungsklasse (tco.mitglieder_lk) kleiner als beim zuletzt gesehenen Stand → 2 Trainingspunkte.
@@ -23,8 +26,8 @@ import { ECHT_LK_PUNKTE, ECHT_SIEG_FORM, ECHT_TAGE, berlinTag, berlinUhrzeit, pl
  * Was sich nicht eindeutig einem Mitglied zuordnen lässt, bleibt weg (`ausgelassen`): Buchungen aus EP3 ohne Benutzer,
  * „gebucht für“-Namen, die es bei den Mitgliedern nicht genau einmal gibt, ID-Nummern, die an mehreren Mitgliedern stehen.
  */
-export type EchtArt = 'buchung' | 'trainer' | 'sieg' | 'lk';
-interface Ereignis { art: EchtArt; quelle: string; tag: string; text: string; punkte: number; form: number }
+export type EchtArt = 'buchung' | 'trainer' | 'sieg' | 'lk' | 'halle';
+interface Ereignis { art: EchtArt; quelle: string; tag: string; text: string; punkte: number; form: number; /** Uhrzeit, um dieselbe Stunde nicht doppelt zu zählen */ zeit?: [string, string] }
 export interface EchtErgebnis { spieler: number; gutschriften: number; ausgelassen: number }
 interface SpielerKurz { id: string; adrnr: string; seit: string; echt_lk: number | null }
 
@@ -51,7 +54,7 @@ async function buchungen(db: Db, adrnrs: Set<string>, ab: string, heute: string,
     select b.bid, b.datum::text as tag, to_char(b.time_start, 'HH24:MI') as von, to_char(b.time_ende, 'HH24:MI') as bis, coalesce(b.platz, '') as platz,
            b.benutzer_id is not null as portal, b.spieler, mb.adrnr as bucher
       from tco.bookings b left join tco.mitglied_benutzer mb on mb.benutzer_id = b.benutzer_id
-     where b.datum between ${ab}::date and ${heute}::date and coalesce(b.status, '') in ('1', '3') and b.storno_portal is null
+     where b.datum between ${ab}::date and ${heute}::date and coalesce(b.status, '') = '1' and b.storno_portal is null
        and b.time_start is not null and b.time_ende is not null
      order by b.datum, b.time_start, b.bid`;
   if (!l.length) return 0;
@@ -64,7 +67,7 @@ async function buchungen(db: Db, adrnrs: Set<string>, ab: string, heute: string,
     const adrnr = fuer ? namen.get(fuer) ?? null : (b.bucher as string | null);
     if (!adrnr) { if (fuer || !b.portal) ausgelassen++; continue; }
     if (!adrnrs.has(adrnr)) continue;
-    hin(adrnr, { art: 'buchung', quelle: `${b.bid}|${b.tag}|${b.von}`, tag: b.tag as string, text: `Platz gebucht und gespielt: ${datum(b.tag as string)} ${b.von} Uhr${b.platz ? `, ${b.platz}` : ''}`, punkte: 1, form: 0 });
+    hin(adrnr, { art: 'buchung', quelle: `${b.bid}|${b.tag}|${b.von}`, tag: b.tag as string, text: `Platz gebucht und gespielt: ${datum(b.tag as string)} ${b.von} Uhr${b.platz ? `, ${b.platz}` : ''}`, punkte: 1, form: 0, zeit: [b.von as string, b.bis as string] });
   }
   return ausgelassen;
 }
@@ -79,7 +82,7 @@ async function trainerstunden(db: Db, spieler: SpielerKurz[], ab: string, heute:
     const s = saisonAm(tag), wt = wochentag(tag);
     for (const z of zeiten) {
       if (z.jahr !== s.jahr || z.saison !== s.saison || z.wochentag !== wt || !vorbei(tag, z.bis as string, heute, uhrzeit)) continue;
-      hin(z.adrnr as string, { art: 'trainer', quelle: `${tag}|${z.von}`, tag, text: `Training: ${datum(tag)} ${z.von} Uhr`, punkte: 1, form: 0 });
+      hin(z.adrnr as string, { art: 'trainer', quelle: `${tag}|${z.von}`, tag, text: `Training: ${datum(tag)} ${z.von} Uhr`, punkte: 1, form: 0, zeit: [z.von as string, z.bis as string] });
     }
   }
 }
@@ -122,14 +125,16 @@ async function buchen(s: SpielerKurz, ereignisse: Ereignis[], lk: { jahr: number
       const zahl = (x: number) => x.toLocaleString('de-DE', { minimumFractionDigits: 1 });
       liste.push({ art: 'lk', quelle: `${lk.jahr}|${lk.lk}`, tag: lk.stand, text: `LK verbessert: von ${zahl(zuletzt)} auf ${zahl(lk.lk)}`, punkte: ECHT_LK_PUNKTE, form: 0 });
     }
-    const jeWoche = new Map<string, number>();
-    for (const z of await tx`select tag::text as tag from tco.tour_echt where spieler_id = ${s.id} and art in ('buchung', 'trainer') and tag >= ${wocheVonTag(ab)}::date`) {
+    const jeWoche = new Map<string, number>(), halle: string[] = [];
+    for (const z of await tx`select art, quelle, tag::text as tag from tco.tour_echt where spieler_id = ${s.id} and art in ('buchung', 'trainer', 'halle') and tag >= ${wocheVonTag(ab)}::date`) {
       const w = wocheVonTag(z.tag as string);
       jeWoche.set(w, (jeWoche.get(w) ?? 0) + 1);
+      if (z.art === 'halle') halle.push(z.quelle as string);
     }
     let neu = 0, punkte = 0, form = 0;
     for (const e of liste) {
       const gedeckelt = e.art === 'buchung' || e.art === 'trainer', w = wocheVonTag(e.tag);
+      if (e.zeit && halle.some((q) => ueberschneidet(q, e.tag, ...e.zeit!))) continue;
       if (gedeckelt && (jeWoche.get(w) ?? 0) >= ECHT_WOCHE) continue;
       const [zeile] = await tx`insert into tco.tour_echt (spieler_id, art, quelle, tag, text, punkte, form)
                                values (${s.id}, ${e.art}, ${e.quelle}, ${e.tag}::date, ${e.text}, ${e.punkte}, ${e.form})
@@ -171,7 +176,7 @@ export async function echtLesen(spielerId: string, jetzt: Date, db: Db = DB) {
   const heute = berlinTag(jetzt), woche = wocheVonTag(heute);
   const [liste, [z]] = await Promise.all([
     db`select art, tag::text as tag, text, punkte, form::float8 as form from tco.tour_echt where spieler_id = ${spielerId} and tag >= ${plusTage(heute, -ECHT_TAGE)}::date order by tag desc, id desc`,
-    db`select count(*)::int as n from tco.tour_echt where spieler_id = ${spielerId} and art in ('buchung', 'trainer') and tag >= ${woche}::date and tag < ${plusTage(woche, 7)}::date`,
+    db`select count(*)::int as n from tco.tour_echt where spieler_id = ${spielerId} and art in ('buchung', 'trainer', 'halle') and tag >= ${woche}::date and tag < ${plusTage(woche, 7)}::date`,
   ]);
   return { woche: z.n as number, hoechstens: ECHT_WOCHE, liste: liste.map((e) => ({ art: e.art as EchtArt, tag: e.tag as string, text: e.text as string, punkte: e.punkte as number, form: e.form as number })) };
 }

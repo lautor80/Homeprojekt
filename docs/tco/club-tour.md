@@ -43,7 +43,7 @@ Recht *Club-Tour spielen* einschalten.
 | Vereinskollektion | 26 Outfits, 4 Kopfbedeckungen und die lange Hose nach dem Vorbild des Fanshops; zwei Shirts sind frei, alles andere schalten Erfolge frei (Abschnitt „Vereinskollektion und Sammelstücke“). Es zählt nur, was im Tableau schon sichtbar ist. Der Server lehnt ein gesperrtes Stück ab; ein schon getragenes darf bleiben. |
 | Sammelstücke | je Turniersieg eine Tasse – nur so zu bekommen. Abgeleitet aus den gewerteten Siegen, nichts wird eigens gespeichert. |
 | Forderungsspiel | Spiel außer der Reihe gegen den Tour-Spieler eines anderen Mitglieds (Abschnitt „Forderungsspiele“): wird wie ein Turnierspiel gerechnet, zählt für Kraft, Form und Trainingspunkte, **nie für die Rangliste**. Höchstens 2 gewertete je Spieler und Woche, gegen denselben Gegner eines je Woche. |
-| Pflege | der Vorstand kann den Namen eines Tour-Spielers ändern (unpassende Namen) und eine Forderung absagen, solange ihr Spiel nicht begonnen hat. |
+| Pflege | der Vorstand kann den Namen eines Tour-Spielers ändern (unpassende Namen), den Aushang mit dem QR-Code drucken und eine Forderung absagen, solange ihr Spiel nicht begonnen hat. |
 
 ### Coaches
 
@@ -106,6 +106,8 @@ und gilt nur noch, wenn `Tennis` ohne `eingebettet` läuft (dafür gibt es keine
 | `modules/tco/server/tour/spieler.ts` | anlegen, Name/Aussehen, steigern (mit Coach-Rabatt), Skill, Trainingspunkte, Coach wählen (`trainerWaehlen`, `coachStand`), Erfolge, freie Outfits und Kopfbedeckungen (Prüfung beim Speichern), Tassen (`tassenLesen`) |
 | `modules/tco/server/tour/ablauf.ts` | Turniere anlegen, Kraft erholen, auslosen, Spiele einfrieren und rechnen, Sieger weitertragen, Punkte; Taktikwechsel (`planWechseln`); `lauf()` und `anstossen()` |
 | `modules/tco/server/tour/echt.ts` | echtes Tennis: Quellen lesen, zuordnen, gutschreiben (`echtesTennis`), Liste für „Mein Spieler“ (`echtLesen`) |
+| `modules/tco/server/tour/halle.ts` | QR-Code in der Halle: Code, Aushang, offene Hallenzeiten, Bestätigung |
+| `modules/tco/web/tennis/tour/HalleScan.tsx`, `HalleAushang.tsx` | Seite nach dem Scannen und Foto-Knopf; Karte „QR-Code für die Halle“ im Reiter Pflege mit Druck |
 | `modules/tco/server/tour/rangliste.ts` | Rangliste und Platz der Vorwoche, Zahl der Tassen (Turniersiege insgesamt) |
 | `modules/tco/server/tour/sicht.ts` | was die Oberfläche sieht: `TurnierKurz`, `SpielKurz`, Spiel zum Zuschauen (mit der 30-Minuten-Regel) |
 | `modules/tco/server/tour/profil.ts` | Gegnerprofil und direkter Vergleich (`profilLesen`) |
@@ -113,11 +115,12 @@ und gilt nur noch, wenn `Tennis` ohne `eingebettet` läuft (dafür gibt es keine
 | `server/test/tco_tour.test.ts` | Tests: Regeln, Rechte, Spieler, Training, Anmeldung, Auslosung, ganze Turnierwoche mit vorgestellter Uhr, Rangliste, Pflege, Anstoß, Job, Spielerin (Geschlecht, Rock oder Hose, alte Spieler bleiben gültig, Aussehen der Computergegner), eine App (Migration 268: Rollen, API-Schlüssel, Favoriten, Funktionsschalter) |
 | `server/test/tco_tour_kollektion.test.ts` | Tests ohne Datenbank: Umfang und Leiter der Kollektion, Texte und Fortschritt, alte Aussehen bleiben gültig, Tassen je Turniersieg |
 | `server/test/tco_tour_teil2.test.ts` | Tests: Outfits, Kopfbedeckung, lange Hose und Tassen über die API, Trainer, Taktikwechsel (nichts doppelt gebucht, Folgerunde mit dem neuen Sieger), Motor-Version, echtes Tennis |
+| `server/test/tco_tour_halle.test.ts` | Tests: QR-Code in der Halle (Zeitfenster, Arten, Grenze 8, einmal am Tag, Deckel, nicht doppelt, neuer Code, Foto) |
 | `server/test/tco_tour_coaches.test.ts` | Tests: zehn Coaches, jede Wirkung in den Regeln, im Spielmotor und auf dem Server, Freischaltung, Sperrfrist, Migration 269; die Figur im Training aus dem Tour-Spieler |
 
 ## Datenmodell
 
-Migrationen `266_tour.sql`, `267_tour_teil2.sql`, `268_tour_eine_app.sql` (nur Rechte, keine Tabellen) `271_tour_forderung.sql`, `282_tour_plaene.sql` (Prüfregel der Matchpläne) und `290_tour_gegner_push.sql`, Schema `tco`. Der Stand des Simulators liegt in `tco.tennis_stand` (Migration 265). In der Tabellenansicht: Mein Bereich → Club-Tour.
+Migrationen `266_tour.sql`, `267_tour_teil2.sql`, `268_tour_eine_app.sql` (nur Rechte, keine Tabellen) `271_tour_forderung.sql`, `282_tour_plaene.sql` (Prüfregel der Matchpläne), `290_tour_gegner_push.sql` und `291_tour_halle_qr.sql`, Schema `tco`. Der Stand des Simulators liegt in `tco.tennis_stand` (Migration 265). In der Tabellenansicht: Mein Bereich → Club-Tour.
 
 | Tabelle | Inhalt |
 |---|---|
@@ -128,7 +131,8 @@ Migrationen `266_tour.sql`, `267_tour_teil2.sql`, `268_tour_eine_app.sql` (nur R
 | `tour_punkte` | je Turnier und Teilnehmer (Spieler **oder** `cpu_name`): `punkte`, `runden_gewonnen`, `sieg`, `sichtbar_ab` |
 | `tour_training` | Spieler, `tag`, `uebung`, `punkt` – eindeutig je Spieler, Tag und Übung |
 | `tour_forderungen` | `von_spieler`, `an_spieler` (Tour-Spieler, nie dieselben), `plan_von`, `plan_an` (Matchplan je Seite), `status` (`offen`, `angenommen`, `gespielt`, `abgelehnt`, `zurueckgezogen`, `verfallen`, `abgesagt`), `angelegt_am`, `verfaellt_am`, `beantwortet_am`, `woche` (Montag der Woche des Annehmens, nur bei `angenommen` und `gespielt`), `punkte` (gutgeschriebene Trainingspunkte `[Fordernder, Geforderter]`). Eindeutig: je Paar eine offene Forderung und ein gewertetes Spiel je Woche. Das Spiel steht in `tour_spiele` (`forderung_id`). |
-| `tour_echt` | Gutschriften aus echtem Tennis: Spieler, `art` (`buchung`, `trainer`, `sieg`, `lk`), `quelle` (Schlüssel des Ereignisses), `tag` (Tag des Ereignisses), `text`, `punkte`, `form` – eindeutig je Spieler, Art und Quelle |
+| `tour_echt` | Gutschriften aus echtem Tennis: Spieler, `art` (`buchung`, `trainer`, `sieg`, `lk`, `halle`), `quelle` (Schlüssel des Ereignisses), `tag` (Tag des Ereignisses), `text`, `punkte`, `form` – eindeutig je Spieler, Art und Quelle |
+| `tour_halle_code` | eine Zeile: gültiger `code` des Aushangs, `seit`, `von` (wer ihn vergeben hat) |
 
 Änderungsbelege gibt es nur für den Tour-Spieler selbst (Objekt `TOUR_SPIELER`: Anlage, Name, Löschung). Kraft, Form,
 Trainingspunkte, Meldungen, Spiele und Punkte sind Spielstände und werden nicht protokolliert. Die Datenauskunft nennt den
@@ -203,18 +207,42 @@ der Schritt darf beliebig oft laufen. Nur das eigene Mitglied sieht seine Gutsch
 
 | Art | Quelle | Zuordnung zum Mitglied | Gutschrift |
 |---|---|---|---|
-| `buchung` | `tco.bookings` (Freiplatz und Halle): Status `1` (Einzel) oder `3` (Abo-Termin), nicht storniert (`storno_portal` leer), Ende vorbei | Steht in `spieler` ein Name („gebucht für“), dann das Mitglied mit genau diesem Namen (nur wenn es ihn genau einmal gibt) – sonst der Bucher über `benutzer_id` → `tco.mitglied_benutzer` | 1 Trainingspunkt |
+| `buchung` | `tco.bookings` (Freiplatz und Halle): Status `1` (Einzel), nicht storniert (`storno_portal` leer), Ende vorbei | Steht in `spieler` ein Name („gebucht für“), dann das Mitglied mit genau diesem Namen (nur wenn es ihn genau einmal gibt) – sonst der Bucher über `benutzer_id` → `tco.mitglied_benutzer` | 1 Trainingspunkt |
 | `trainer` | `tco.tn_trainingszeit` (feste Trainingszeit der Teilnehmer je Saison und Wochentag) an Tagen, die laut Trainingsplan nicht trainingsfrei sind (`trainingsfreiLesen`) | `adrnr` | 1 Trainingspunkt |
 | `sieg` | `tco.sb_berichte` (Status `eingereicht`) mit `tco.sb_spieltage.datum`: gewonnenes Einzel oder Doppel nach `matchWerten`, nicht kampflos | ID-Nr. des Spielers im Bericht = `tco.mitgliedera.id_nr` (nur wenn sie an genau einem Mitglied steht) | Form +2 (höchstens bis 10), einmal je Spiel |
 | `lk` | `tco.mitglieder_lk` (jüngstes Jahr): LK kleiner als die zuletzt gesehene (`tour_spieler.echt_lk`); der erste Blick merkt sich nur den Stand | `adrnr` | 2 Trainingspunkte |
 
-`buchung` und `trainer` zusammen **höchstens 3 je Woche** (`ECHT_WOCHE`, Montag bis Sonntag des Ereignisses), zusätzlich zu
+| `halle` | QR-Code in der Halle (`halle.ts`, Abschnitt „QR-Code in der Halle“), sofort beim Bestätigen | Anmeldung → `tco.mitglied_benutzer` | 1 Trainingspunkt |
+
+`buchung`, `trainer` und `halle` zusammen **höchstens 3 je Woche** (`ECHT_WOCHE`, Montag bis Sonntag des Ereignisses), zusätzlich zu
 den 6 aus Übungen. Die LK zählt nicht zum Deckel.
 
 Weggelassen wird, was sich nicht eindeutig einem Mitglied zuordnen lässt (`ausgelassen` im Ergebnis von `echtesTennis`):
 Buchungen aus EP3 ohne Benutzer (`kunde` ist dort nur der Name auf der Rechnung), „gebucht für“-Namen, die es bei den
 Mitgliedern nicht genau einmal gibt, Spieler im Spielbericht ohne ID-Nr. oder mit einer ID-Nr., die an mehreren Mitgliedern
-steht. Mitspieler einer Buchung kennt das Portal nicht – außer der Person, für die gebucht wurde.
+steht. Mitspieler einer Buchung kennt das Portal nicht – außer der Person, für die gebucht wurde. Abo-Termine (Status `3`) zählen hier nicht:
+Der Inhaber ist nicht immer dabei. Für Abo und Mitspieler gibt es den QR-Code.
+
+### QR-Code in der Halle
+
+`halle.ts`. Der Aushang in der Halle trägt den Link `/tco/tour/halle?c=<Code>`. Wer ihn öffnet und **Ich habe hier gespielt** antippt, bekommt
+sofort 1 Trainingspunkt (`tour_echt`, Art `halle`, Quelle `Tag|Platz|von|bis`). Entscheidung vom 01.01.2027: Es zählt, wer scannt; der
+Abo-Inhaber gilt nicht von selbst als Teilnehmer.
+
+| Thema | Regel |
+|---|---|
+| Zeitfenster | 15 Minuten vor Beginn bis 30 Minuten nach dem Ende einer belegten Hallenzeit (`HALLE_VOR`, `HALLE_NACH`) |
+| Was zählt | Abo, Einzelstunde, Mannschaft und festes Training (`TRAINING`, `SCHNUPPER`); nicht Sperrzeiten, Veranstaltungen und Reservierungen |
+| Personen | je Abo- oder Einzelstunde bis zu 8 (`HALLE_MAX`); Training und Mannschaft ohne Grenze, weil ein Block mehrere Gruppen umfassen kann |
+| Je Mitglied | einmal am Tag, im Deckel von 3 je Woche, nie doppelt für dieselbe Zeit: `scanBestaetigen` prüft gegen Buchung und Trainerstunde, `buchen` in `echt.ts` gegen `halle` |
+| Gleichzeitig | Sperre je Hallenzeit (`pg_advisory_xact_lock`), dann die Zeile des Tour-Spielers |
+| Code | genau einer (`tour_halle_code`), „Neuer Code“ macht den alten ungültig. Er beweist keine Teilnahme, er ist ein Hinweis |
+| Datenschutz | Die Seite nennt nur Art und Uhrzeit, nie Namen anderer |
+| Installierte App | Die Kamera öffnet den Browser; in der App liest `POST /tour/halle/foto` den Code aus einem Foto (`qrLesen`) |
+
+**Aushang:** Das Blatt ist ein fertiges Bild ohne Code (`web/public/tennis/aushang/club-tour-halle.webp`), gezeichnet mit
+`scripts/club-tour-aushang/aushang.cjs`. `HalleAushang.tsx` legt den gültigen QR-Code darüber und druckt A4. Die Lage des Codes steht in
+beiden Dateien und muss gleich sein.
 
 ## Forderungsspiele
 
@@ -423,6 +451,11 @@ Präfix `/api/m/tco/tour`, Recht `tco.tour:edit` (Pflege: `tco.tour:pflege`). Fa
 | `POST /tour/forderung/:id/annehmen` `{ plan }` | annehmen: setzt das Spiel an. Antwort `{ ok, spiel, termin }` |
 | `POST /tour/forderung/:id/ablehnen` | ablehnen (nur der Geforderte, nur solange offen) |
 | `DELETE /tour/forderung/:id` | zurückziehen (nur der Fordernde, nur solange offen) |
+| `GET /tour/halle?c=` | nach dem Scannen: `{ spieler, zeiten: { id, platz, von, bis, art }[], tag, woche, hoechstens, bestaetigt }`; 404 bei ungültigem Code |
+| `POST /tour/halle` `{ code, zeit }` | bestätigen. Antwort `{ woche, hoechstens }`; 400 bei jeder verletzten Grenze |
+| `POST /tour/halle/foto` | Foto des Aushangs (höchstens 8 MB), liefert den Code |
+| `GET /tour/pflege/halle` | Pflege: Aushang `{ portal_fehlt, seit, von, link, qr }` |
+| `POST /tour/pflege/halle/code` | Pflege: neuen Code vergeben |
 | `GET /tour/pflege/forderungen` | Pflege: `{ id, von, an, status, angelegt, termin, absagbar }[]` |
 | `POST /tour/pflege/forderung/:id/absagen` | Pflege: Forderung absagen, solange das Spiel nicht begonnen hat |
 | `GET /tour/pflege/spieler` | Pflege: `{ mitglied_id, mitglied, name, angelegt_am }[]` |

@@ -7,6 +7,7 @@ import { ALLE_WERTE, COACH_IDS, ECHT_WOCHE, FORDERUNG, coachesFrei, trainingWoch
 import { anstossen, einfrieren, kraftAm, planVorSpiel, planWechseln, uhr } from './ablauf.js';
 import { echtLesen } from './echt.js';
 import { ablehnen, absagen, annehmen, fordern, forderungStand, forderungenLesen, forderungenPflege, forderungenWerten, zurueckziehen } from './forderung.js';
+import { aushangLesen, codeAusFoto, codeNeu, scanBestaetigen, scanLesen } from './halle.js';
 import { annahmeMelden } from './melden.js';
 import { profilLesen, vorbereitungLesen, type Vorbereitung } from './profil.js';
 import { kurven, rangliste } from './rangliste.js';
@@ -26,7 +27,8 @@ import {
  *                      GET /tour/profil/:wer (Gegnerprofil, profil.ts)
  *                      Forderungsspiele (forderung.ts): GET /tour/forderungen, POST /tour/forderung, POST /tour/forderung/:id/(annehmen|ablehnen),
  *                      DELETE /tour/forderung/:id (zurückziehen)
- *  - tco.tour:pflege – GET /tour/pflege/spieler, PUT /tour/pflege/name (Vorstand: Namen ändern),
+ *                      QR-Code in der Halle (halle.ts): GET und POST /tour/halle, POST /tour/halle/foto
+ *  - tco.tour:pflege – GET /tour/pflege/halle, POST /tour/pflege/halle/code (Aushang, neuer Code), GET /tour/pflege/spieler, PUT /tour/pflege/name (Vorstand: Namen ändern),
  *                      GET /tour/pflege/forderungen, POST /tour/pflege/forderung/:id/absagen
  * Keine Route nimmt für das eigene Spiel eine Adressnummer entgegen: Der Tour-Spieler hängt am Mitglied des Benutzers.
  */
@@ -272,7 +274,28 @@ export async function tourRoutes(app: FastifyInstance) {
     return { ok: true };
   });
 
+  // ---------- QR-Code in der Halle (halle.ts) ----------
+  const code = z.string().min(12).max(64);
+  app.get('/tour/halle', recht, async (req) => {
+    const { c } = z.object({ c: code }).parse(req.query), s = await spielerLesen(await mitglied(req));
+    return scanLesen(c, s ? { id: s.id, name: s.daten.name } : null, uhr());
+  });
+  app.post('/tour/halle', recht, async (req) => {
+    const b = z.object({ c: code, zeit: z.string().max(60) }).parse(req.body), s = await ichSpieler(req), jetzt = uhr();
+    return { ok: true, ...(await trans((tx) => scanBestaetigen(tx, b.c, s.id, b.zeit, jetzt))) };
+  });
+  /** Foto des Aushangs (die installierte App kann den Link aus der Handykamera nicht selbst öffnen) → Code */
+  app.post('/tour/halle/foto', { ...recht, bodyLimit: 8 * 1024 * 1024 }, async (req) => {
+    const b = z.object({ data: z.string().regex(/^data:image\/(jpeg|png);base64,/, 'Bitte ein Foto wählen.') }).parse(req.body);
+    return { c: await codeAusFoto(Buffer.from(b.data.slice(b.data.indexOf(',') + 1), 'base64')) };
+  });
+
   // ---------- Pflege durch den Vorstand ----------
+  app.get('/tour/pflege/halle', pflege, async () => aushangLesen());
+  app.post('/tour/pflege/halle/code', pflege, async (req) => {
+    await trans((tx) => codeNeu(tx, req.user?.displayName || req.user?.username || 'unbekannt'));
+    return aushangLesen();
+  });
   app.get('/tour/pflege/spieler', pflege, async () => sql`
     select s.adrnr as mitglied_id, nullif(trim(coalesce(m.vorname, '') || ' ' || coalesce(m.nachname, '')), '') as mitglied, s.name, s.angelegt_am
       from tco.tour_spieler s left join tco.mitglieder m on m.adrnr = s.adrnr order by lower(s.name)`);

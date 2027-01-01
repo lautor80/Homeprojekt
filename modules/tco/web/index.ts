@@ -108,6 +108,7 @@ const Dokumentensuche = nachSeite(() => import('./dokumentsuche/Dokumentensuche'
 const LinkSuche = nachSeite(() => import('./dokumentsuche/LinkSuche'), 'LinkSuche');
 const Umfragen = nachSeite(() => import('./umfragen/Umfragen'), 'Umfragen');
 const Ideenbox = nachSeite(() => import('./ideen/Ideenbox'), 'Ideenbox');
+const HalleScan = nachSeite(() => import('./tennis/tour/HalleScan'), 'HalleScan');
 const Tour = nachSeite(() => import('./tennis/tour/Tour'), 'Tour');
 const Einarbeitung = nachSeite(() => import('./einarbeitung/Einarbeitung'), 'Einarbeitung');
 const MeinEinarbeitungsplan = nachSeite(() => import('./einarbeitung/MeinEinarbeitungsplan'), 'MeinEinarbeitungsplan');
@@ -560,6 +561,8 @@ const mod: WebModule = {
     { path: '/tco/ideen', component: Ideenbox, permission: 'tco.ideen:edit' },
     // frühere App „Tennissimulator“: Die Adresse bleibt für alte Links und öffnet die Club-Tour im Reiter „Training“
     { path: '/tco/tennis', component: Tour, permission: 'tco.tour:edit' },
+    // QR-Code in der Halle: Teilnahme bestätigen
+    { path: '/tco/tour/halle', component: HalleScan, permission: 'tco.tour:edit' },
     { path: '/tco/tour', component: Tour, permission: 'tco.tour:edit' },
     { path: '/tco/einarbeitung', component: Einarbeitung, permission: 'tco.einarbeitung:display' },
     // eigener Plan bzw. der der Kinder – ohne Menüpunkt, Absprung von der Startseite (Meine Aufgaben)
@@ -670,7 +673,7 @@ const mod: WebModule = {
   // QR-Code an der Anlage: nach der Anmeldung direkt zum vorbelegten Formular
   // Einladungslink einer Veranstaltung (/tco/kalender?veranstaltung=…): nach der Anmeldung direkt dorthin
   // QR-Code am Zähler (/tco/zaehler/erfassen?zaehler=…): nach der Anmeldung direkt zur Erfassung
-  nachAnmeldung: ['/tco/mein-einarbeitungsplan', '/tco/schaden', '/tco/fundsachen', '/tco/ausleihe', '/tco/ideen', '/tco/kalender', '/tco/bilder', '/tco/zaehler/erfassen', '/tco/spielberichte/:id', '/tco/anwesenheit', '/tco/protokoll-signieren', '/tco/beschluss', '/tco/umlauf', '/tco/meine-gutscheine', '/tco/meine-aufgaben', '/tco/meine-umfragen'],
+  nachAnmeldung: ['/tco/mein-einarbeitungsplan', '/tco/schaden', '/tco/fundsachen', '/tco/ausleihe', '/tco/ideen', '/tco/kalender', '/tco/bilder', '/tco/zaehler/erfassen', '/tco/spielberichte/:id', '/tco/anwesenheit', '/tco/protokoll-signieren', '/tco/beschluss', '/tco/umlauf', '/tco/meine-gutscheine', '/tco/meine-aufgaben', '/tco/meine-umfragen', '/tco/tour/halle'],
   oeffentlich: [
     { pfad: '/beitritt', component: Beitritt },
     { pfad: '/schnuppertraining', component: Schnuppertraining },
