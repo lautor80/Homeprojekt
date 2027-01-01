@@ -27,6 +27,8 @@ export interface OffeneRechnung {
   stand: Stand; weg: Weg | null; vorschlag: { weg: Weg | null; grund: string } | null;
   /** erwartete Abbuchung bzw. Fälligkeit; `geschaetzt`: steht weder im Beleg noch wurde sie eingetragen */
   termin: string | null; geschaetzt: boolean; lauf: number | null; grund: string | null; erechnung: number | null;
+  /** der Beleg hängt schon an einer Buchung */
+  gebucht?: boolean;
 }
 export interface Zahlung { datum: string; betrag: number; text: string }
 
@@ -64,6 +66,9 @@ export function eigeneRechnung(titel: string, nummern: Set<string>): boolean {
   return !!m && nummern.has(`${m[1]}_${m[2].padStart(3, '0')}`);
 }
 
+/** Kontoauszug (auch einer, den der Bankimport noch nicht kennt): nie eine Rechnung, obwohl er Überweisungen und IBANs nennt */
+export const istKontoauszug = (titel: string): boolean => /(?<!\p{L})Kontoausz[uü]g/iu.test(titel);
+
 /** Abbuchungen und Überweisungen der letzten gut zwei Jahre, neueste zuerst; stornierte und doppelte nicht */
 async function zahlungenLesen(db: Db): Promise<Zahlung[]> {
   const rows = await db`
@@ -95,6 +100,7 @@ export async function rechnungenAuffrischen(v: Verein, db: Db, eigeneKonten: str
     const b: OffenerBeleg = await belegAus(v, d);
     if (gebucht.has(String(b.id))) continue;
     if (eigeneRechnung(b.titel, nummern)) { aus.eigene++; continue; }
+    if (istKontoauszug(b.titel)) { aus.andere++; continue; }
     if (b.betrag !== null && b.betrag < 0) { aus.gutschriften++; continue; }
     const folge = f.folge ? folgeText(await f.pl.feldWert(d, String(f.folge.id)), f.folge.extra_data?.select_options ?? []) : '';
     // Zeitnachweise, Kontoauszüge …; Erstattungen laufen über „Überweisung an Einreicher“; „gezahlt“ ist erledigt
@@ -152,7 +158,9 @@ export async function offeneRechnungenLesen(v: Verein, db: Db): Promise<{ rechnu
     const weg: Weg | null = r.weg ?? (x?.status === 'PRUEFEN' || x?.status === 'GEPRUEFT' ? 'UEBERWEISUNG' : null);
     let stand: Stand;
     let grund: string | null = x?.status_grund ?? null;
-    if (r.gebucht) { stand = 'BEZAHLT'; grund = `Gebucht am ${(r.gebucht as string).split('-').reverse().join('.')}`; }
+    // „Nichts zu zahlen“ gilt auch, wenn der Beleg an einer Buchung hängt (z. B. Entgelte der Bank)
+    if (r.gebucht && x?.status === 'IGNORIERT' && !r.weg) stand = 'NICHTS';
+    else if (r.gebucht) { stand = 'BEZAHLT'; grund = `Gebucht am ${(r.gebucht as string).split('-').reverse().join('.')}`; }
     else if (x?.status === 'BEZAHLT' || e?.status === 'BEZAHLT') { stand = 'BEZAHLT'; grund ??= e?.status_grund ?? null; }
     else if (!r.offen && !x) continue;
     else if (r.weg === 'LASTSCHRIFT') { stand = ausgeblieben(r.z_termin, bankBis, h) ? 'AUSGEBLIEBEN' : 'ERWARTET'; grund = null; }
@@ -166,7 +174,7 @@ export async function offeneRechnungenLesen(v: Verein, db: Db): Promise<{ rechnu
     const termin = r.z_termin ?? r.beleg_termin ?? ausMuster ?? (artWeg && artWeg !== 'NICHTS' && r.datum ? addTage(r.datum, ZIEL_TAGE) : null);
     out.push({
       art: 'DOK', id, absender: r.absender || x?.lieferant || '', titel: r.titel, datum: r.datum, betrag: (r.weg === 'LASTSCHRIFT' ? r.z_betrag : x?.daten?.betrag) ?? r.betrag,
-      stand, weg, vorschlag: stand === 'ENTSCHEIDEN' ? vorschlag : null, termin, geschaetzt: !r.z_termin && !r.beleg_termin, lauf, grund, erechnung: e ? Number(e.id) : null,
+      stand, weg, vorschlag: stand === 'ENTSCHEIDEN' ? vorschlag : null, termin, geschaetzt: !r.z_termin && !r.beleg_termin, lauf, grund, gebucht: !!r.gebucht, erechnung: e ? Number(e.id) : null,
     });
   }
   // gekennzeichnete Rechnungen mit anderem Dokumenttyp, Überweisungen ohne Beleg, früher Erledigtes
@@ -214,7 +222,8 @@ export async function entscheiden(v: Verein, tx: Db, id: number, e: Entscheidung
   if (!g) throw new BusinessError('Diese Rechnung steht nicht in der Liste. Bitte neu laden.', 404);
   const name = (g.absender || g.titel) as string;
   const [gebucht] = await tx`select 1 from tco.fipapermap where ltrim(doknr, '0') = ${String(id)} limit 1`;
-  if (gebucht) throw new BusinessError('Der Beleg hängt schon an einer Buchung. Zum Ändern dort die Zuordnung lösen.');
+  // entscheiden geht auch dann (Torsten, 01.01.2027); nur eine Überweisung wäre eine zweite Zahlung
+  if (gebucht && e.weg === 'UEBERWEISUNG') throw new BusinessError('Der Beleg hängt schon an einer Buchung, eine Überweisung wäre doppelt. Ist noch etwas zu überweisen, löse zuerst dort die Zuordnung.');
   const [er] = await tx`select e.id, e.status from tco.erechnungen e join tco.eing_dokumente d on d.id = e.dokument_id where d.paperless_id = ${id} limit 1`;
   const [ereLauf] = er ? await tx`select l.id from tco.zahlungslauf_positionen p join tco.zahlungslaeufe l on l.id = p.lauf_id where p.quelle = 'RECHNUNG' and p.quelle_ref = ${String(er.id)} and l.status <> 'STORNIERT'` : [];
   if (ereLauf) throw new BusinessError(`Die Rechnung steht in Zahlungslauf ${ereLauf.id}. Bitte erst den Lauf stornieren.`);
@@ -246,6 +255,13 @@ export async function entscheiden(v: Verein, tx: Db, id: number, e: Entscheidung
     await status('BEZAHLT', e.grund || 'von Hand gekennzeichnet');
     await ereStatus('BEZAHLT', e.grund || 'von Hand gekennzeichnet');
     return `${name} als bezahlt gekennzeichnet.`;
+  }
+  if (gebucht) {
+    // nur die Entscheidung zurücknehmen: offen ist der Beleg erst wieder, wenn die Buchung ihn freigibt
+    await tx`delete from tco.vereinsrechnungen where doc_id = ${id} and status = 'IGNORIERT'`;
+    await tx`delete from tco.rechnung_zahlweg where doc_id = ${id}`;
+    await tx`delete from tco.rechnung_absender where absender = ${absenderKey(g.absender)} and weg = 'NICHTS'`;
+    return `${name}: Entscheidung zurückgenommen. Der Beleg hängt weiter an der Buchung.`;
   }
   if (vr && vr.status !== 'GEPRUEFT') await status('OFFEN', null);
   await ereStatus('OFFEN', null);

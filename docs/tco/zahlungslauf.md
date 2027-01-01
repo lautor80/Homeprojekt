@@ -132,12 +132,14 @@ Der Reiter ersetzt „Rechnungen“ und „E-Rechnungen“. Gebucht wird nichts 
 | Test | `server/test/tco_offene_rechnungen.test.ts` |
 
 - **Startmenge:** dieselbe Abfrage wie „nicht zugeordnete Belege“ der FI-Belege (`offeneDokumente`). Ausgeblendet und gezählt: eigene
-  Rechnungen (Titel beginnt mit einer Nummer aus `rgkopf`), negative Beträge, Zeitnachweise, Kontoauszüge, „Überweisung an Einreicher“, „gezahlt“.
+  Rechnungen (Titel beginnt mit einer Nummer aus `rgkopf`), negative Beträge, Zeitnachweise, Kontoauszüge (auch am Titel, `istKontoauszug`), „Überweisung an Einreicher“, „gezahlt“.
 - **Zahlungsart:** Gutschrift/schon bezahlt → nichts; „wird abgebucht“ vor allem anderen, weil eine Überweisung dann doppelt wäre;
   E-Rechnung, QR-Code oder IBAN **mit** Bitte um Überweisung → Überweisung; sonst leer. Widerspricht die gemerkte Wahl, wird nichts vorbelegt.
 - **Je Auffrischen** werden höchstens 10 neue Belege ganz gelesen (Datei, QR-Code). Neu gelesen wird, wenn sich die Textlänge ändert.
 - **Termin:** Beleg → Zahltag des Vorjahres + 1 Jahr → Rechnungsdatum + 14 Tage.
 - **Erledigt** wird nicht gespeichert, sondern aus `fipapermap` abgeleitet. Wird die Zuordnung gelöst, ist die Rechnung wieder offen.
+- **Beleg mit Buchung:** Entscheiden bleibt möglich (Torsten, 01.01.2027), nur *Überweisung* ist gesperrt, weil sie doppelt wäre.
+- **Bank 1 Saar:** Migration 293 merkt „nichts zu zahlen“ für diesen Absender.
 - **Ausgeblieben:** Bankumsätze bis 7 Tage nach dem Termin gebucht und keine Zuordnung, spätestens 30 Tage nach dem Termin.
 - **Bankimport:** Betrag gleich und Termin −30/+45 Tage; bei mehreren entscheidet der Name. Abweichender Betrag nur mit passendem Namen und
   höchstens 50 % Unterschied, dann mit Hinweis.
