@@ -30,17 +30,21 @@ export async function kontenLesen(db: Db, jahr: number): Promise<Konto[]> {
 }
 
 /**
- * Anfangsbestand eines Kontos im Jahr: Anfangsbestand aus fibankab, sonst Endbestand des Vorjahres,
- * sonst fortgeschrieben aus dem jüngsten gepflegten Anfangsbestand plus allen Buchungen bis Jahresbeginn.
+ * Anfangsbestand eines Kontos im Jahr: Anfangsbestand aus fibankab, sonst fortgeschrieben aus dem jüngsten gepflegten
+ * Anfangsbestand plus allen Buchungen bis Jahresbeginn. So ist der 01.01. immer gleich dem Kontostand vom 31.12.
+ * Der gepflegte Endbestand des Vorjahres zählt nur, wenn für das Vorjahr kein Anfangsbestand gepflegt ist: sonst wäre ein
+ * während des Jahres eingetragener, überholter Endbestand ab dem 01.01. der Saldo (Darlehen 654, Torsten, 01.01.2027).
  */
 export async function anfangsbestand(db: Db, konto: string, jahr: number): Promise<{ betrag: number; quelle: string }> {
   const [a] = await db`select anfangsbestand::float8 as a from tco.fibankab where konto = ${konto} and jahr = ${jahr} and anfangsbestand is not null`;
   if (a) return { betrag: a.a, quelle: `Anfangsbestand ${jahr}` };
-  const [e] = await db`select endbestand::float8 as e from tco.fibankab where konto = ${konto} and jahr = ${jahr - 1} and endbestand is not null`;
-  if (e) return { betrag: e.e, quelle: `Endbestand ${jahr - 1}` };
   const [j] = await db`
     select jahr, anfangsbestand::float8 as a from tco.fibankab
      where konto = ${konto} and jahr < ${jahr} and anfangsbestand is not null order by jahr desc limit 1`;
+  if (Number(j?.jahr) !== jahr - 1) {
+    const [e] = await db`select endbestand::float8 as e from tco.fibankab where konto = ${konto} and jahr = ${jahr - 1} and endbestand is not null`;
+    if (e) return { betrag: e.e, quelle: `Endbestand ${jahr - 1}` };
+  }
   const ab = j ? `${j.jahr}-01-01` : '0001-01-01';
   const [s] = await db`
     select coalesce(sum(coalesce(soll, 0) - coalesce(haben, 0)), 0)::float8 as s from tco.fibuchungen

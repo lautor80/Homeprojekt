@@ -4,3 +4,5 @@ fertig: Konten (Nr., Bezeichnung, Kennzahl, Profit-Center) mit Buchungen und Sal
 
 
 **Eine Scrollbar (09.12.2026):** Auf dem Rechner rollt der Reiter, nicht zusätzlich die Tabelle in einem eigenen Rahmen; die Kopfzeile bleibt beim Blättern stehen, eine breite Tabelle (6 Jahre) rollt mit dem Reiter auch waagerecht. Gilt für alle Seiten mit Reitern und Tabellen (`web/src/styles.css`, Test `server/test/ein_rollbereich.test.ts`).
+
+**Jahreswechsel (01.01.2027):** Der Anfangsbestand eines Geldkontos wird aus dem jüngsten gepflegten Anfangsbestand und allen Buchungen fortgeschrieben (`anfangsbestand()` in `modules/tco/server/fi/daten.ts`), damit der 01.01. immer dem Kontostand vom 31.12. entspricht. Der gepflegte Endbestand des Vorjahres zählt nur noch, wenn für das Vorjahr kein Anfangsbestand gepflegt ist. Anlass: überholte Endbestände 2026 verdrängten ab dem 01.01.2027 die Buchungen (Darlehen, Bank, Kasse). Test „Jahreswechsel“ in `server/test/tco_konten.test.ts`.

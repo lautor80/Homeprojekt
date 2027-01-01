@@ -54,6 +54,8 @@ Wähle das **Geschäftsjahr**. Je Bank-, Kassen- und Kreditkonto:
 
 **Speichern** je Zeile übernimmt die Änderung.
 
+Zum Jahreswechsel musst du nichts eintragen: Ohne gepflegten Anfangsbestand rechnet das Portal den Kontostand vom 31.12. mit allen Buchungen weiter. Der **Endbestand** dient dem Vergleich. Als Anfangsbestand des Folgejahres zählt er nur, wenn im selben Jahr kein Anfangsbestand gepflegt ist.
+
 ## Produkte und Preise: die Seite auf einen Blick
 
 Oben wählst du die Sicht (je nach Recht): **Alle Produkte**, **Hallenpreise (Wochenplan)**, **Getränke**, **Speisen und Gästepreise**.

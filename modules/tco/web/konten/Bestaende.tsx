@@ -11,7 +11,7 @@ import { betragLesen } from '@core/zahlen';
 /**
  * Jahresanfangs- und Endbestände der Bank-, Kassen- und Kreditkonten (tco.fibankab).
  * Ergänzung gegenüber der SAP-App: die Werte sind die Basis der Saldenrechnung in FI Belege
- * und Einnahmen & Ausgaben (Anfangsbestand → sonst Endbestand Vorjahr → sonst fortgeschrieben).
+ * und Einnahmen & Ausgaben (Anfangsbestand → sonst fortgeschrieben; Endbestand Vorjahr nur ohne Anfangsbestand im Vorjahr).
  */
 
 const zelle = { padding: '0.25rem 0.5rem', verticalAlign: 'middle' } as const;
@@ -119,8 +119,9 @@ export function Bestaende({ edit: darf, jahre, aktJahr }: { edit: boolean; jahre
         </BusyIndicator>
       </Section>
       <MessageStrip hideCloseButton style={{ marginTop: '0.5rem' }}>
-        Der Anfangsbestand eines Jahres gilt für Kontoauszug, Tagessaldo und Einnahmen & Ausgaben. Ohne gepflegten Anfangsbestand wird der
-        Endbestand des Vorjahres verwendet, sonst der jüngste gepflegte Anfangsbestand mit allen Buchungen fortgeschrieben. Leere Felder löschen den Wert.
+        Der Anfangsbestand eines Jahres gilt für Kontoauszug, Tagessaldo und Einnahmen & Ausgaben. Ohne gepflegten Anfangsbestand wird
+        der jüngste gepflegte Anfangsbestand mit allen Buchungen fortgeschrieben. Der Endbestand dient dem Vergleich mit den Buchungen; als Anfangsbestand
+        des Folgejahres zählt er nur, wenn im selben Jahr kein Anfangsbestand gepflegt ist. Leere Felder löschen den Wert.
       </MessageStrip>
     </>
   );
