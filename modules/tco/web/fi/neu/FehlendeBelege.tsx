@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Button, CheckBox, Label, MessageStrip, ObjectStatus, Option, Select, Text, Title } from '@ui5/webcomponents-react';
+import { Button, CheckBox, Input, Label, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option, Select, Text, Title } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
 import { AblageFlaeche, ScanKnopf, useAblage, useAblageZiel } from '@core/ablage';
 import { AppPage } from '@core/components/AppPage';
@@ -9,6 +9,7 @@ import { BelegVorschau, ZuordnenDialog } from '../FiDialoge';
 import { fiBelegZiel } from '../ablage';
 import { F, type FehlendeBuchung } from '../typen';
 import { AlteEinzuegeDialog } from './AlteEinzuege';
+import { fehlendeFiltern, fehlendeKonten } from './regeln';
 import { Betrag, KeinBelegDialog, mitSperre, vorschlagZuordnen, type KeinBelegZiel } from './teile';
 
 /** Neue Ansicht: Buchungen ohne Beleg der Reihe nach – bester Treffer aus Paperless mit Vorschau, ein Klick, nächste Buchung */
@@ -29,6 +30,9 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
   const [stand, setStand] = useState(0);
   /** angehakte Buchungen für einen gemeinsamen Grund „Kein Beleg nötig“ */
   const [haken, setHaken] = useState<Set<string>>(new Set());
+  /** Filter der Liste: wirken sofort und nur auf die Anzeige */
+  const [suche, setSuche] = useState('');
+  const [konten, setKonten] = useState<string[]>([]);
   const { ablegen } = useAblage();
   const reihe = useRef<HTMLElement>(null);
 
@@ -41,10 +45,16 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
     return () => { weg = true; };
   }, [umfang, stand]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const buchungen = useMemo(() => daten?.buchungen ?? [], [daten]);
-  const i = buchungen.findIndex((b) => b.internenr === nr);
+  const alle = useMemo(() => daten?.buchungen ?? [], [daten]);
+  const kontenWahl = useMemo(() => fehlendeKonten(alle), [alle]);
+  // ein gewähltes Konto ohne Buchungen (alles erledigt, anderer Zeitraum) filtert nicht weiter
+  const kontenAktiv = useMemo(() => konten.filter((k) => kontenWahl.some((x) => x.konto === k)), [konten, kontenWahl]);
+  const gefiltert = !!suche.trim() || kontenAktiv.length > 0;
+  const buchungen = useMemo(() => fehlendeFiltern(alle, suche, kontenAktiv), [alle, suche, kontenAktiv]);
+  // fällt die gewählte Buchung aus dem Filter, gilt die erste der Liste
+  const i = Math.max(buchungen.findIndex((b) => b.internenr === nr), buchungen.length ? 0 : -1);
   const b = i >= 0 ? buchungen[i] : null;
-  // nur was noch in der Liste steht – erledigte Buchungen fallen von selbst aus der Auswahl
+  // nur was gerade in der Liste steht – erledigte und weggefilterte Buchungen fallen von selbst aus der Auswahl
   const gewaehlt = useMemo(() => buchungen.filter((x) => haken.has(x.internenr)), [buchungen, haken]);
   const ohneTreffer = useMemo(() => buchungen.filter((x) => !x.vorschlaege.length), [buchungen]);
   const umhaken = (x: string) => setHaken((h) => { const n = new Set(h); if (!n.delete(x)) n.add(x); return n; });
@@ -55,14 +65,14 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
   }
   // vorausgewählt ist nur ein eindeutiger Treffer – alles andere wählt ein Mensch
   useEffect(() => { setWahl(b?.vorschlaege[0]?.genau ? b.vorschlaege[0].id : null); setFehler(null); }, [b]);
-  useEffect(() => { reihe.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' }); }, [nr]);
+  useEffect(() => { reihe.current?.querySelector('[aria-current="true"]')?.scrollIntoView({ block: 'nearest' }); }, [b?.internenr]);
 
   const gehe = (um: number) => { const n = buchungen[i + um]; if (n) setNr(n.internenr); };
   /** Buchung(en) erledigt: aus der Liste nehmen und zur nächsten */
   function fertig(ziele: string[]) {
     const weg = new Set(ziele);
     const danach = buchungen.slice(i + 1).find((x) => !weg.has(x.internenr)) ?? buchungen.filter((x) => !weg.has(x.internenr)).at(-1);
-    const n = buchungen.filter((x) => weg.has(x.internenr)).length;
+    const n = alle.filter((x) => weg.has(x.internenr)).length;
     setErledigt((e) => e + n);
     // ein vergebener Beleg steht keiner anderen Buchung mehr offen
     setDaten((d) => (d ? { ...d, anzahl: Math.max(0, d.anzahl - n), buchungen: d.buchungen.filter((x) => !weg.has(x.internenr)) } : d));
@@ -87,7 +97,7 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
   taste.current = (e) => {
     if (suchen || keinBeleg || alteEinzuege || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     const pfad = e.composedPath().filter((x): x is HTMLElement => x instanceof HTMLElement);
-    if (pfad.some((x) => /^(ui5-(input|checkbox|select|combobox|dialog|button|link|toggle-button|menu|popover)(-.*)?|textarea|select|a)$/i.test(x.tagName) || x.getAttribute('role') === 'dialog' || x.getAttribute('role') === 'button'
+    if (pfad.some((x) => /^(ui5-(input|checkbox|select|combobox|multi-combobox|dialog|button|link|toggle-button|menu|popover)(-.*)?|textarea|select|a)$/i.test(x.tagName) || x.getAttribute('role') === 'dialog' || x.getAttribute('role') === 'button'
       || (x.tagName === 'BUTTON' && x.getAttribute('aria-current') !== 'true'))) return;
     if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
       // in der Belegauswahl wechseln die Pfeile den Beleg
@@ -118,11 +128,20 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
           </Select>
           {buchen && <span className="fi-n__leise"><b>Enter</b> zuordnen und weiter · <b>↑ ↓</b> Buchung wechseln</span>}
         </div>
+        {alle.length > 0 && <div className="fi-n__knoepfe" role="group" aria-label="Buchungen filtern">
+          <Input accessibleName="Buchungen suchen" placeholder="Text, Betrag, Datum oder Belegnummer" value={suche} showClearIcon style={{ flex: '1 1 14rem', maxWidth: '24rem' }} onInput={(e) => setSuche(e.target.value)} />
+          <MultiComboBox accessibleName="Konten" data-kein-autofill placeholder={kontenAktiv.length ? '' : 'Alle Konten'} filter="Contains" showClearIcon style={{ flex: '1 1 14rem', maxWidth: '24rem' }}
+                         onSelectionChange={(e) => setKonten(e.detail.items.map((x) => (x as HTMLElement).dataset.k ?? '').filter(Boolean))}>
+            {kontenWahl.map((k) => <MultiComboBoxItem key={k.konto} data-k={k.konto} text={`${k.konto} ${k.name}`.trim()} additionalText={String(k.anzahl)} selected={kontenAktiv.includes(k.konto)} />)}
+          </MultiComboBox>
+          {gefiltert && <><span className="fi-n__leise" role="status">{`${buchungen.length} von ${alle.length}`}</span><Button design="Transparent" onClick={() => { setSuche(''); setKonten([]); }}>Filter zurücksetzen</Button></>}
+        </div>}
         {fehler && <MessageStrip design="Negative" onClose={() => setFehler(null)}>{fehler}</MessageStrip>}
         {daten?.hinweis && <MessageStrip design="Information" hideCloseButton>{daten.hinweis}</MessageStrip>}
-        {daten && daten.anzahl > buchungen.length && buchungen.length > 0 && <MessageStrip design="Information" hideCloseButton>Angezeigt werden die neuesten {buchungen.length} von {daten.anzahl} Buchungen.</MessageStrip>}
+        {daten && daten.anzahl > alle.length && alle.length > 0 && <MessageStrip design="Information" hideCloseButton>Angezeigt werden die neuesten {alle.length} von {daten.anzahl} Buchungen.</MessageStrip>}
         {!daten && !fehler && <Text>Lädt …</Text>}
-        {daten && !b && <MessageStrip design="Positive" hideCloseButton>Alles erledigt: In diesem Zeitraum hat jede Buchung einen Beleg oder braucht keinen.</MessageStrip>}
+        {daten && !b && alle.length > 0 && <MessageStrip design="Information" hideCloseButton>Keine Buchung passt zum Filter.</MessageStrip>}
+        {daten && !alle.length && <MessageStrip design="Positive" hideCloseButton>Alles erledigt: In diesem Zeitraum hat jede Buchung einen Beleg oder braucht keinen.</MessageStrip>}
         {b && (
           <div className="fi-n__abarbeiten">
             <div className="fi-n__feld">
@@ -136,7 +155,7 @@ export function FehlendeBelege({ buchen, liste, onZurueck, onWarnung }: {
               {buchungen.map((x) => (
                 <div key={x.internenr} className="fi-n__hakenzeile">
                 {buchen && <CheckBox checked={haken.has(x.internenr)} accessibleName={`${x.text}, ${dat(x.datum)} auswählen`} onChange={() => umhaken(x.internenr)} />}
-                <button type="button" className={`fi-n__wahl${x.internenr === nr ? ' fi-n__wahl--an' : ''}`} aria-current={x.internenr === nr} onClick={() => setNr(x.internenr)}>
+                <button type="button" className={`fi-n__wahl${x.internenr === b.internenr ? ' fi-n__wahl--an' : ''}`} aria-current={x.internenr === b.internenr} onClick={() => setNr(x.internenr)}>
                   <span><b>{x.text}</b><small>{dat(x.datum)} · {x.gkonto} {x.gkontoName}</small>
                     <ObjectStatus state={x.vorschlaege[0]?.genau ? 'Positive' : x.vorschlaege.length ? 'Information' : 'None'}>
                       {x.vorschlaege[0]?.genau ? 'Beleg gefunden' : x.vorschlaege[0]?.dauer ? 'wie frühere Zahlung' : x.vorschlaege.length ? 'möglicher Beleg' : 'kein Treffer'}

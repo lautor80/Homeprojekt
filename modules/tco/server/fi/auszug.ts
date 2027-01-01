@@ -2,7 +2,7 @@
  * Kontoauszüge ablegen und den FI-Buchungen zuordnen (docs/tco/kontoauszuege.md). Lesen und Abgleichsregeln: auszug-lesen.ts.
  *
  * Der Auszug hängt an jeder Buchung als eigene Angabe und zählt dort NICHT als Beleg – sonst sähe eine Zahlung ohne Rechnung
- * belegt aus. Ausnahme: Entgelte der Bank (Kontoführung laut Anlage, Rücklastschriftgebühr); dafür ist der Auszug der Beleg.
+ * belegt aus. Ausnahme: Entgelte der Bank, Kontoabschluss und Darlehensraten (`auszugIstBeleg`); dafür ist der Auszug der Beleg.
  */
 import { createHash } from 'node:crypto';
 import { BusinessError } from '../../../../server/src/errors.js';
@@ -14,7 +14,7 @@ import { liste, paperless, type Db, type Verein } from '../verein.js';
 import { sapErledigt, sapErledigtSetzen } from './belege.js';
 import { belegeZuordnen } from './buchen.js';
 import { fotoErgebnis, fotoLauf, istFotoAuszug } from './auszug-scan.js';
-import { auszugLesen, zuordnen, type Auszug, type AuszugZeile, type Kandidat, type Posten, type Treffer } from './auszug-lesen.js';
+import { auszugIstBeleg, auszugLesen, zuordnen, type Auszug, type AuszugZeile, type Kandidat, type Posten, type Treffer } from './auszug-lesen.js';
 
 const SEITEN_MAX = 60;
 const cent = (n: number) => Math.round(n * 100);
@@ -100,6 +100,17 @@ export async function vorhandener(db: Db, a: Auszug, sha: string): Promise<{ id:
   return r ? { id: Number(r.id), doc_id: r.doc_id == null ? null : Number(r.doc_id), gelesen: !!r.gelesen_am } : null;
 }
 
+/**
+ * Auszug als Beleg an die Buchungen hängen, für die es sonst keinen gibt (`auszugIstBeleg`). Eine Darlehensrate steht auf zwei Auszügen
+ * (Girokonto und Darlehen): Hat die Buchung schon einen Beleg, kommt kein zweiter dazu.
+ */
+async function auszugBelegt(tx: Db, docId: number, z: { gebuehr: boolean; art: string; text: string }, internenr: string[]): Promise<void> {
+  for (const nr of internenr) {
+    const [b] = await tx`select coalesce(string_agg(distinct text, E'\n'), '') as text, exists (select 1 from tco.fipapermap m where m.internenr = ${nr}) as beleg from tco.fibuchungen where internenr = ${nr} and posnr = 0`;
+    if (z.gebuehr || (!b.beleg && auszugIstBeleg(z, b.text as string))) await belegeZuordnen(tx, nr, [docId]);
+  }
+}
+
 /** Zuordnungen speichern – jede wird geprüft: Buchungen auf dem Konto, nicht storniert, noch frei, Summe = Betrag der Zeile */
 export async function verknuepfen(tx: Db, auszugId: number, konto: string, wahl: { pos: number; internenr: string[] }[], wer: string): Promise<number> {
   let n = 0;
@@ -107,7 +118,7 @@ export async function verknuepfen(tx: Db, auszugId: number, konto: string, wahl:
   for (const w of wahl) {
     const nrn = [...new Set(w.internenr)];
     if (!nrn.length) continue;
-    const [z] = await tx`select betrag::float8 as betrag, gebuehr from tco.bank_auszug_zeile where auszug_id = ${auszugId} and pos = ${w.pos}`;
+    const [z] = await tx`select betrag::float8 as betrag, gebuehr, art, text from tco.bank_auszug_zeile where auszug_id = ${auszugId} and pos = ${w.pos}`;
     const [b] = await tx`
       select coalesce(sum(coalesce(soll, 0) - coalesce(haben, 0)), 0)::float8 as summe, count(distinct internenr)::int as n,
              count(*) filter (where storno_zu is not null or exists (select 1 from tco.fibuchungen s where s.storno_zu = f.internenr))::int as storno
@@ -118,8 +129,7 @@ export async function verknuepfen(tx: Db, auszugId: number, konto: string, wahl:
                          on conflict (konto, internenr) do nothing`;
       if (!r.count) throw new BusinessError(`Buchung ${nr} hängt schon an einem Kontoauszug – bitte neu abgleichen.`, 409);
     }
-    // Entgelt der Bank: Der Auszug ist der Beleg
-    if (z.gebuehr && a?.doc_id) for (const nr of nrn) await belegeZuordnen(tx, nr, [Number(a.doc_id)]);
+    if (a?.doc_id) await auszugBelegt(tx, Number(a.doc_id), z as unknown as AuszugZeile, nrn);
     n++;
   }
   return n;
@@ -146,11 +156,11 @@ export async function auszugSpeichern(tx: Db, a: Auszug, o: { id: number | null;
   return { id, zugeordnet: await verknuepfen(tx, id, o.konto, o.wahl, o.wer) };
 }
 
-/** Dokument-ID nachtragen (Paperless war langsam) und die Entgelte belegen */
+/** Dokument-ID nachtragen (Paperless war langsam) und die Buchungen belegen, für die der Auszug der Beleg ist */
 export async function dokumentNachtragen(tx: Db, auszugId: number, docId: number): Promise<void> {
   await tx`update tco.bank_auszug set doc_id = ${docId} where id = ${auszugId}`;
-  for (const b of await tx`select b.internenr from tco.bank_auszug_buchung b join tco.bank_auszug_zeile z on z.auszug_id = b.auszug_id and z.pos = b.pos where b.auszug_id = ${auszugId} and z.gebuehr`) {
-    await belegeZuordnen(tx, b.internenr as string, [docId]);
+  for (const b of await tx`select b.internenr, z.gebuehr, z.art, z.text from tco.bank_auszug_buchung b join tco.bank_auszug_zeile z on z.auszug_id = b.auszug_id and z.pos = b.pos where b.auszug_id = ${auszugId}`) {
+    await auszugBelegt(tx, docId, b as unknown as AuszugZeile, [b.internenr as string]);
   }
 }
 

@@ -156,6 +156,34 @@ test('Fehlende Belege: Rechnung der Buchung ist ausgewählt und wird beim Zuordn
   expect(gesendet.at(-1)).toEqual({ url: 'belege/rechnung', body: { internenr: '36737' } });
 });
 
+test('Fehlende Belege: Textfilter wirkt beim Tippen, Konten über die Auswahl', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  const gesendet = await vorbereiten(page);
+  await ansicht(page, 'neu');
+  await page.goto('/tco/fi?seite=belege');
+  const zeilen = page.locator('.fi-n__reihe .fi-n__wahl');
+  await expect(zeilen).toHaveCount(2, { timeout: 20_000 });
+  const suche = page.locator('ui5-input[accessible-name="Buchungen suchen"]').locator('input');
+  await suche.pressSequentially('umbuch');
+  await expect(zeilen).toHaveCount(1);
+  await expect(zeilen).toHaveAttribute('aria-current', 'true');
+  await expect(page.getByText('1 von 2')).toBeVisible();
+  await suche.fill('gibt es nicht');
+  await expect(page.getByText('Keine Buchung passt zum Filter.')).toBeVisible();
+  await page.locator('ui5-button', { hasText: 'Filter zurücksetzen' }).click();
+  await expect(zeilen).toHaveCount(2);
+  const konten = page.locator('ui5-multi-combobox[accessible-name="Konten"]');
+  await konten.locator('input').first().pressSequentially('654');
+  await expect(konten.locator('ui5-responsive-popover[open]').first()).toBeVisible(); // erst dann wirken die Pfeiltasten
+  await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Space');
+  await page.keyboard.press('Escape');
+  await expect(zeilen).toHaveCount(1);
+  await expect(zeilen).toContainText('Umbuchung vom Darlehen');
+  await page.screenshot({ path: 'test-results/fi-neu-belege-filter.png' });
+  expect(gesendet.filter((g) => g.url === 'belege/zuordnen')).toHaveLength(0);
+});
+
 test('Fehlende Belege: mehrere anhaken und einen Grund gesammelt zuweisen', async ({ page }) => {
   await page.setViewportSize({ width: 1600, height: 950 });
   const gesendet = await vorbereiten(page);
@@ -310,7 +338,7 @@ test('Kontoauszüge: auf eine Buchung gezogen, erkannt, geprüft und abgelegt; E
   const auszug = { id: 1, konto: '1200', nummer: 3, jahr: 2026, blatt: 2, seite: 2, doc_id: 3500, datum: '2026-12-21', anlage: 1, posten: [{ text: 'Kontoführung Grundpreis', anzahl: null, betrag: -1 }, { text: 'Gutschrift Überweis.', anzahl: 40, betrag: -8 }] };
   await page.route(`${F}/buchung/*`, (r) => r.fulfill({ json: { internenr: '36712', zeilen: [], belege: [], notizen: [], storniertDurch: null, objekte: [], projekt: null, auszuege: [auszug] } }));
   await page.route(`${F}/belege/hochladen`, (r) => { gesendet.push({ url: 'hochladen', body: r.request().postDataJSON() }); return r.fulfill({ json: { id: null, auszug: true, text: 'Kontoauszug erkannt', warnungen: [], zugeordnet: [] } }); });
-  const zeile = (pos: number, betrag: number, text: string, treffer: object | null, gebuehr = false) => ({ pos, datum: '2026-11-12', betrag, text, blatt: 1, gebuehr, treffer });
+  const zeile = (pos: number, betrag: number, text: string, treffer: object | null, alsBeleg = false) => ({ pos, datum: '2026-11-12', betrag, text, blatt: 1, alsBeleg, treffer });
   const t = (nr: string, stand: string, datum = '2026-11-12') => ({ internenr: [nr], datum, text: 'Sammelbeleg mit 69 Buchungen', stand, tage: stand === 'sicher' ? 0 : 6 });
   await page.route(`${F}/auszuege/pruefen`, (r) => r.fulfill({ json: { paperless: true, konten: ['1200'], auszuege: [{ datei: 'auszug.pdf', erkannt: true, nummer: 3, jahr: 2026, iban: 'DE02', konto: '1200', kontoBekannt: true, von: '2026-10-30', bis: '2026-11-30', endsaldo: 1200.5, fehler: null, vorhanden: false,
     zeilen: [zeile(1, -24.4, 'Abschluss lt. Anlage 1', t('11', 'sicher'), true), zeile(2, 2760.5, 'Sammellastschrift', t('12', 'pruefen', '2026-11-06')), zeile(3, 15, 'Gerda Beispiel', null)] }] } }));
@@ -326,7 +354,7 @@ test('Kontoauszüge: auf eine Buchung gezogen, erkannt, geprüft und abgelegt; E
   await expect(dlg).toContainText('3/2026');
   expect(gesendet[0]).toMatchObject({ url: 'hochladen', body: { auszugErkennen: true } });
   await expect(dlg.locator('.fi-n__auszug')).toContainText('1 von 3 zugeordnet');
-  await expect(dlg).toContainText('Für 1 Entgelt der Bank gilt der Auszug zugleich als Beleg.');
+  await expect(dlg).toContainText('Für 1 Zeile (Entgelt, Abschluss, Darlehensrate) gilt der Auszug zugleich als Beleg.');
   await expect(dlg.locator('.fi-n__auszugzeile', { hasText: 'Gerda Beispiel' })).toContainText('noch nicht gebucht');
   await dlg.locator('ui5-checkbox').click();
   await expect(dlg.locator('.fi-n__auszug')).toContainText('2 von 3 zugeordnet');
@@ -353,7 +381,7 @@ test('Kontoauszüge: Dokument aus Paperless wählen, Fotos im Hintergrund lesen,
   await vorbereiten(page);
   await page.setViewportSize({ width: 1600, height: 900 });
   let gefragt = 0; let abgelegt: any = null;
-  const zeile = (pos: number, datum: string, betrag: number, text: string, gebuehr = false) => ({ pos, datum, betrag, text, blatt: 1, gebuehr, treffer: { internenr: [`${pos}`], datum, text, stand: 'sicher', tage: 0 } });
+  const zeile = (pos: number, datum: string, betrag: number, text: string, alsBeleg = false) => ({ pos, datum, betrag, text, blatt: 1, alsBeleg, treffer: { internenr: [`${pos}`], datum, text, stand: 'sicher', tage: 0 } });
   const kopf = { datei: 'Dokument 3500', erkannt: true, jahr: 2026, iban: 'DE02', konto: '1210', kontoBekannt: false, fehler: null, vorhanden: false };
   await page.route(`${F}/auszuege`, (r) => r.fulfill({ json: { hinweise: [], auszuege: [] } }));
   await page.route(`${F}/belege/3500`, (r) => r.fulfill({ json: { id: 3500, titel: 'Kontoauszüge 2026', korrespondent: '', datum: '2026-12-31', betrag: null, zugeordnet: [] } }));
@@ -376,7 +404,7 @@ test('Kontoauszüge: Dokument aus Paperless wählen, Fotos im Hintergrund lesen,
   await wahl.locator('ui5-input[placeholder="Paperless-Dokument-ID"] input').fill('3500');
   await wahl.locator('ui5-button', { hasText: 'Übernehmen' }).click();
   await expect(dlg.locator('.fi-n__auszug')).toHaveCount(2, { timeout: 15_000 });
-  await expect(dlg).toContainText('Für 2 Entgelte der Bank gilt der Auszug zugleich als Beleg.');
+  await expect(dlg).toContainText('Für 2 Zeilen (Entgelt, Abschluss, Darlehensrate) gilt der Auszug zugleich als Beleg.');
   await page.screenshot({ path: 'test-results/fi-auszug-foto.png' });
   await dlg.locator('ui5-button', { hasText: '2 Auszüge ablegen und zuordnen' }).click();
   await expect(dlg).toContainText('Auszug 1/2026 und 2/2026 abgelegt');

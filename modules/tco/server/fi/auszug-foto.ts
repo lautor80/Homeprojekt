@@ -159,7 +159,7 @@ function zettelLesen(alle: Wort[], seite: number, y: number): Zettel {
 }
 
 /** Entgelt der Bank: Der Auszug selbst ist der Beleg */
-const entgelt = (e: Eintrag) => /^Entgelt/i.test(e.art) || (/^Rechnung/i.test(e.art) && /sparkasse/i.test(e.roh) && /entgelt/i.test(e.roh));
+const entgelt = (e: Eintrag) => /^(Entgelt|Abschluss)/i.test(e.art) || (/^Rechnung/i.test(e.art) && /sparkasse/i.test(e.roh) && /entgelt/i.test(e.roh));
 
 const gut = (z: Zettel) => Number(z.vollstaendig) * 1000 + z.eintraege.length * 10 - z.eintraege.filter((e) => e.ohneZeichen).length + z.posten.length + Number(!!z.start) + Number(!!z.ende) + Number(z.summe !== null);
 /** häufigste Lesung einer Zahl, bei Gleichstand die erste */

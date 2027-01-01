@@ -47,7 +47,7 @@ export interface Beleg { id: number; titel: string; korrespondent: string; datum
 export interface Vorschlag extends Beleg { genau: boolean; grund: string; dauer?: boolean; /** Rechnung der Buchung – noch nicht in Paperless, wenn `id` < 0 */ rgnr?: string }
 export interface FehlendeBuchung {
   internenr: string; konto: string; kontoName: string; datum: string; text: string; betrag: number; gkonto: string | null; gkontoName: string; belnr: string;
-  ziele: string[]; vorschlaege: Vorschlag[];
+  ziele: string[]; rechnungen?: string[]; vorschlaege: Vorschlag[];
 }
 
 export interface Position { gkonto: string; betrag: number; text?: string | null; rgnr?: string | null; /** Vorbelegung: Betrag wird positiv erfasst und vom Erlös abgezogen (SumUp-Gebühren) */ abzug?: boolean; /** Online-Zahlung, die diese Position auf dem Verrechnungskonto ausgleicht */ oz?: number | null }

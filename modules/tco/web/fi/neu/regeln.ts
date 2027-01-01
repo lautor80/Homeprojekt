@@ -1,4 +1,4 @@
-import { betragFarbe, rechnungsKonto, zeitraum, type Anteil, type BuchungRechnung, type RgStand, type Zeile } from '../typen';
+import { betragFarbe, rechnungsKonto, zeitraum, type Anteil, type BuchungRechnung, type FehlendeBuchung, type RgStand, type Zeile } from '../typen';
 
 /** Neue Ansicht der FI-Belege: Regeln ohne Oberfläche (Test: server/test/tco_fi_neue_ansicht_regeln.test.ts) */
 export type Filter = 'alle' | 'ohne' | 'rechnung' | 'mit' | 'kontierung' | 'offen';
@@ -65,6 +65,27 @@ export function filtern(zeilen: Zeile[], filter: Filter, suche: string, stand: R
       b, b.replace('.', ','), Math.abs(z.betrag).toLocaleString('de-DE', { minimumFractionDigits: 2 })].filter(Boolean).join(' ').toLowerCase();
     return worte.every((w) => text.includes(w.replace(/^[+\-−]/, '')));
   });
+}
+
+/** „Fehlende Belege“: alle Wörter in Text, Datum, Konten, Belegnummer oder Betrag; `konten` = Geld- oder Gegenkonto, leer = alle */
+export function fehlendeFiltern(l: FehlendeBuchung[], suche: string, konten: string[]): FehlendeBuchung[] {
+  const worte = suche.toLowerCase().trim().split(/\s+/).filter(Boolean);
+  return l.filter((b) => {
+    if (konten.length && !konten.includes(b.konto) && !(b.gkonto && konten.includes(b.gkonto))) return false;
+    if (!worte.length) return true;
+    const n = zahl(b.betrag);
+    const text = [b.text, b.datum.split('-').reverse().join('.'), b.konto, b.kontoName, b.gkonto, b.gkontoName, b.belnr, b.internenr, ...(b.rechnungen ?? []),
+      n, n.replace('.', ','), Math.abs(b.betrag).toLocaleString('de-DE', { minimumFractionDigits: 2 })].filter(Boolean).join(' ').toLowerCase();
+    return worte.every((w) => text.includes(w.replace(/^[+\-−]/, '')));
+  });
+}
+/** Konten zur Auswahl: jedes Geld- und Gegenkonto der Liste mit der Zahl seiner Buchungen */
+export function fehlendeKonten(l: FehlendeBuchung[]): { konto: string; name: string; anzahl: number }[] {
+  const m = new Map<string, { konto: string; name: string; anzahl: number }>();
+  for (const b of l) for (const [konto, name] of new Map([[b.gkonto ?? '', b.gkontoName], [b.konto, b.kontoName]])) {
+    if (konto) m.set(konto, { konto, name, anzahl: (m.get(konto)?.anzahl ?? 0) + 1 });
+  }
+  return [...m.values()].sort((a, b) => a.konto.localeCompare(b.konto, 'de', { numeric: true }));
 }
 
 /** nach Tagen gruppiert, neuester Tag oben; Reihenfolge innerhalb des Tages bleibt */

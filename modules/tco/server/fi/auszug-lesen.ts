@@ -27,6 +27,14 @@ export interface Auszug {
   bank?: string;
 }
 
+/** Kontoabschluss („Abschluss lt. Anlage 1“, „Abschluss per 30.11.2026“): Die Abrechnung ist Teil des Auszugs, der Auszug ist immer der Beleg */
+export const istAbschluss = (...texte: string[]) => texte.some((t) => /^\s*Abschluss\b/i.test(t));
+/** Darlehensrate: Außer dem Kontoauszug gibt es keine Unterlagen. `art` = Vorgang laut Bank, `texte` = Text der Zeile und der Buchung */
+export const istDarlehensrate = (art: string, ...texte: string[]) => /^\s*Darlehen\b/i.test(art) || [art, ...texte].some((t) => /Teilzahlung\s+Darlehen/i.test(t));
+/** Der Auszug ist der Beleg: Entgelt der Bank, Kontoabschluss oder Darlehensrate (Torsten, 01.01.2027) */
+export const auszugIstBeleg = (z: { gebuehr: boolean; art: string; text: string }, buchungstext = '') =>
+  z.gebuehr || istAbschluss(z.art, z.text, buchungstext) || istDarlehensrate(z.art, z.text, buchungstext);
+
 const cent = (s: string) => Number(s.replace(/[.,]/g, ''));
 const vz = (betrag: string, hs: string) => (hs === 'H' ? 1 : -1) * cent(betrag);
 const iso = (d: string) => `${d.slice(6, 10)}-${d.slice(3, 5)}-${d.slice(0, 2)}`;
@@ -103,10 +111,10 @@ export function auszugLesen(text: string): Auszug | null {
       const an = anlagen.get(z.anlage);
       // Anlage nur übernehmen, wenn Posten, Summe und Buchung zusammenpassen
       if (an && an.summe === z.betrag && an.posten.reduce((s, p) => s + p.betrag, 0) === z.betrag) {
-        z.gebuehr = true;
         z.posten = an.posten.filter((p) => p.betrag !== 0).map((p) => ({ ...p, betrag: p.betrag / 100 }));
       }
-    } else if (/^ENTGELTE\b/.test(z.art)) z.gebuehr = true;
+    }
+    if (istAbschluss(z.art) || /^ENTGELTE\b/.test(z.art)) z.gebuehr = true;
   }
   if (von > bis) fehler = 'Der Zeitraum des Auszugs ist nicht lesbar.';
   return {

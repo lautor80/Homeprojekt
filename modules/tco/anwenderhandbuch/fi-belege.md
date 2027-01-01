@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 30
 apps: /tco/fi
 fuer: Kassenwart
-stand: 2026-12-31
+stand: 2027-01-01
 ---
 In den FI-Belegen führst du die Buchhaltung des Vereins: Kontoauszüge einlesen, Kasse und Konten ohne Bankdatei von Hand buchen, Zahlungen den Hallenrechnungen zuordnen, Belege aus Paperless verknüpfen und falsche Buchungen korrigieren. Konto, Datum und Betrag einer Buchung bleiben unverändert: Sie korrigierst du nur über ein Storno. Die Gegenkonten kannst du mit eigenem Recht über **Kontierung ändern** anpassen.
 
@@ -87,7 +87,7 @@ Zieh die PDF-Kontoauszüge der Bank einfach in die FI-Belege, auch mehrere auf e
 2. Liegt das Buchungsdatum mehrere Tage daneben, fragt das Portal nach: Hake **Passt** an, wenn es dieselbe Zahlung ist. Zeilen mit **noch nicht gebucht** fehlen in den FI-Belegen.
 3. **Auszüge ablegen und zuordnen** legt die PDFs in Paperless ab und verknüpft die Buchungen. Der Auszug gilt in Paperless sofort als zugeordnet (Feld **SAP**), auch wenn noch Zeilen offen sind – die offenen Zeilen siehst du hier in der Übersicht.
 
-An jeder Buchung steht danach rechts der **Kontoauszug** mit Nummer und Blatt; ein Klick öffnet das PDF. Der Auszug ersetzt keine Rechnung: Eine Zahlung ohne Rechnung bleibt unter **Ohne Beleg**. Bei Kontoführung und Rücklastschriftgebühren der Bank gilt der Auszug als Beleg, bei der Kontoführung siehst du auch die Einzelposten aus der Anlage. Reicht dir der Auszug auch sonst, z. B. bei einer Darlehensrate, klicke auf **Kontoauszug genügt**.
+An jeder Buchung steht danach rechts der **Kontoauszug** mit Nummer und Blatt; ein Klick öffnet das PDF. Der Auszug ersetzt keine Rechnung: Eine Zahlung ohne Rechnung bleibt unter **Ohne Beleg**. Bei Kontoabschluss („Abschluss per …“), Rücklastschriftgebühren und Darlehensraten („Teilzahlung Darlehen“) gilt der Auszug von selbst als Beleg, denn andere Unterlagen gibt es dazu nicht. Beim Kontoabschluss siehst du auch die Einzelposten aus der Anlage. Reicht dir der Auszug auch sonst, klicke auf **Kontoauszug genügt**.
 
 #### Offene Zeilen buchen
 
@@ -143,7 +143,7 @@ Die Buchung zählt nicht mehr als Buchung ohne Beleg, auch nicht in der Vereins�
 4. **Überspringen**, **Kein Beleg nötig**, **In allen Belegen suchen** und **Scannen** stehen daneben.
 5. Brauchen mehrere Buchungen keinen Beleg, hake sie links an und wähle **Kein Beleg nötig (Anzahl)**. Ein **Grund** gilt dann für alle; der Dialog zeigt sie vorher zur Kontrolle. **Alle ohne Treffer** hakt alle Buchungen an, zu denen kein Beleg gefunden wurde, **Auswahl aufheben** nimmt die Haken zurück.
 
-Unter **Zeitraum** wählst du die letzten 12 Monate oder Konto und Zeitraum der Liste.
+Unter **Zeitraum** wählst du die letzten 12 Monate oder Konto und Zeitraum der Liste. Das Suchfeld darunter filtert beim Tippen nach Text, Betrag, Datum oder Belegnummer. Unter **Konten** wählst du ein oder mehrere Konten; eine Buchung erscheint, wenn eines davon ihr Geldkonto oder ihr Gegenkonto ist. **Alle ohne Treffer** und **Kein Beleg nötig** gelten nur für die angezeigten Buchungen.
 
 ### Rechnung der Buchung als Beleg
 

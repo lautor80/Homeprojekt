@@ -8,7 +8,7 @@ import { dateiPruefen, dekodieren } from '../upload/logik.js';
 import { abgleichen, auszuegeAusPdf, auszuegeLesen, auszugAblegen, auszugAusPdf, auszugKonten, auszugNr, auszugSpeichern, dokumentNachtragen, kontoZurIban, nachziehen, pruefsumme, verknuepfen, vorhandener } from './auszug.js';
 import { fotoLauf, fotoStand } from './auszug-scan.js';
 import { fiDokumentPruefen } from '../dokumentfreigabe.js';
-import type { Auszug, AuszugZeile, Treffer } from './auszug-lesen.js';
+import { auszugIstBeleg, type Auszug, type AuszugZeile, type Treffer } from './auszug-lesen.js';
 import { offeneBelege, sapErledigtSetzen, type OffenerBeleg } from './belege.js';
 import { importAntwort, P_FI, sapNachziehen } from './routes.js';
 import { auszugUmsaetze, offenJeKonto } from './auszug-buchen.js';
@@ -73,7 +73,7 @@ export async function fiAuszugRoutes(app: FastifyInstance) {
       for (const [z, t] of await abgleichen(DB, konto, gut.filter((g) => g.konto === konto).flatMap((g) => g.a.zeilen))) treffer.set(z, t);
     }
     for (const g of gut) {
-      out[g.i].zeilen = g.a.zeilen.map((z) => ({ pos: z.pos, datum: z.datum, betrag: z.betrag, text: sb.freitext(z.text || z.art), blatt: z.blatt, gebuehr: z.gebuehr, treffer: treffer.get(z) ?? null }));
+      out[g.i].zeilen = g.a.zeilen.map((z) => ({ pos: z.pos, datum: z.datum, betrag: z.betrag, text: sb.freitext(z.text || z.art), blatt: z.blatt, alsBeleg: auszugIstBeleg(z, treffer.get(z)?.text), treffer: treffer.get(z) ?? null }));
     }
     return { auszuege: out, konten, paperless: plAktiv(v) };
   });

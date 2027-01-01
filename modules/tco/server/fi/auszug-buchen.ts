@@ -22,7 +22,7 @@ export async function offenJeKonto(db: Db): Promise<{ konto: string; anzahl: num
 
 const zeilenSchluessel = (auszug: number, pos: number) => createHash('sha256').update(`auszug|${auszug}|${pos}`).digest('hex').slice(0, 32);
 
-/** Konto, auf das Entgelte der Bank bisher gebucht wurden (zwei Jahre, häufigstes zuerst), sonst Nebenkosten des Geldverkehrs */
+/** Konto, auf das Entgelte der Bank bisher gebucht wurden (zwei Jahre, häufigstes zuerst), sonst Kosten des Geldverkehrs bzw. beim Darlehen Zinsen */
 async function entgeltKonto(db: Db, konto: string, bis: string): Promise<string> {
   const [r] = await db`
     select b.gkonto from tco.fibuchungen b
@@ -30,7 +30,9 @@ async function entgeltKonto(db: Db, konto: string, bis: string): Promise<string>
       join tco.bank_auszug_zeile z on z.auszug_id = v.auszug_id and z.pos = v.pos and z.gebuehr
      where b.konto = ${konto} and b.posnr = 0 and b.gkonto is not null and b.datum >= ${addTage(bis, -730)}
      group by 1 order by count(*) desc, max(b.datum) desc limit 1`;
-  return (r?.gkonto as string) ?? '4970';
+  if (r) return r.gkonto as string;
+  const [k] = await db`select kennzahl from tco.fikonten where konto = ${konto}`;
+  return k?.kennzahl === 'BK' ? '2100' : '4970';
 }
 
 /** offene Zeilen eines Kontos in der Form einer gelesenen Bankdatei; null = nichts zu buchen */

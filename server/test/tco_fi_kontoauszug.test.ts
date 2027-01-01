@@ -6,6 +6,7 @@ import { test, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 const url = process.env.TEST_DATABASE_URL;
 if (!url || !/test/i.test(url.split('/').pop() ?? '')) throw new Error('TEST_DATABASE_URL fehlt oder enthält nicht "test".');
@@ -81,7 +82,7 @@ test('Lesen: Wertstellung „30.02.“ beim Darlehen (30 Tage je Monat) – es g
 test('Lesen: Summe muss aufgehen, Anlage muss zur Buchung passen, eine Rechnung ist kein Auszug', () => {
   assert.match(auszugLesen(auszug({ neu: '909,89' }))!.fehler!, /Summe/);
   const ohne = auszugLesen(auszug({ anlage: '4,40' }))!.zeilen[5];
-  assert.deepEqual([ohne.gebuehr, ohne.posten], [false, null]);
+  assert.deepEqual([ohne.gebuehr, ohne.posten], [true, null], 'Abschluss: der Auszug ist immer der Beleg, nur die Posten fehlen');
   assert.equal(auszugLesen('Rechnung Nr. 1/2026\nBitte auf unseren Kontoauszug achten\nIBAN: DE02 1203 0000 0000 2020 51'), null);
 });
 
@@ -239,6 +240,37 @@ test('Speichern: Sammelgutschrift, Auszug nicht als Beleg, Entgelte schon; nachg
   // der Auszug ist kein Dauerbeleg für die Gebühr des nächsten Monats
   await buchung('30', '2026-02-28', -4.3, 'Abschluss'); await sql`insert into tco.fipapermap (internenr, konto, doknr) values ('30', '', '701')`;
   assert.equal((await dauerbelege(sql as never, '1200', ['8', '30'], '2026-03-31')).length, 0);
+});
+
+test('Abschluss und Darlehensrate: der Auszug ist der Beleg, beim Ablegen und per Migration für vorhandene Buchungen', async () => {
+  await sql`delete from tco.bank_auszug`; await sql`truncate tco.fipapermap, tco.fibuchungen, tco.fi_kein_beleg`;
+  await sql`insert into tco.fikonten (konto, name, kennzahl) values ('654', 'Darlehen', 'BK'), ('2100', 'Zinsen', '') on conflict do nothing`;
+  const b = async (nr: string, datum: string, text: string, von: string, an: string, betrag: number) => {
+    await sql`insert into tco.fibuchungen (internenr, konto, posnr, datum, text, soll, haben, gkonto) values (${nr}, ${von}, 0, ${datum}, ${text}, 0, ${betrag}, ${an}), (${nr}, ${an}, 0, ${datum}, ${text}, ${betrag}, 0, ${von})`;
+  };
+  await b('50', '2026-11-30', 'Teilzahlung Darlehen IBAN DE00', '1200', '654', 394.96);
+  await b('51', '2026-11-30', 'Abschluss per 30.11.2026', '654', '2100', 6.33);
+  await b('52', '2026-11-30', 'Gartenbau Muster', '1200', '4900', 20);
+  await b('53', '2026-10-30', 'Teilzahlung Darlehen IBAN DE00', '1200', '654', 394.96);
+  const z = (pos: number, datum: string, betrag: number, art: string, text = '') => ({ pos, datum, wert: datum, betrag, art, text, blatt: 1, gebuehr: false, anlage: null, posten: null });
+  const a = (iban: string, zeilen: ReturnType<typeof z>[]) => ({ nummer: 1, jahr: 2026, iban, von: '2026-10-01', bis: '2026-11-30', anfangssaldo: 0, endsaldo: 0, fehler: null, zeilen });
+  const giro = a(IBAN, [z(1, '2026-11-30', -394.96, 'Lastschrift'), z(2, '2026-11-30', -20, 'Überweisung', 'Gartenbau Muster'), z(3, '2026-10-30', -394.96, 'DARLEHEN')]);
+  const darlehen = a('DE02100500000000012345', [z(1, '2026-11-30', 394.96, 'DARLEHEN'), z(2, '2026-11-30', -6.33, 'Abschluss')]);
+  const ablegen = async () => {
+    await sql.begin((tx) => auszugSpeichern(tx as never, giro, { id: null, konto: '1200', docId: 701, datei: 'a.pdf', sha: 'g', wer: 'Test', wahl: [{ pos: 1, internenr: ['50'] }, { pos: 2, internenr: ['52'] }, { pos: 3, internenr: ['53'] }] }));
+    await sql.begin((tx) => auszugSpeichern(tx as never, darlehen, { id: null, konto: '654', docId: 702, datei: 'b.pdf', sha: 'd', wer: 'Test', wahl: [{ pos: 1, internenr: ['50'] }, { pos: 2, internenr: ['51'] }] }));
+  };
+  const belege = async () => (await sql`select internenr, doknr from tco.fipapermap order by 1, 2`).map((r) => `${r.internenr}:${r.doknr}`);
+  await ablegen();
+  assert.deepEqual(await belege(), ['50:701', '51:702', '53:701'], 'eine Rate bekommt nur einen Beleg, die Rechnung bleibt offen');
+  // Bestand wie vor der Änderung: verknüpft, aber ohne Beleg; eine Buchung ist schon von Hand markiert
+  await sql`truncate tco.fipapermap`;
+  await sql`insert into tco.fi_kein_beleg (internenr, grund, erstellt_von) values ('53', 'Darlehen', 'Test')`;
+  const migration = readFileSync(new URL('../../modules/tco/server/migrations/291_auszug_als_beleg.sql', import.meta.url), 'utf8');
+  await sql.unsafe(migration); await sql.unsafe(migration);
+  assert.deepEqual(await belege(), ['50:701', '51:702']);
+  assert.equal((await sql`select gebuehr from tco.bank_auszug_zeile where art = 'Abschluss'`)[0].gebuehr, true);
+  await sql`truncate tco.fi_kein_beleg`;
 });
 
 test('Hineinziehen: erkennen, prüfen, ablegen, Übersicht; doppelt geht nicht', { skip: poppler ? false : 'pdftotext fehlt (in der CI), geprüft lokal und im Container' }, async () => {
