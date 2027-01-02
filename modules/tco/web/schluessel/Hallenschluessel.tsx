@@ -7,6 +7,7 @@ import { FussLeiste } from '@core/components/DialogFuss';
 import { api } from '@core/api';
 import { useFunktion } from '@core/session';
 import { AppPage } from '@core/components/AppPage';
+import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { AuswahlBox } from '@core/components/AuswahlBox';
 import { PdfDialog } from '@core/components/PdfDialog';
 import { useNavigate } from 'react-router-dom';
@@ -278,6 +279,7 @@ function DetailDialog({ id, darf, onClose, onRueckgabe }: { id: number; darf: Da
   const [pdf, setPdf] = useState(false);
   const [storno, setStorno] = useState<string | null>(null);
   const [inhaber, setInhaber] = useState(false);
+  const [erinnern, setErinnern] = useState(false);
   const laden = () => api.get<Detail>(`${S}/${id}`).then(setD).catch((e) => setError((e as Error).message));
   useEffect(() => { laden(); }, [id]); // eslint-disable-line react-hooks/exhaustive-deps
   async function aktion(fn: () => Promise<{ text: string; hinweise?: string[] }>) {
@@ -323,6 +325,7 @@ function DetailDialog({ id, darf, onClose, onRueckgabe }: { id: number; darf: Da
               {d.link_offen && <Button icon="email" disabled={busy} onClick={() => aktion(() => api.post<{ text: string }>(`${S}/${id}/link`))}>Quittungslink erneut senden</Button>}
               {d.art === 'RUECKGABE' && d.status === 'WARTET' && <Button design="Emphasized" icon="accept" disabled={busy} onClick={() => aktion(() => api.post<{ text: string; hinweise: string[] }>(`${S}/${id}/empfang`))}>Empfang bestätigen</Button>}
               {d.ausgegeben && <Button icon="undo" disabled={busy} onClick={() => onRueckgabe(d)}>Rückgabe erfassen</Button>}
+              {d.ausgegeben && <Button icon="email" disabled={busy || !d.kontakt?.email} tooltip={d.kontakt?.email ? 'E-Mail an die Person – Text vor dem Senden wählen und anpassen' : 'Keine E-Mail-Adresse hinterlegt'} onClick={() => setErinnern(true)}>An Rückgabe erinnern</Button>}
               {d.ausgegeben && <Button icon="employee-rejections" disabled={busy} tooltip="Der Schlüssel geht auf eine andere Person über, z. B. in der Familie" onClick={() => setInhaber(true)}>Inhaber ändern</Button>}
               <Button icon="upload-to-cloud" disabled={busy} onClick={() => aktion(() => api.post<{ text: string; hinweise: string[] }>(`${S}/${id}/beleg`))}>Beleg in Paperless ablegen</Button>
               <DokumentKnopf id={id} disabled={busy} text="Eigenes Dokument ablegen" onFertig={() => { setGeaendert(true); laden(); }} onFehler={setError} />
@@ -346,6 +349,9 @@ function DetailDialog({ id, darf, onClose, onRueckgabe }: { id: number; darf: Da
         </div>
       )}
       <PdfDialog url={pdf && d ? `${S}/${id}/beleg.pdf` : null} title={`Beleg ${d?.nummer ?? ''}`} filename={`Hallenschluessel_${d?.nummer ?? ''}.pdf`} onClose={() => setPdf(false)} />
+      {erinnern && d && (
+        <ErinnerungDialog d={d} onClose={(text) => { setErinnern(false); if (text) { toast(text, 5000); setGeaendert(true); laden(); } }} />
+      )}
       {inhaber && d && (
         <InhaberDialog d={d} onClose={() => setInhaber(false)}
                        onSichern={(b) => { setInhaber(false); aktion(() => api.post<{ text: string; hinweise: string[] }>(`${S}/${id}/inhaber`, b)); }} />
@@ -367,7 +373,72 @@ function DetailDialog({ id, darf, onClose, onRueckgabe }: { id: number; darf: Da
   );
 }
 
-/** Datei wählen und als Dokument zum Vorgang in Paperless ablegen (z. B. Scan eines alten Belegs) */
+interface Erinnerung {
+  person: string; email: string | null; grund: string | null; pfand: { hinterlegt: boolean; betrag: number | null; grund: string };
+  vorlagen: { art: string; name: string; betreff: string; text: string }[]; vorschlag: string;
+  letzte_buchung: string | null; letzte_erinnerung: { am: string; von: string } | null;
+}
+/** An die Rückgabe erinnern: Vorlage wählen, Betreff und Text anpassen, senden */
+function ErinnerungDialog({ d, onClose }: { d: Detail; onClose: (text?: string) => void }) {
+  const [e, setE] = useState<Erinnerung | null>(null);
+  const [art, setArt] = useState('');
+  const [betreff, setBetreff] = useState('');
+  const [text, setText] = useState('');
+  /** gewählte Vorlage wartet auf Bestätigung, weil der Text schon geändert ist */
+  const [wechsel, setWechsel] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const setzen = (x: Erinnerung, a: string) => {
+    const v = x.vorlagen.find((y) => y.art === a)!;
+    setArt(a); setBetreff(v.betreff); setText(v.text); setWechsel(null);
+  };
+  useEffect(() => {
+    api.get<Erinnerung>(`${S}/${d.id}/erinnerung`).then((x) => { setE(x); setzen(x, x.vorschlag); }).catch((x) => setError((x as Error).message));
+  }, [d.id]);
+  const vorlage = e?.vorlagen.find((v) => v.art === art);
+  const geaendert = !!vorlage && (betreff !== vorlage.betreff || text !== vorlage.text);
+  const vor90 = new Date(Date.now() - 90 * 86_400_000).toLocaleDateString('sv-SE');
+  const spielt = !!e?.letzte_buchung && e.letzte_buchung >= vor90 && art !== 'AUSGETRETEN';
+  async function senden() {
+    setBusy(true); setError(null);
+    try { onClose((await api.post<{ text: string }>(`${S}/${d.id}/erinnerung`, { vorlage: art, betreff, text })).text); }
+    catch (x) { setError((x as Error).message); setBusy(false); }
+  }
+  return (
+    <Dialog open headerText={`An Rückgabe erinnern · ${d.person}`} style={{ width: DIALOG_BREITE.M }} onClose={() => onClose()}
+            footer={<FussLeiste endContent={<>
+              <Button design="Emphasized" icon="paper-plane" loading={busy} disabled={busy || !e || !!e.grund || !betreff.trim() || !text.trim()} onClick={senden}>Senden</Button>
+              <Button onClick={() => onClose()}>Abbrechen</Button>
+            </>} />}>
+      {error && <MessageStrip design="Negative" onClose={() => setError(null)} style={{ marginBottom: '0.5rem' }}>{error}</MessageStrip>}
+      {!e ? !error && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} /> : (
+        <div className="portal-bk__form">
+          {e.grund && <MessageStrip design="Critical" hideCloseButton>{e.grund}</MessageStrip>}
+          <Text>An: <b>{e.email ?? '–'}</b></Text>
+          <Text>{e.pfand.hinterlegt ? `Pfand ${eur(e.pfand.betrag!)} hinterlegt` : 'Pfand nicht hinterlegt, wird nicht erwähnt'} ({e.pfand.grund})</Text>
+          <Text>Letzte Hallenbuchung: {e.letzte_buchung ? dat(e.letzte_buchung) : 'keine gefunden'}</Text>
+          {e.letzte_erinnerung && <Text>Zuletzt erinnert: {zeitGenau(e.letzte_erinnerung.am)} von {e.letzte_erinnerung.von}</Text>}
+          {spielt && <MessageStrip design="Critical" hideCloseButton>{d.person} hat in den letzten 90 Tagen noch in der Halle gebucht – passt der Text?</MessageStrip>}
+          <Label showColon required for="schl-vorlage">Vorlage</Label>
+          <Select id="schl-vorlage" accessibleName="Vorlage" disabled={busy} style={{ width: '100%' }} onChange={(x) => {
+            const a = (x.detail.selectedOption as HTMLElement).dataset.a!;
+            if (a === art) return;
+            if (geaendert) setWechsel(a); else setzen(e, a);
+          }}>
+            {e.vorlagen.map((v) => <Option key={v.art} data-a={v.art} selected={(wechsel ?? art) === v.art}>{v.name}</Option>)}
+          </Select>
+          <Label showColon required for="schl-betreff">Betreff</Label>
+          <Input id="schl-betreff" value={betreff} maxlength={200} disabled={busy} style={{ width: '100%' }} onInput={(x) => setBetreff(x.target.value)} />
+          <Label showColon required for="schl-text">Text</Label>
+          <TextArea id="schl-text" value={text} rows={12} growing growingMaxRows={20} maxlength={5000} disabled={busy} style={{ width: '100%' }} onInput={(x) => setText(x.target.value)} />
+        </div>
+      )}
+      <ConfirmDialog open={wechsel !== null} title="Vorlage wechseln" text="Deine Änderungen an Betreff und Text gehen dabei verloren." confirmText="Vorlage wechseln"
+                     onConfirm={() => { if (e && wechsel) setzen(e, wechsel); }} onCancel={() => setWechsel(null)} />
+    </Dialog>
+  );
+}
+
 /** Inhaberwechsel: neuen Inhaber wählen (Mitglied oder Kunde) und begründen – der Vorgang selbst bleibt */
 function InhaberDialog({ d, onClose, onSichern }: { d: Detail; onClose: () => void; onSichern: (b: { adrnr: string; grund: string }) => void }) {
   interface P { adrnr: string; name: string; info: string }
@@ -402,6 +473,7 @@ function InhaberDialog({ d, onClose, onSichern }: { d: Detail; onClose: () => vo
   );
 }
 
+/** Datei wählen und als Dokument zum Vorgang in Paperless ablegen (z. B. Scan eines alten Belegs) */
 function DokumentKnopf({ id, text, disabled, onFertig, onFehler }: { id: number; text: string; disabled?: boolean; onFertig: (docId: number) => void; onFehler: (m: string) => void }) {
   const input = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);

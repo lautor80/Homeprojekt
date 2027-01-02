@@ -138,6 +138,26 @@ export function rueckforderungNoetig(v: { ausgegeben: boolean; austritt: string 
   return austritt < heute && austritt >= String(v.ausgabe).slice(0, 10);
 }
 
+// ---------------------------------------------------------------- Erinnerung an die Rückgabe
+
+/** Vorlagen der Erinnerung – Texte unter Einstellungen → E-Mail-Texte (schluessel.erinnerung.…) */
+export const ERINNERUNG = { AUSGETRETEN: 'Ausgetretenes Mitglied', HALLENNUTZER: 'Hallennutzer', INAKTIV: 'Inaktives Mitglied' } as const;
+export type ErinnerungArt = keyof typeof ERINNERUNG;
+
+/**
+ * Vorauswahl: Kunden ohne Mitgliedschaft und Ehemalige, die den Schlüssel erst nach dem Austritt bekommen haben, sind
+ * Hallennutzer; wer gekündigt hat oder ausgetreten ist, bekommt den Text zur Kündigung; sonst inaktives Mitglied.
+ */
+export function erinnerungVorschlag(v: { adrnr: string; austritt: string | null | undefined; datum: string }): ErinnerungArt {
+  if (v.adrnr.startsWith('99')) return 'HALLENNUTZER';
+  if (!v.austritt) return 'INAKTIV';
+  return v.austritt.slice(0, 10) < v.datum.slice(0, 10) ? 'HALLENNUTZER' : 'AUSGETRETEN';
+}
+
+/** Satz zum hinterlegten Pfand: „20 €“ bzw. „12,50 €“ */
+export const pfandSatz = (betrag: number) =>
+  `Deine ${Number.isInteger(betrag) ? betrag : betrag.toFixed(2).replace('.', ',')} € Pfand bekommst du bei der Rückgabe natürlich wieder.`;
+
 // ---------------------------------------------------------------- Abgleich mit FI-Buchungen
 
 /** Namen und Buchungstexte vergleichbar machen: Großschreibung, Umlaute/ß aufgelöst, nur Buchstaben und Ziffern */

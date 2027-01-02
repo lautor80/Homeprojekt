@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 160
 apps: /tco/hallenschluessel, /tco/gutscheine
 fuer: Hallenwart, Kassenwart
-stand: 2026-12-27
+stand: 2027-01-02
 ---
 Hier verwaltest du, wer einen **Hallenschlüssel** hat – jede Ausgabe und Rückgabe mit Pfand, Quittung und Beleg –, und stellst **Gutscheine** und **Zehnerkarten** aus, die auf der Hallenrechnung verrechnet werden.
 
@@ -42,9 +42,19 @@ Spalten mit Auswahlfeld im Kopf lassen sich filtern. Ein Klick auf eine Zeile ö
 
 ### Ein Vorgang
 
-Zeigt alle Angaben und das Protokoll. Knöpfe: **Beleg** (PDF), **Quittungslink erneut senden**, bei Rückgaben die Empfangsbestätigung des Vereins, **Rückgabe erfassen**, **Inhaber ändern**, **Beleg in Paperless ablegen** und **Stornieren** (mit Grund, mindestens drei Zeichen).
+Zeigt alle Angaben und das Protokoll. Knöpfe: **Beleg** (PDF), **Quittungslink erneut senden**, bei Rückgaben die Empfangsbestätigung des Vereins, **Rückgabe erfassen**, **An Rückgabe erinnern**, **Inhaber ändern**, **Beleg in Paperless ablegen** und **Stornieren** (mit Grund, mindestens drei Zeichen).
 
 **Inhaber ändern** nimmst du, wenn der Schlüssel auf eine andere Person übergeht, z. B. in der Familie: **Neuer Inhaber** wählen (Mitglied oder Kunde) und **Grund** angeben. Der Vorgang bleibt mit Datum, Pfand, Rechnung bzw. Buchung und Beleg bestehen, nur der Inhaber wechselt; der Wechsel steht im Protokoll. Wer schon einen Schlüssel hat, kann keinen zweiten übernehmen.
+
+### An die Rückgabe erinnern
+
+Mit **An Rückgabe erinnern** fragst du per E-Mail nach, ob die Person den Schlüssel noch braucht oder zurückgeben möchte. Der Knopf steht im Vorgang, solange der Schlüssel ausgegeben ist. Ohne hinterlegte E-Mail-Adresse ist er gesperrt.
+
+1. **Vorlage** wählen: **Ausgetretenes Mitglied**, **Hallennutzer** oder **Inaktives Mitglied**. Die passende ist schon gewählt.
+2. **Betreff** und **Text** bei Bedarf anpassen. Wechselst du danach die Vorlage, fragt das Portal nach, bevor deine Änderungen verloren gehen.
+3. **Senden**. Die Erinnerung steht danach im Protokoll, Antworten gehen an dich.
+
+Das Pfand steht nur im Text, wenn es wirklich hinterlegt ist, also gebucht oder mit der Hallenrechnung bezahlt. Darüber siehst du die letzte Hallenbuchung und wann zuletzt erinnert wurde. Die drei Standardtexte änderst du unter **Einstellungen → E-Mail-Texte**.
 
 ### Rückgabe
 
