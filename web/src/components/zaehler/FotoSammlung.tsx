@@ -238,7 +238,7 @@ function Zeile({ s, z, zaehler, urteil, adressen, gesperrt, onGross }: {
             <ObjectStatus state={farbe} showDefaultIcon={farbe !== 'None'}>{text}</ObjectStatus>
             {urteil.hinweise.map((h) => <div key={h}>{h}</div>)}
             <div className="portal-muted" style={{ fontSize: '0.8rem' }}>
-              {[x && gruppen.length > 1 && x.gruppe, vorher && x ? `voriger Stand ${standText(vorher.stand)} ${x.einheit} am ${tagText(vorher.datum)}` : x && 'noch kein früherer Stand', p && !p.fehler && p.verbrauch !== null && x && `Verbrauch seitdem ${mitEinheit(p.verbrauch, x.einheit)}`].filter(Boolean).join(' · ')}
+              {[x && gruppen.length > 1 && x.gruppe, vorher && x ? `voriger Stand ${standText(vorher.stand)} ${x.einheit} am ${tagText(vorher.datum)}` : x && 'noch kein früherer Stand', p && !p.fehler && p.verbrauch !== null && x && `Verbrauch seitdem ${mitEinheit(p.verbrauch, x.verbrauchseinheit || x.einheit)}`].filter(Boolean).join(' · ')}
             </div>
             {(urteil.art === 'pruefen' || (urteil.art === 'bereit' && z.geprueft)) && <CheckBox text="Stimmt so" checked={z.geprueft} disabled={gesperrt} onChange={(e) => aendern(s, z.id, { geprueft: e.target.checked })} />}
             {urteil.neueNummer && adressen.nummer && <div><CheckBox text={`Zählernummer ${urteil.neueNummer} beim Zähler hinterlegen`} wrappingType="Normal" checked={z.nummerMerken} disabled={gesperrt} onChange={(e) => aendern(s, z.id, { nummerMerken: e.target.checked })} /></div>}

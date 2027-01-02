@@ -7,6 +7,9 @@ import { BusinessError } from '../../../server/src/errors.js';
 import type { Aufgabe } from '../../../server/src/lib/arbeitsvorrat.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
 import { planImJahr, vertragAuswerten, vertragsAufgaben, zaehlerAuswerten } from '../../../server/src/versorgung/auswertung.js';
+import { monatKosten } from '../../../server/src/versorgung/monatskosten.js';
+import { perioden, zeitraum } from '../../../server/src/versorgung/perioden.js';
+import { monatsLetzter } from '../../../server/src/versorgung/zeitraum.js';
 import { anlagenLesen, vertragRoutes } from '../../../server/src/versorgung/routes.js';
 import { monateAusAblesungen, profilArt, STANDARD, trendRechnen, type Trend } from '../../../server/src/versorgung/trend.js';
 import { hausLesen, kostenartenLesen, kostenLesen, versorgungLesen, zaehlerLesen, type VersorgungZeile } from './daten.js';
@@ -168,6 +171,57 @@ export function versorgungRoutes(app: App) {
     const w = await wohnungen(req, o);
     const d = await auswertung(o, jahr, w);
     return { jahr, zaehler: zaehlerFuerSicht(d.zaehler, w).map((x) => ({ id: x.id, masseinheit: x.masseinheit, trend: x.trend })) };
+  });
+
+  /**
+   * Zählervergleich (02.01.2027): Verbrauch und Kosten je Monat bzw. Jahr – gleiche Form wie bei den Zählern des Vereins. Monate nach
+   * derselben Verteilung wie im Trend-Diagramm; Kosten nur mit dem Recht an den Versorgungsverträgen.
+   */
+  async function monatsreihen(req: FastifyRequest, ids: number[]) {
+    const o = await hausId(req);
+    const w = await wohnungen(req, o);
+    const zs = (await zaehlerLesen(o)).filter((x) => zaehlerSichtbar(w, x.einheit_id) && (ids.length ? ids.includes(x.id) : x.aktiv));
+    const vertraege = can(req, PV.display) ? await versorgungLesen(o) : [];
+    return zs.map((x) => {
+      const zeiten = sichtZeiten(w, x.einheit_id);
+      if (zeiten) x.ablesungen = x.ablesungen.filter((a) => inZeiten(zeiten, a.datum));
+      const m = monateAusAblesungen(preisStaende(x), STANDARD[profilArt(x.art, x.bezeichnung)]);
+      return { z: x, einheit: kwhFaktor(x) ? 'kWh' : x.masseinheit, werte: m?.werte ?? new Map<string, number>(),
+        // Monate, die nur zum Teil zwischen den Ablesungen liegen (Ablesung am 1.: ein einziger Tag)
+        angebrochen: new Set(m ? [m.von.slice(8) === '01' ? '' : m.von.slice(0, 7), m.bis === monatsLetzter(m.bis) ? '' : m.bis.slice(0, 7)] : []),
+        vertraege: vertraege.filter((v) => v.zaehler_id === x.id && versorgungSichtbar(w, x.einheit_id, v.beginn, v.ende)) };
+    });
+  }
+  const r3 = (x: number) => Math.round(x * 1000) / 1000;
+  const summe = (xs: (number | null)[]) => (xs.every((x) => x === null) ? null : xs.reduce<number>((s, x) => s + (x ?? 0), 0));
+
+  const monat = z.string().regex(/^\d{4}(-(0[1-9]|1[0-2]))?$/, 'Zeitraum als JJJJ-MM angeben.');
+  app.get('/zaehler/auswertung', { preHandler: requireAuth('miete.zaehler:display') }, async (req) => {
+    const q = z.object({ ids: z.string().regex(/^\d+(,\d+)*$/).optional().transform((s) => s?.split(',').map(Number) ?? []), von: monat.optional(), bis: monat.optional(), raster: z.enum(['monat', 'jahr']).default('monat') }).parse(req.query);
+    const t = zeitraum(q.raster, q.von, q.bis, tagHeute());
+    const liste = perioden(t.von, t.bis, q.raster);
+    return {
+      perioden: liste,
+      reihen: (await monatsreihen(req, q.ids)).map((x) => {
+        const je = (p: string) => (q.raster === 'monat' ? [p] : perioden(`${p}-01`, `${p}-12`, 'monat')).map((m) => ({ m, v: x.werte.get(m) ?? null }));
+        const verbrauch = liste.map((p) => { const s = summe(je(p).map((y) => y.v)); return s === null ? null : r3(s); });
+        const kosten = liste.map((p) => { const s = summe(je(p).map((y) => monatKosten({ arbeitspreis: null, grundpreis_monat: null }, x.vertraege, y.m, y.v))); return s === null ? null : r2(s); });
+        const k = summe(kosten);
+        return { zaehlerId: x.z.id, bezeichnung: x.z.bezeichnung, einheit: x.einheit, verbrauch, kosten, summe: r3(summe(verbrauch) ?? 0), kostenSumme: k === null ? null : r2(k) };
+      }),
+    };
+  });
+
+  /** Monatsverbrauch je Kalenderjahr (bis zu 5 Jahre, neuestes zuletzt); angebrochene Monate zählen nur in der Summe – als Punkt sähen sie wie ein Einbruch aus */
+  app.get('/zaehler/:id/jahresvergleich', { preHandler: requireAuth('miete.zaehler:display') }, async (req) => {
+    const { id } = z.object({ id: z.coerce.number().int().positive() }).parse(req.params);
+    const [x] = await monatsreihen(req, [id]);
+    if (!x) throw new BusinessError('Zähler nicht gefunden.', 404);
+    const jahre = [...new Set([...x.werte.keys()].map((m) => +m.slice(0, 4)))].sort((a, b) => a - b).slice(-5);
+    return { einheit: x.einheit, jahre: jahre.map((jahr) => {
+      const monate = perioden(`${jahr}-01`, `${jahr}-12`, 'monat').map((m) => x.werte.get(m) ?? null);
+      return { jahr, monate: monate.map((v, i) => (v === null || x.angebrochen.has(`${jahr}-${String(i + 1).padStart(2, '0')}`) ? null : r3(v))), summe: r3(summe(monate) ?? 0) };
+    }) };
   });
 
   /** Kostenart des Zählers vorschlagen: die Kostenart, deren Hauptzähler er ist */

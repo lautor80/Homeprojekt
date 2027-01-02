@@ -13,6 +13,7 @@ const JahrInZahlen = nachSeite(() => import('./Uebersicht'), 'JahrInZahlen');
 const Einnahmen = nachSeite(() => import('./Einnahmen'), 'Einnahmen');
 const LaufendeKosten = nachSeite(() => import('./Kosten'), 'LaufendeKosten');
 const ZaehlerSeite = nachSeite(() => import('./Zaehler'), 'ZaehlerSeite');
+const ZaehlerAuswerten = nachSeite(() => import('./ZaehlerAuswerten'), 'ZaehlerAuswerten');
 const VersorgungSeite = nachSeite(() => import('./Versorgung'), 'VersorgungSeite');
 const BalkonkraftwerkSeite = nachSeite(() => import('./Balkonkraftwerk'), 'BalkonkraftwerkSeite');
 const Abrechnung = nachSeite(() => import('./Abrechnung'), 'Abrechnung');
@@ -20,7 +21,7 @@ const HausUndMieter = nachSeite(() => import('./HausUndMieter'), 'HausUndMieter'
 
 /** Inhalt je Bereich (bereiche.ts) – die bisherigen Apps, eingebettet */
 const INHALT: Record<string, ComponentType> = {
-  ueberblick: HausUeberblick, zahlen: JahrInZahlen, zaehler: ZaehlerSeite, balkonkraftwerk: BalkonkraftwerkSeite, kosten: LaufendeKosten, wiederkehrend: LaufendeKosten,
+  ueberblick: HausUeberblick, zahlen: JahrInZahlen, zaehler: ZaehlerSeite, auswertung: ZaehlerAuswerten, balkonkraftwerk: BalkonkraftwerkSeite, kosten: LaufendeKosten, wiederkehrend: LaufendeKosten,
   versorgung: VersorgungSeite, mieter: HausUndMieter, einnahmen: Einnahmen, abrechnung: Abrechnung, haus: HausUndMieter, wohnungen: HausUndMieter, kostenarten: HausUndMieter,
 };
 

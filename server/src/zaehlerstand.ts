@@ -184,3 +184,8 @@ export function pruefen(z: ZaehlerRechnen, staende: Stand[], neu: Stand, stichta
   return ergebnis(null);
 }
 
+/** Nächste Ablesung: letzte Ablesung + Ableseintervall; ohne Intervall oder ohne Ablesung keine Fälligkeit. Ausgeblendete Zähler sind nie überfällig. */
+export function faelligkeit(letzte: string | null | undefined, z: { intervall_tage: number | null; aktiv: boolean }, stichtag: string): { faelligAm: string | null; ueberfaellig: boolean } {
+  const faelligAm = letzte && z.intervall_tage ? plusTage(letzte, z.intervall_tage) : null;
+  return { faelligAm, ueberfaellig: !!(z.aktiv && faelligAm && faelligAm < stichtag) };
+}

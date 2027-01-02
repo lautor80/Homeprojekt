@@ -7,6 +7,8 @@ import type { Pruefung } from '../../../../server/src/zaehlerstand';
  */
 export interface SammelZaehler {
   id: number; titel: string; ort: string | null; geraetNr: string | null; einheit: string; aktiv: boolean;
+  /** Einheit des Verbrauchs, wenn sie vom Zählwerk abweicht (Gas: m³ abgelesen, kWh verbraucht) */
+  verbrauchseinheit?: string | null;
   /** Haus bzw. Gruppe in der Auswahl; leer, wenn es nur eine gibt */
   gruppe: string | null;
   /** nach Datum aufsteigend */

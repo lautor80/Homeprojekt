@@ -1,0 +1,19 @@
+/* Zähler (Verein und Vermietung): Diagramme und Tabellen – nur Theme-Variablen (hell/dunkel) */
+.zs-chart { padding: 0.25rem 0.25rem 0.5rem; font-family: var(--sapFontFamily); }
+.zs-chart svg { display: block; width: 100%; height: auto; max-width: 60rem; }
+.zs-legende { display: flex; gap: 0.25rem 1rem; flex-wrap: wrap; color: var(--sapContent_LabelColor); font-size: var(--sapFontSmallSize, 0.75rem); padding: 0.25rem 0.25rem 0.5rem; }
+.zs-legende i { display: inline-block; width: 1rem; height: 0; border-top: 3px solid; vertical-align: middle; margin-right: 0.375rem; }
+.zs-legende i.gestrichelt { border-top-style: dashed; }
+.zs-legende i.schraffiert { height: 0.75rem; border: 1px solid var(--sapContent_LabelColor); background: repeating-linear-gradient(45deg, var(--sapContent_LabelColor) 0 2px, transparent 2px 5px); }
+.zs-spark { display: block; width: 7.5rem; height: 2rem; }
+/* Tabellen (Auswertung, Ablesungen, Stammdaten) */
+.zs-tabelle { border-collapse: collapse; width: 100%; font-family: var(--sapFontFamily); font-size: var(--sapFontSize); color: var(--sapTextColor); }
+.zs-tabelle th, .zs-tabelle td { padding: 0.375rem 0.625rem; text-align: left; vertical-align: middle; white-space: nowrap; }
+.zs-tabelle th { background: var(--sapList_HeaderBackground); color: var(--sapList_HeaderTextColor, var(--sapTextColor)); }
+.zs-tabelle td { border-top: 1px solid var(--sapList_BorderColor); }
+.zs-tabelle .zahl { text-align: right; font-variant-numeric: tabular-nums; }
+.zs-tabelle tfoot td { font-weight: bold; border-top: 2px solid var(--sapList_BorderColor); }
+.zs-tabelle tr.zs-klick { cursor: pointer; }
+.zs-tabelle tr.zs-klick:hover td { background: var(--sapList_Hover_Background); }
+.zs-tabelle tr.zs-inaktiv td { color: var(--sapContent_LabelColor); }
+.zs-tabelle td.umbruch { white-space: normal; min-width: 10rem; }

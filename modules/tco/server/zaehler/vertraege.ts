@@ -11,15 +11,18 @@ import { BusinessError } from '../../../../server/src/errors.js';
 import type { Aufgabe } from '../../../../server/src/lib/arbeitsvorrat.js';
 import { planImJahr, vertragAuswerten, vertragsAufgaben, zaehlerAuswerten } from '../../../../server/src/versorgung/auswertung.js';
 import { anlagenLesen, preiseErgaenzen, VERTRAG_SPALTEN, vertragRoutes, type VertragZeile } from '../../../../server/src/versorgung/routes.js';
+import { imZeitraum, ohnePreis, ohneVertrag } from '../../../../server/src/versorgung/monatskosten.js';
 import { monateAusAblesungen, profilArt, STANDARD, trendRechnen, trendSchaetzer, type Trend } from '../../../../server/src/versorgung/trend.js';
-import { hochrechnung, kostenMit, liefernd, monatsAnteil, type Versorgung } from '../../../../server/src/versorgung/vertrag.js';
-import { monatsLetzter, tage, ueberlappung, type Ablesung } from '../../../../server/src/versorgung/zeitraum.js';
+import { hochrechnung, monatsAnteil, type Versorgung } from '../../../../server/src/versorgung/vertrag.js';
+import type { Ablesung } from '../../../../server/src/versorgung/zeitraum.js';
 import type { Kennzahlen, Zaehler } from '../../web/zaehler/typen.js';
 import { heute } from '../format.js';
 import { K } from '../paperless-kontexte.js';
 import { DB, paperless, vereinLesen } from '../verein.js';
 import { staendeLesen, ZAEHLER_SEITE, zaehlerLesen } from './daten.js';
 import { abschnitte, kennzahlen, plusTage, r2, sortieren, type Stand, type ZaehlerRechnen } from './logik.js';
+
+export { monatKosten, vertragImJahr } from '../../../../server/src/versorgung/monatskosten.js';
 
 /**
  *  - tco.versorgung:display  Verträge, Fristen, Kosten und Tarifvergleich ansehen
@@ -51,36 +54,6 @@ export function zaehlerTrend(x: Zaehler, serie: Ablesung[], eigene: Versorgung[]
   const m = monateAusAblesungen(serie, STANDARD[art]);
   return m && trendRechnen(m, art, jahr, { plan: planImJahr(eigene, jahr) ?? x.jahresziel });
 }
-
-// ---------------------------------------------------------------- Kosten: Vertrag, sonst Preise aus den Stammdaten
-
-const ohnePreis = (x: Pick<Zaehler, 'arbeitspreis' | 'grundpreis_monat'>) => x.arbeitspreis == null && x.grundpreis_monat == null;
-/** liefernde Verträge mit Preis, die den Zeitraum berühren */
-const imZeitraum = (eigene: Versorgung[], von: string, bis: string) => eigene.filter((v) => liefernd(v) && v.preise.length && ueberlappung(v.beginn, v.ende, von, bis));
-/** Abschnitte des Zeitraums ohne Vertrag */
-function ohneVertrag(vs: Versorgung[], von: string, bis: string): { von: string; bis: string }[] {
-  const out: { von: string; bis: string }[] = [];
-  let ab = von;
-  for (const v of [...vs].sort((a, b) => a.beginn.localeCompare(b.beginn))) {
-    if (v.beginn > ab) out.push({ von: ab, bis: plusTage(v.beginn, -1) });
-    if (!v.ende || v.ende >= bis) return out;
-    if (v.ende >= ab) ab = plusTage(v.ende, 1);
-  }
-  out.push({ von: ab, bis });
-  return out;
-}
-
-/** Kosten eines Monats (YYYY-MM) mit gegebenem Verbrauch; null ohne Verbrauch oder ganz ohne Preis */
-export function monatKosten(x: Zaehler, eigene: Versorgung[], monat: string, verbrauch: number | null): number | null {
-  if (verbrauch == null) return null;
-  const von = `${monat}-01`, bis = monatsLetzter(von);
-  const vs = imZeitraum(eigene, von, bis);
-  if (!vs.length) return ohnePreis(x) ? null : r2(verbrauch * (x.arbeitspreis ?? 0) + (x.grundpreis_monat ?? 0));
-  const anteil = (a: string, b: string) => verbrauch * tage(a, b) / tage(von, bis);
-  return r2(vs.reduce((s, v) => s + (kostenMit(v, von, bis, anteil)?.summe ?? 0), 0)
-    + ohneVertrag(vs, von, bis).reduce((s, l) => s + anteil(l.von, l.bis) * (x.arbeitspreis ?? 0) + monatsAnteil(x.grundpreis_monat ?? 0, l.von, l.bis), 0));
-}
-export const vertragImJahr = (eigene: Versorgung[], jahr: string) => imZeitraum(eigene, `${jahr}-01-01`, `${jahr}-12-31`).length > 0;
 
 /**
  * Kennzahlen zum Stichtag: Hochrechnung nach dem Trend (Saison) – dieselbe Zahl wie in Diagramm und Vertrag –, Kosten aus den

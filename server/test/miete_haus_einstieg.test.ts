@@ -11,14 +11,14 @@ const nur = (...r: string[]) => (p?: string) => !p || p.split('|').some((x) => r
 const texte = (h: HausKurz, can = alles) => reiterFuer(can, h).map((r) => `${r.text}: ${r.teile.map((t) => t.text).join(', ')}`);
 
 test('vier Reiter im vermieteten, drei im selbst bewohnten Haus; Balkonkraftwerk nur mit dem Schalter', () => {
-  assert.deepEqual(texte(haus()), ['Überblick: Aktuell, Jahr in Zahlen', 'Zähler: Zähler', 'Kosten: Rechnungen, Wiederkehrend, Verträge', 'Mieter: Mieter, Mieteingänge, Abrechnung']);
-  assert.deepEqual(texte(haus({ nutzung: 'eigen', pv: true })), ['Überblick: Aktuell, Jahr in Zahlen', 'Zähler: Zähler, Balkonkraftwerk', 'Kosten: Rechnungen, Wiederkehrend, Verträge']);
+  assert.deepEqual(texte(haus()), ['Überblick: Aktuell, Jahr in Zahlen', 'Zähler: Zähler, Auswertung', 'Kosten: Rechnungen, Wiederkehrend, Verträge', 'Mieter: Mieter, Mieteingänge, Abrechnung']);
+  assert.deepEqual(texte(haus({ nutzung: 'eigen', pv: true })), ['Überblick: Aktuell, Jahr in Zahlen', 'Zähler: Zähler, Auswertung, Balkonkraftwerk', 'Kosten: Rechnungen, Wiederkehrend, Verträge']);
 });
 
 test('Rechte und Zugriff: leere Reiter entfallen, auf Wohnungen beschränkt ohne Zahlen des ganzen Hauses', () => {
   const w = haus({ pv: true, zugriff: { eingeschraenkt: true, ganzesHaus: false, einheiten: [3] } });
-  assert.deepEqual(texte(w), ['Zähler: Zähler', 'Kosten: Verträge', 'Mieter: Mieter, Mieteingänge, Abrechnung']);
-  assert.deepEqual(texte(haus(), nur('miete.zaehler:display')), ['Zähler: Zähler']);
+  assert.deepEqual(texte(w), ['Zähler: Zähler, Auswertung', 'Kosten: Verträge', 'Mieter: Mieter, Mieteingänge, Abrechnung']);
+  assert.deepEqual(texte(haus(), nur('miete.zaehler:display')), ['Zähler: Zähler, Auswertung']);
   assert.equal(einstellungenFuer(nur('miete.zaehler:display'), haus()), null);
   assert.equal(bereichWaehlen('ueberblick', nur('miete.zaehler:display'), haus()), 'zaehler');
   assert.equal(bereichWaehlen('ueberblick', nur(), haus()), null);
@@ -38,6 +38,7 @@ test('Wechsel ins andere Haus: gleicher Bereich, sonst derselbe Reiter, sonst de
 test('alte Adressen aus Push-Nachrichten, Arbeitsvorrat und Lesezeichen führen in den Bereich, Angaben bleiben', () => {
   const z = (a: string) => { const [p, q = ''] = a.split('?'); const r = alteAdresse(p, q); return r && [r.haus, r.bereich, r.rest]; };
   assert.deepEqual(z('/miete/zaehler?haus=2'), [2, 'zaehler', '']);
+  assert.deepEqual(z('/miete/zaehler?haus=2&tab=auswertung'), [2, 'auswertung', '']);
   assert.deepEqual(z('/miete/einnahmen?jahr=2025&haus=2'), [2, 'einnahmen', '?jahr=2025']);
   assert.deepEqual(z('/miete/kosten?reiter=wiederkehrend&haus=2&id=7'), [2, 'wiederkehrend', '?id=7']);
   assert.deepEqual(z('/miete/kosten?eingang=5&haus=1'), [1, 'kosten', '?eingang=5']);

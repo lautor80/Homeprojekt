@@ -26,7 +26,7 @@ const { migrate } = await import('../src/migrate.js');
 const { activeModules } = await import('../src/modules.js');
 const { buildApp } = await import('../src/app.js');
 
-const { zeitraum } = await import('../../modules/tco/server/zaehler/daten.js');
+const { zeitraum } = await import('../src/versorgung/perioden.js');
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 
@@ -468,4 +468,22 @@ test('Migration: wer die Stammdaten der Instandhaltung pflegt, bekommt die Zähl
   assert.deepEqual(rechte, ['tco.instandhaltung:admin', 'tco.zaehler:admin', 'tco.zaehler:display', 'tco.zaehler:edit']);
   const [n] = await sql`select last_value::int as n, prefix from core.number_ranges where id = 'ZAEHLER'`;
   assert.deepEqual([n.n, n.prefix], [3, 'Z']);
+});
+
+test('Mehrere Fotos auf einmal: aktive Zähler mit Ständen seit dem letzten Einbau, Nummer nur nachtragen', async () => {
+  const neu = (await call('POST', Z, stamm({ bezeichnung: 'ZT-Test Fotos', zaehlernummer: null }))).body.id;
+  for (const [datum, stand, art] of [['2025-01-01', 100, 'ABLESUNG'], ['2025-03-01', 150, 'AUSBAU'], ['2025-03-01', 0, 'EINBAU'], ['2025-04-01', 20, 'ABLESUNG']]) {
+    assert.equal((await call('POST', `${Z}/${neu}/staende`, { datum, stand, art, notiz: null, bestaetigt: true })).status, 200);
+  }
+  const ziel = (await call('GET', `${Z}/foto-ziele`)).body.find((z: { id: number }) => z.id === neu);
+  assert.deepEqual(ziel.staende, [{ datum: '2025-03-01', stand: 0 }, { datum: '2025-04-01', stand: 20 }]);
+  assert.equal(ziel.geraetNr, null);
+  assert.equal((await call('POST', `${Z}/${neu}/nummer`, { nummer: 'NEU-1' })).body.ok, true);
+  assert.equal((await call('POST', `${Z}/${neu}/nummer`, { nummer: 'NEU-2' })).body.ok, false);
+  assert.equal((await call('GET', `${Z}/foto-ziele`)).body.find((z: { id: number }) => z.id === neu).geraetNr, 'NEU-1');
+  const leser = await benutzer('fotoleser', ['tco.zaehler:display', 'tco.zaehler:edit']);
+  assert.equal((await leser('GET', `${Z}/foto-ziele`)).status, 200);
+  assert.equal((await leser('POST', `${Z}/${neu}/nummer`, { nummer: 'X' })).status, 403);
+  await sql`delete from tco.zaehlerstand where zaehler_id = ${neu}`;
+  await sql`delete from tco.zaehler where id = ${neu}`;
 });

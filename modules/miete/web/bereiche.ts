@@ -26,6 +26,7 @@ export const REITER: Reiter[] = [
   ] },
   { key: 'zaehler', text: 'Zähler', teile: [
     { key: 'zaehler', text: 'Zähler', recht: 'miete.zaehler:display', app: '/miete/zaehler' },
+    { key: 'auswertung', text: 'Auswertung', recht: 'miete.zaehler:display', app: '/miete/zaehler' },
     { key: 'balkonkraftwerk', text: 'Balkonkraftwerk', recht: 'miete.pv:display', app: '/miete/balkonkraftwerk', ganzesHaus: true, nur: (h) => h.pv },
   ] },
   { key: 'kosten', text: 'Kosten', teile: [
@@ -88,7 +89,8 @@ export function alteAdresse(pfad: string, suche: string): { haus: number | null;
     case '/miete/uebersicht': bereich = tab === 'zahlen' ? 'zahlen' : 'ueberblick'; break;
     case '/miete/haus': bereich = p.get('wechsel') ? 'mieter' : tab ?? 'mieter'; break;
     case '/miete/kosten': bereich = reiter === 'wiederkehrend' ? 'wiederkehrend' : reiter === 'versorgung' ? 'versorgung' : 'kosten'; break;
-    case '/miete/zaehler': case '/miete/balkonkraftwerk': case '/miete/versorgung': case '/miete/einnahmen': case '/miete/abrechnung': bereich = pfad.slice(7); break;
+    case '/miete/zaehler': bereich = tab === 'auswertung' ? 'auswertung' : 'zaehler'; break;
+    case '/miete/balkonkraftwerk': case '/miete/versorgung': case '/miete/einnahmen': case '/miete/abrechnung': bereich = pfad.slice(7); break;
     default: return null;
   }
   for (const k of ['haus', 'tab', 'reiter']) p.delete(k);

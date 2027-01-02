@@ -21,6 +21,7 @@ import { AusgeblendeteSchalter, ZaehlerAktionen, ZaehlerLoeschen } from './Zaehl
 import { Navigate, useNavigate } from 'react-router-dom';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
 import { NummerFeld, QrDialog, StandErfassenDialog } from '@core/components/zaehler/StandErfassung';
+import { faelligkeit } from '@core/components/zaehler/format';
 import { ADRESSEN, ARTEN as STAND_ARTEN, ERFASSEN_PFAD, QR_URL, erfassZaehler } from './ZaehlerErfassen';
 
 /** laufender Versorgungsvertrag je Zähler (Kurzform aus /versorgung) */
@@ -113,7 +114,8 @@ function ZaehlerInhalt() {
     return (
       <Section key={z.id} title={`${tiefe ? `${'\u00a0\u00a0'.repeat(tiefe - 1)}↳ ` : ''}${z.bezeichnung}`} count={z.ablesungen.length}
         status={<>{z.einheit_id ? <ObjectStatus state="Information">{einheit(z.einheit_id)}</ObjectStatus> : z.haupt_id ? <ObjectStatus state="Indication05">Gemeinschaft</ObjectStatus> : <ObjectStatus>Hauptzähler</ObjectStatus>}
-          {!z.aktiv && <ObjectStatus state="Critical">ausgeblendet</ObjectStatus>}</>}
+          {!z.aktiv && <ObjectStatus state="Critical">ausgeblendet</ObjectStatus>}
+          {z.aktiv && z.intervall_tage && (() => { const f = faelligkeit({ faelligAm: z.faelligAm ?? null, ueberfaellig: !!z.ueberfaellig, letzteAblesung: letzte }); return <ObjectStatus state={f.state} showDefaultIcon={f.state !== 'None'}>{f.text}</ObjectStatus>; })()}</>}
         actions={(can(EDIT) || can(ABLESEN)) && <>
           <Button icon="add" onClick={() => setAblesen({ z })}>Ablesung</Button>
           <Button design="Transparent" icon="qr-code" tooltip="QR-Code für den Zähler – öffnet am Handy die Erfassung" onClick={() => setQr(z)} />
@@ -180,13 +182,14 @@ function ZaehlerDialog({ z, alle, einheiten, vertraege, onClose }: { z: Partial<
   const unter = z.id ? alle.filter((x) => x.haupt_id === z.id) : [];
   const [f, setF] = useState({ bezeichnung: z.bezeichnung ?? '', nummer: z.nummer ?? '', art: z.art ?? 'strom', masseinheit: z.masseinheit ?? 'kWh',
     einheit_id: z.einheit_id ?? null as number | null, haupt_id: z.haupt_id ?? null as number | null, aktiv: z.aktiv ?? true,
-    brennwert: z.brennwert != null ? String(z.brennwert).replace('.', ',') : '', zustandszahl: z.zustandszahl != null ? String(z.zustandszahl).replace('.', ',') : '' });
+    brennwert: z.brennwert != null ? String(z.brennwert).replace('.', ',') : '', zustandszahl: z.zustandszahl != null ? String(z.zustandszahl).replace('.', ',') : '',
+    intervall_tage: z.intervall_tage ? String(z.intervall_tage) : '' });
   const gas = f.art === 'gas' || /m³|m3/i.test(f.masseinheit);
   const faktor = gas && f.brennwert && f.zustandszahl ? zahl(f.brennwert) * zahl(f.zustandszahl) : null;
   const [fehler, setFehler] = useState<string | null>(null);
   async function sichern() {
     try {
-      const b = { ...f, brennwert: gas && f.brennwert ? zahl(f.brennwert) : null, zustandszahl: gas && f.zustandszahl ? zahl(f.zustandszahl) : null };
+      const b = { ...f, brennwert: gas && f.brennwert ? zahl(f.brennwert) : null, zustandszahl: gas && f.zustandszahl ? zahl(f.zustandszahl) : null, intervall_tage: f.intervall_tage.trim() ? Number(f.intervall_tage) : null };
       if (z.id) await api.put(`${M}/zaehler/${z.id}`, b); else await api.post(`${M}/zaehler`, b);
       toast('Zähler gesichert'); onClose(true);
     } catch (e) { setFehler((e as Error).message); }
@@ -206,6 +209,7 @@ function ZaehlerDialog({ z, alle, einheiten, vertraege, onClose }: { z: Partial<
           optionen={einheiten.map((e) => ({ key: e.id, text: `${e.kuerzel} – ${e.bezeichnung}` }))} />
         <AuswahlFeld label="Liegt hinter Zähler" value={f.haupt_id} leer="(keinem – Hauptzähler)" onChange={(v) => setF({ ...f, haupt_id: v })}
           optionen={alle.filter((x) => !z.id || !zaehlerKreis(alle, z.id, x.id)).map((x) => ({ key: x.id, text: x.haupt_id ? `↳ ${x.bezeichnung}` : x.bezeichnung }))} />
+        <TextField label="Ableseintervall (Tage)" type="Number" value={f.intervall_tage} onChange={(v) => setF({ ...f, intervall_tage: v })} placeholder="z. B. 30 oder 365, leer = keine Fälligkeit" />
         <CheckField label="Eingeblendet" checked={f.aktiv} onChange={(v) => setF({ ...f, aktiv: v })} />
         {gas && <ZahlFeld label="Brennwert" einheit="kWh/m³" value={f.brennwert} onChange={(v) => setF({ ...f, brennwert: v })} />}
         {gas && <ZahlFeld label="Zustandszahl" einheit="" value={f.zustandszahl} onChange={(v) => setF({ ...f, zustandszahl: v })} />}

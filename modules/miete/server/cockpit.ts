@@ -18,18 +18,21 @@ type App = Parameters<NonNullable<ServerModule['routes']>>[0];
 /** Mehrere gleichartige Einträge (Zählerstände je Zähler) zu einem Punkt zusammenfassen */
 export function buendeln(liste: Aufgabe[], hausImTitel = true): Aufgabe[] {
   const ablesungen = new Map<string, Aufgabe[]>();
+  const art = (a: Aufgabe) => /^MIETE_(ABLESUNG|FAELLIG):/.exec(a.key)?.[1];
+  const gruppe = (a: Aufgabe) => `${art(a)} ${a.pfad}`;
   const out: Aufgabe[] = [];
   for (const a of liste) {
-    if (!a.key.startsWith('MIETE_ABLESUNG:')) { out.push(a); continue; }
-    const da = ablesungen.get(a.pfad);
+    if (!art(a)) { out.push(a); continue; }
+    const da = ablesungen.get(gruppe(a));
     if (da) { da.push(a); continue; }
-    ablesungen.set(a.pfad, [a]);
+    ablesungen.set(gruppe(a), [a]);
     out.push(a);
   }
   return out.map((a) => {
-    const g = a.key.startsWith('MIETE_ABLESUNG:') ? ablesungen.get(a.pfad)! : [a];
+    const g = art(a) ? ablesungen.get(gruppe(a))! : [a];
     if (g.length < 2) return a;
     const haus = hausImTitel ? a.titel.match(/ – [^–]*$/)?.[0] ?? '' : '';
+    if (art(a) === 'FAELLIG') return { ...a, titel: `${g.length} Zähler ablesen${haus}`, text: 'Das Ableseintervall ist überschritten.' };
     return { ...a, titel: `Zählerstände zum Jahreswechsel: ${g.length} Zähler${haus}`, text: 'Je Zähler fehlt eine Ablesung um den 31.12.' };
   });
 }

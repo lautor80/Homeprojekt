@@ -44,7 +44,9 @@ export interface Ablesung { id: number; datum: string; stand: number; notiz: str
   art?: 'ABLESUNG' | 'SCHAETZUNG'; hatFoto?: boolean; erfasstVon?: string | null }
 export interface Zaehler { id: number; bezeichnung: string; nummer: string | null; art: string; masseinheit: string; einheit_id: number | null; haupt_id: number | null; aktiv: boolean; ablesungen: Ablesung[];
   /** Gas: kWh = Stand × Brennwert × Zustandszahl */
-  brennwert?: number | null; zustandszahl?: number | null }
+  brennwert?: number | null; zustandszahl?: number | null;
+  /** Ableseintervall in Tagen und daraus die nächste Ablesung (Server) */
+  intervall_tage?: number | null; faelligAm?: string | null; ueberfaellig?: boolean }
 
 /** aktuelle Kondition eines Mietverhältnisses */
 export const aktuell = (v: Vertrag, stichtag = heute()) =>

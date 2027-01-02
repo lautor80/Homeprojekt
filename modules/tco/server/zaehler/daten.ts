@@ -113,6 +113,17 @@ export async function zaehlerLoeschen(tx: Db, id: number): Promise<string> {
 
 export interface Ich { id: string | null }
 
+/** Zähler für „mehrere Fotos auf einmal“ (web/src/components/zaehler/FotoSammlung.tsx): Stände nur seit dem letzten Einbau */
+export async function fotoZiele(db: Db) {
+  const zs = await zaehlerLesen(db);
+  const st = await staendeLesen(db, zs.map((z) => z.id));
+  return zs.map((z) => {
+    const s = st.get(z.id)!, ab = s.findLastIndex((x) => x.art === 'EINBAU');
+    return { id: z.id, titel: `${z.nummer} · ${z.bezeichnung}`, ort: z.standort, geraetNr: z.zaehlernummer, einheit: z.einheit, verbrauchseinheit: z.verbrauchseinheit, aktiv: z.aktiv, gruppe: null,
+      staende: s.slice(Math.max(0, ab)).map((x) => ({ datum: x.datum, stand: x.stand })) };
+  });
+}
+
 /** Foto vom Zählwerk lesen – gemeinsam mit der Vermietung (server/src/lib/zaehlerstand.ts) */
 export { fotoLesen };
 
@@ -168,24 +179,6 @@ export async function fotoLaden(db: Db, sid: number): Promise<{ daten: Buffer; t
 }
 
 // ---------------------------------------------------------------- Auswertung
-
-/** Zeitraum der Auswertung: von/bis als YYYY-MM (bei raster jahr auch YYYY); ohne Angabe die letzten 12 Monate bzw. 5 Jahre */
-export function zeitraum(raster: Raster, von: string | undefined, bis: string | undefined, stichtag: string): { von: string; bis: string } {
-  const norm = (x: string, ende: boolean) => (x.length === 4 ? `${x}-${ende ? '12' : '01'}` : x);
-  // bis zuerst normieren: „2025“ im Monatsraster = bis 2025-12, ohne von also 2025-01 … 2025-12
-  const bRoh = bis ?? (raster === 'jahr' ? stichtag.slice(0, 4) : stichtag.slice(0, 7));
-  const b = raster === 'monat' ? norm(bRoh, true) : bRoh;
-  let v = von;
-  if (!v) {
-    const j = +b.slice(0, 4);
-    if (raster === 'jahr') v = String(j - 4);
-    else { const m = +b.slice(5, 7); v = m === 12 ? `${j}-01` : `${j - 1}-${String(m + 1).padStart(2, '0')}`; }
-  }
-  const out = { von: norm(v, false), bis: norm(b, true) };
-  if (out.von > out.bis) throw new BusinessError('„Von“ liegt nach „Bis“.');
-  if (raster === 'monat' && perioden(out.von, out.bis, 'monat').length > 240) throw new BusinessError('Höchstens 240 Monate auf einmal – bitte das Jahresraster verwenden.');
-  return out;
-}
 
 export async function auswertung(db: Db, ids: number[], raster: Raster, von: string, bis: string): Promise<Auswertung> {
   const zs = await zaehlerLesen(db, ids.length ? { alle: true, ids } : {});
