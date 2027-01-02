@@ -168,7 +168,7 @@ Die eingeteilten Trainer sind die **Vorgabe für die Stundenprüfung** in der [A
 
 Ist **In den Ferien frei** eingeschaltet, ist der Platz an trainingsfreien Tagen laut **Trainingsplan** (Schulferien, Feiertage, freie Samstage) nicht belegt. Mitglieder können dann in **Platz buchen** normal buchen. Neue Trainings haben die Freigabe von Anfang an. Für Bewerbungen auf ein Abo bleibt die Stunde als Trainingszeit gesperrt.
 
-Alle zahlen den normalen Preis, nur **Kinder im Jugendtraining** nicht: Liegt ihre Einzelbuchung ganz in einer so freigegebenen Trainingszeit, kostet sie 0 €. Als Trainingskind zählt, wer am Spieltag einen laufenden Vertrag **Jugendtraining** hat. Das gilt auch, wenn du die Stunde für das Kind einträgst oder verlegst. Die Bezeichnung des Trainings muss „Jugend“ enthalten.
+Alle zahlen den normalen Preis, nur **Kinder im Jugendtraining** nicht: Liegt ihre Einzelbuchung ganz in einer so freigegebenen Trainingszeit, kostet sie 0 €. Es muss nicht die eigene Trainingszeit des Kindes sein, jede freigegebene Stunde des Jugendtrainings zählt. Als Trainingskind zählt, wer am Spieltag einen laufenden Vertrag **Jugendtraining** hat. Das gilt auch, wenn du die Stunde für das Kind einträgst oder verlegst. Die Bezeichnung des Trainings muss „Jugend“ enthalten.
 
 ![Dialog „Ferienfreigabe einrichten“: Trainings freigeben und doppelte alte Abos beenden](bilder/platzverwaltung-ferienfreigabe.png)
 

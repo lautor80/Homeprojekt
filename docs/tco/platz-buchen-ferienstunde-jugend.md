@@ -7,7 +7,7 @@ Seit 02.01.2027 (Torsten). Fällt das Jugendtraining wegen der Ferien aus, ist d
 0 € gelten für eine **Einzelbuchung**, wenn beides zutrifft:
 
 1. Die Person, für die gebucht wird, hat am Spieltag einen laufenden Vertrag der Art 90 (Jugendtraining) und ist nicht ausgetreten.
-2. Die Buchung liegt **ganz** in Zeiten, die ein Training (`art = TRAINING`, Bezeichnung mit „Jugend“, `ferien_frei`) an diesem Tag frei lässt. Aneinandergrenzende Trainings zählen zusammen.
+2. Die Buchung liegt **ganz** in Zeiten, die ein Training (`art = TRAINING`, Bezeichnung mit „Jugend“, `ferien_frei`) an diesem Tag frei lässt. Aneinandergrenzende Trainings zählen zusammen. Die eigene Trainingszeit des Kindes spielt keine Rolle (Torsten, 02.01.2027): Jede freigegebene Jugendtrainingsstunde ist für jedes Trainingskind kostenfrei.
 
 Sonst gilt der normale Preis. Ragt die Buchung eines Trainingskinds nur hinaus, nennt der Dialog die freie Zeit (`hinweis` aus `/platz/pruefen`).
 

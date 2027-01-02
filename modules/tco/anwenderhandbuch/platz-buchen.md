@@ -54,7 +54,7 @@ In den Schulferien, an Feiertagen und an trainingsfreien Samstagen fällt das Ju
 
 Nach der Buchung kommt wie immer die Bestätigung. Für die Stunde gibt es auch eine Rechnung, aber über 0 € und mit dem Hinweis **Buchung eines Trainingstermins**. Zu überweisen ist nichts.
 
-Die 0 € gelten nur, wenn die Buchung ganz in der ausgefallenen Trainingszeit liegt. Reicht sie darüber hinaus, kostet sie den normalen Preis. Der Dialog nennt dann die freie Zeit.
+Das Kind ist dabei nicht an die eigene Trainingszeit gebunden: Es kann **jede** ausgefallene Stunde des Jugendtrainings buchen. Die 0 € gelten nur, wenn die Buchung ganz in diesen Zeiten liegt. Reicht sie darüber hinaus, kostet sie den normalen Preis. Der Dialog nennt dann die freie Zeit.
 
 ### Neu beim Verein: Hallenstunde gleich bezahlen (Vorkasse)
 
