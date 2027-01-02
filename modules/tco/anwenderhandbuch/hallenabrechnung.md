@@ -4,7 +4,7 @@ teil: 5
 reihenfolge: 20
 apps: /tco/halle, /tco/hallen-lastschrift
 fuer: Kassenwart, Hallenwart
-stand: 2026-12-31
+stand: 2027-01-02
 ---
 Die App **Rechnungen verwalten** hieß bis Dezember 2026 „Hallenabrechnung“. Sie führt alle Rechnungen des Vereins an Mitglieder und Kunden: Hallenstunden, Winterhallenrunde, Sponsoring, Gutscheine, Schlüsselpfand und Bälle. Die Suche im Portal findet sie weiter unter dem alten Namen, Lesezeichen und Rechte gelten unverändert.
 
@@ -217,6 +217,14 @@ Lies das Bild von oben nach unten. Orange sind die Jobs, die im Hintergrund lauf
 - **Mit Stern:** Diese Jobs laufen erst, wenn du sie einschaltest. Zuordnen und Sammelversand planst du unter **Administration → System → Jobs** ein, den Mahnlauf schaltest du im Mahnwesen ein. Bis dahin machst du den Schritt von Hand.
 - **Ohne Bankzugang:** Du liest den Kontoauszug im Bankimport ein. Das Portal prüft die sicheren Treffer dann sofort, die Uhrzeiten 06:30 und 06:50 spielen keine Rolle.
 - **Zahlung buchen:** Der Job **Sichere Zahlungseingänge buchen** bucht nur, wenn die Automatik in den FI-Belegen auf **An** steht. Im Probelauf buchst du die Zahlung im Bankimport.
+
+### Trainingskinder in den Ferien: Rechnung über 0 €
+
+Fällt das Jugendtraining in den Ferien aus und ist die Hallenzeit freigegeben, spielen Kinder im Jugendtraining dort ohne Stundenbeitrag. Du rechnest diese Buchungen ab wie alle anderen. Die Position steht mit 0 € auf der Rechnung, darunter der Hinweis **Buchung eines Trainingstermins (Jugendtraining) in den Ferien**.
+
+![Rechnung über 0 €: Ferienstunde eines Trainingskinds mit Hinweis auf den Trainingstermin (Beispiel mit erfundenem Namen)](bilder/hallenabrechnung-ferienstunde.png)
+
+Steht sonst nichts auf der Rechnung, nennt sie weder Zahlungsziel noch QR-Code, und die E-Mail bittet nicht um Überweisung. Mit dem Versand gilt sie als bezahlt, es bleibt kein offener Posten. Auf einer gemeinsamen Rechnung der Familie sind nur die übrigen Positionen zu zahlen. Wer 0 € bekommt, steht unter [Platzverwaltung](kapitel:tco-platzverwaltung) bei **In den Ferien freigeben**.
 
 ## Automatisch zuordnen
 

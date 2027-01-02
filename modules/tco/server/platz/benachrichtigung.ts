@@ -9,6 +9,7 @@ import { mailSenden, type MailAnhang } from '../kommunikation.js';
 import { mailtextFuellen } from '../mailtexte.js';
 import { PUSH } from '../push.js';
 import { DB, vereinLesen, type Db, type Verein } from '../verein.js';
+import { JUGENDFREI_TEXT } from './jugendfrei.js';
 import { jetzt, minutenBis, QUELLE, wochentagText } from './logik.js';
 import { FRIST_MINDEST } from './warteliste-regeln.js';
 
@@ -79,6 +80,8 @@ export async function cfgSichern(tx: Db, c: Benachrichtigung): Promise<string> {
 export interface Termin {
   bid: string; datum: string; von: string; bis: string; platz: string; status: string; text: string | null;
   spieler: string | null; benutzer_id: string | null; kunde: string | null; erstellt_um: string | null;
+  /** kostenfreie Ferienstunde eines Trainingskinds (jugendfrei.ts) */
+  jugendfrei: boolean;
 }
 
 /** Termine (bid + datum) so, wie sie jetzt in tco.bookings stehen – auch stornierte */
@@ -88,7 +91,7 @@ export async function termineLesen(db: Db, keys: { bid: string; datum: string }[
     select b.bid, b.datum::text as datum, to_char(b.time_start, 'HH24:MI') as von,
            case when b.time_ende = '00:00' then '24:00' else to_char(b.time_ende, 'HH24:MI') end as bis,
            b.platz, coalesce(b.status, '') as status, b.text, b.spieler, b.benutzer_id::text as benutzer_id, b.kunde,
-           b.erstellt_um::text as erstellt_um
+           b.erstellt_um::text as erstellt_um, b.jugend_adrnr is not null as jugendfrei
       from tco.bookings b
       join unnest(${keys.map((k) => k.bid)}::text[], ${keys.map((k) => k.datum)}::date[]) as k(bid, datum) on k.bid = b.bid and k.datum = b.datum
      where b.time_start is not null and b.time_ende is not null
@@ -204,7 +207,7 @@ export async function bestaetigen(db: Db, key: { bid: string; datum?: string }, 
   const was = { neu: 'gebucht', geaendert: 'geändert', storniert: 'storniert' }[art];
   return senden(db, art === 'neu' ? 'bestaetigung' : 'aenderung', an, {
     betreff: `Platz ${was}: ${kurz(t)}`,
-    text: `${kurz(t)} – ${was}.${t.spieler ? `\nGespielt von: ${t.spieler}` : ''}${abgesagt ? '' : '\n\nIm Anhang steht der Termin zum Übernehmen in deinen Kalender.'}`,
+    text: `${kurz(t)} – ${was}.${t.spieler ? `\nGespielt von: ${t.spieler}` : ''}${t.jugendfrei && !abgesagt ? `\n${JUGENDFREI_TEXT}.` : ''}${abgesagt ? '' : '\n\nIm Anhang steht der Termin zum Übernehmen in deinen Kalender.'}`,
     ics, pfad: `/tco/platz-buchen?datum=${t.datum}`,
   });
 }

@@ -753,7 +753,7 @@ function PersonPanel(props: {
       Header: 'Beschreibung', accessor: 'beschreibung', minWidth: 200,
       Cell: ({ row, value }: Cell) => (
         <FlexBox alignItems="Center" style={{ gap: '0.25rem' }}>
-          <Text>{String(value).split('\t').filter(Boolean).join(' · ')}</Text>
+          <Text title={row.original.hinweis || undefined}>{String(value).split('\t').filter(Boolean).join(' · ')}{row.original.hinweis ? ` – ${row.original.hinweis}` : ''}</Text>
           {row.original.beleg_doc_id && (
             <Button icon="attachment" design="Transparent" tooltip={`Beleg ansehen (DOKID ${String(row.original.beleg_doc_id).padStart(6, '0')})`}
                     onClick={() => window.open(`${H}/paperless/${row.original.beleg_doc_id}/pdf`, '_blank')} />
