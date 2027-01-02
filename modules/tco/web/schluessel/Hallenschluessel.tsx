@@ -420,13 +420,13 @@ function ErinnerungDialog({ d, onClose }: { d: Detail; onClose: (text?: string) 
           {e.letzte_erinnerung && <Text>Zuletzt erinnert: {zeitGenau(e.letzte_erinnerung.am)} von {e.letzte_erinnerung.von}</Text>}
           {spielt && <MessageStrip design="Critical" hideCloseButton>{d.person} hat in den letzten 90 Tagen noch in der Halle gebucht – passt der Text?</MessageStrip>}
           <Label showColon required for="schl-vorlage">Vorlage</Label>
-          <SegmentedButton id="schl-vorlage" accessibleName="Vorlage" onSelectionChange={(x) => {
-            const a = (x.detail.selectedItems[0] as HTMLElement).dataset.a!;
+          <Select id="schl-vorlage" accessibleName="Vorlage" disabled={busy} style={{ width: '100%' }} onChange={(x) => {
+            const a = (x.detail.selectedOption as HTMLElement).dataset.a!;
             if (a === art) return;
             if (geaendert) setWechsel(a); else setzen(e, a);
           }}>
-            {e.vorlagen.map((v) => <SegmentedButtonItem key={v.art} data-a={v.art} selected={(wechsel ?? art) === v.art}>{v.name}</SegmentedButtonItem>)}
-          </SegmentedButton>
+            {e.vorlagen.map((v) => <Option key={v.art} data-a={v.art} selected={(wechsel ?? art) === v.art}>{v.name}</Option>)}
+          </Select>
           <Label showColon required for="schl-betreff">Betreff</Label>
           <Input id="schl-betreff" value={betreff} maxlength={200} disabled={busy} style={{ width: '100%' }} onInput={(x) => setBetreff(x.target.value)} />
           <Label showColon required for="schl-text">Text</Label>
