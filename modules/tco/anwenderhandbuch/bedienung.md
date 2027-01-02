@@ -3,7 +3,7 @@ titel: Mit dem Portal arbeiten
 teil: 1
 reihenfolge: 30
 fuer: alle
-stand: 2026-12-24
+stand: 2027-01-02
 ---
 Viele Apps des Portals funktionieren gleich. Dieses Kapitel erklärt die Bedienung einmal für alle: Tabellen, Ansichten, Dialoge, PDFs, Dateien und Benachrichtigungen.
 
@@ -37,6 +37,17 @@ Gespeicherte Ansichten gelten nur für dich. Wer die Einstellungen des Portals p
 Zum Anlegen und Bearbeiten öffnet sich meist ein Dialog. Unten rechts stehen **Sichern** oder **Speichern** und **Abbrechen**. Auf dem Handy füllt der Dialog den ganzen Bildschirm.
 
 ![Ein Dialog am Beispiel „Neuer Beitrag“: Pflichtfelder mit Stern, unten Sichern und Abbrechen](bilder/beitraege-neu.png)
+
+### Auswahlfelder auf dem Handy
+
+Tippst du auf dem Handy in ein Auswahlfeld mit Suche, zum Beispiel **Korrespondent** oder **Dokumenttyp**, öffnet sich die Liste über den ganzen Bildschirm. Oben steht der Name des Felds, darunter suchst du.
+
+![Auswahlliste am Handy: oben das Suchfeld, unten OK und Abbrechen über der Tastatur (Beispiel)](bilder/auswahl-handy.png)
+
+- **Eintrag antippen** übernimmt ihn und schließt die Liste.
+- **OK** übernimmt deinen Text, auch wenn er nicht in der Liste steht (wo neue Namen erlaubt sind).
+- **Abbrechen** schließt die Liste. Im Feld steht wieder, was vorher da war.
+- Das **×** im Feld leert es.
 
 Bearbeitet gerade jemand anderes denselben Datensatz, zeigt das Portal ein **Schloss** und den Namen. Du kannst dann nur lesen, bis der andere fertig ist.
 

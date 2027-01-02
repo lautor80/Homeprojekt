@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { PdfDialog } from '@core/components/PdfDialog';
 import { Varianten, feld } from '@core/components/Varianten';
-import { BusyIndicator, Button, CheckBox, Dialog, Input, Label, MessageStrip, ObjectStatus, Tab, TabContainer, Text, TextArea } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, CheckBox, DatePicker, Dialog, Input, Label, MessageStrip, ObjectStatus, Tab, TabContainer, Text, TextArea } from '@ui5/webcomponents-react';
 import { api, qs } from '@core/api';
 import { AppPage } from '@core/components/AppPage';
 import { ConfirmDialog } from '@core/components/ConfirmDialog';
@@ -413,6 +413,8 @@ function AblageDialog({ v, d, regeln, stamm, onClose, onDone }: { v: Vorgang; d:
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const hand = regelId === '';
+  // Vorlage oder anderes Format im Vorschlag (z. B. „{datum}“): als Text lassen, der Kalender würde es als ungültig anzeigen
+  const [datumFrei] = useState(!!f.datum && !/^\d{4}-\d{2}-\d{2}$/.test(f.datum));
 
   async function ablegen() {
     setBusy(true); setError(null);
@@ -441,16 +443,18 @@ function AblageDialog({ v, d, regeln, stamm, onClose, onDone }: { v: Vorgang; d:
         {hand && <>
           <Label required>Titel</Label>
           <Input value={f.titel} style={{ width: '100%' }} onInput={(e) => setF({ ...f, titel: e.target.value })} />
-          <Label>Korrespondent</Label>
-          <Vorschlag wert={f.korrespondent} werte={stamm.paperless.korrespondenten} onChange={(x) => setF({ ...f, korrespondent: x })} />
-          <Label>Dokumenttyp</Label>
-          <Vorschlag wert={f.dokumenttyp} werte={stamm.paperless.dokumenttypen} onChange={(x) => setF({ ...f, dokumenttyp: x })} />
-          <Label>Speicherpfad</Label>
-          <Vorschlag wert={f.speicherpfad} werte={stamm.paperless.speicherpfade} onChange={(x) => setF({ ...f, speicherpfad: x })} />
+          <Label for="ablage-korrespondent">Korrespondent</Label>
+          <Vorschlag id="ablage-korrespondent" wert={f.korrespondent} werte={stamm.paperless.korrespondenten} onChange={(x) => setF({ ...f, korrespondent: x })} />
+          <Label for="ablage-dokumenttyp">Dokumenttyp</Label>
+          <Vorschlag id="ablage-dokumenttyp" wert={f.dokumenttyp} werte={stamm.paperless.dokumenttypen} onChange={(x) => setF({ ...f, dokumenttyp: x })} />
+          <Label for="ablage-speicherpfad">Speicherpfad</Label>
+          <Vorschlag id="ablage-speicherpfad" wert={f.speicherpfad} werte={stamm.paperless.speicherpfade} onChange={(x) => setF({ ...f, speicherpfad: x })} />
           <Label>Tags (Komma)</Label>
           <Input value={f.tags} style={{ width: '100%' }} onInput={(e) => setF({ ...f, tags: e.target.value })} />
           <Label>Dokumentdatum</Label>
-          <Input value={f.datum} style={{ width: '10rem' }} placeholder="JJJJ-MM-TT" onInput={(e) => setF({ ...f, datum: e.target.value })} />
+          {datumFrei
+            ? <Input value={f.datum} style={{ width: '100%' }} placeholder="JJJJ-MM-TT" onInput={(e) => setF({ ...f, datum: e.target.value })} />
+            : <DatePicker value={f.datum} formatPattern="dd.MM.yyyy" valueFormat="yyyy-MM-dd" style={{ width: '100%', maxWidth: '12rem' }} onChange={(e) => setF({ ...f, datum: e.detail.value })} />}
         </>}
         <Label>E-Mail danach</Label>
         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', alignItems: 'center' }}>

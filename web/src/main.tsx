@@ -14,6 +14,7 @@ import { autofillSperren } from './autofill';
 import { erscheinungInitialisieren } from './theme';
 import { dichteInitialisieren } from './dichte';
 import { seitentitelAnpassen } from './geraet';
+import { auswahlHandyInitialisieren } from './auswahlHandy';
 import './styles.css';
 
 setLanguage('de');
@@ -22,6 +23,7 @@ setDefaultFontLoading(false);
 erscheinungInitialisieren();
 dichteInitialisieren();
 seitentitelAnpassen();
+auswahlHandyInitialisieren();
 neueFensterAbfangen();
 
 createRoot(document.getElementById('root')!).render(

@@ -1,6 +1,6 @@
 # Dialoge: Breiten am Rechner, Vollbild auf dem Handy
 
-**Stand:** 25.12.2026
+**Stand:** 02.01.2027
 
 ## Breiten am Rechner
 
@@ -32,6 +32,19 @@ wurden eng.
 - `stretch={klein()}` ist dafür nicht mehr nötig.
 - Kurze Rückfragen bleiben ein Fenster: Klasse `portal-dialog--klein` (setzt `ConfirmDialog` selbst).
 - Browser-Test: `e2e/tests/dialoge.spec.ts` (360 px Vollbild, 1440 px Fenster und Breite M).
+
+## Auswahllisten auf dem Handy
+
+UI5 öffnet ComboBox, MultiComboBox und Eingaben mit Vorschlägen am Handy als eigenes Vollbild mit Suchfeld. `web/src/auswahlHandy.ts`
+sorgt zentral dafür, dass es passt – in den Apps ist nichts zu tun:
+
+- **Schrift im Suchfeld 16 px** (auch in Datums-, Zeit- und Zahlenfeldern): Unter 16 px vergrößert das iPhone die Seite, Titel, linker Rand
+  und Knöpfe lagen außerhalb des Bilds.
+- **OK und Abbrechen über der Tastatur:** Das Vollbild richtet sich nach dem sichtbaren Ausschnitt (`visualViewport`).
+- **Abbrechen verwirft wirklich** (am Rechner Esc): UI5 setzt den alten Wert nur im Feld zurück und meldet das nicht. Apps mit `onInput`
+  sicherten deshalb das Getippte. Jetzt folgt ein `input` mit dem alten Wert.
+- Steht am Label `for` mit der Id des Felds, trägt die Liste den Feldnamen als Titel, sonst einen allgemeinen Text.
+- Browser-Test: `e2e/tests/auswahl-handy.spec.ts`. Die Vergrößerung selbst macht nur ein echtes iPhone, der Test prüft die Schriftgröße.
 
 ## Fotos und PDFs in der installierten App
 

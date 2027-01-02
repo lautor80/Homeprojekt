@@ -23,10 +23,10 @@ export function Wahl({ wert, optionen, onChange, style, disabled }: { wert: stri
   );
 }
 
-/** Freitext mit Vorschlägen aus Paperless */
-export function Vorschlag({ wert, werte, onChange, placeholder, disabled }: { wert: string; werte: string[]; onChange: (v: string) => void; placeholder?: string; disabled?: boolean }) {
+/** Freitext mit Vorschlägen aus Paperless. `id` passend zum `for` des Labels: Dann steht der Feldname am Handy über der Auswahlliste. */
+export function Vorschlag({ id, wert, werte, onChange, placeholder, disabled }: { id?: string; wert: string; werte: string[]; onChange: (v: string) => void; placeholder?: string; disabled?: boolean }) {
   return (
-    <ComboBox value={wert} placeholder={placeholder} disabled={disabled} style={{ width: '100%' }}
+    <ComboBox id={id} value={wert} placeholder={placeholder} disabled={disabled} showClearIcon noTypeahead style={{ width: '100%' }}
               onInput={(e) => onChange((e.target as unknown as { value: string }).value)}
               onSelectionChange={(e) => { const t = (e.detail.item as HTMLElement & { text?: string } | null)?.text; if (t) onChange(t); }}>
       {werte.map((w) => <ComboBoxItem key={w} text={w} />)}
@@ -231,12 +231,12 @@ export function RegelDialog({ id, start, stamm, onClose, onSaved }: {
           <div style={{ ...raster, marginTop: '0.5rem' }}>
             <Label>Titel</Label>
             <Input value={pl.titel ?? ''} style={{ width: '100%' }} onInput={(e) => setA({ paperless: { ...pl, titel: e.target.value } })} />
-            <Label>Korrespondent</Label>
-            <Vorschlag wert={pl.korrespondent ?? ''} werte={['{korrespondent}', '{mitglied}', ...stamm.paperless.korrespondenten]} onChange={(v) => setA({ paperless: { ...pl, korrespondent: v } })} />
-            <Label>Dokumenttyp</Label>
-            <Vorschlag wert={pl.dokumenttyp ?? ''} werte={stamm.paperless.dokumenttypen} onChange={(v) => setA({ paperless: { ...pl, dokumenttyp: v } })} />
-            <Label>Speicherpfad</Label>
-            <Vorschlag wert={pl.speicherpfad ?? ''} werte={stamm.paperless.speicherpfade} onChange={(v) => setA({ paperless: { ...pl, speicherpfad: v } })} />
+            <Label for="regel-korrespondent">Korrespondent</Label>
+            <Vorschlag id="regel-korrespondent" wert={pl.korrespondent ?? ''} werte={['{korrespondent}', '{mitglied}', ...stamm.paperless.korrespondenten]} onChange={(v) => setA({ paperless: { ...pl, korrespondent: v } })} />
+            <Label for="regel-dokumenttyp">Dokumenttyp</Label>
+            <Vorschlag id="regel-dokumenttyp" wert={pl.dokumenttyp ?? ''} werte={stamm.paperless.dokumenttypen} onChange={(v) => setA({ paperless: { ...pl, dokumenttyp: v } })} />
+            <Label for="regel-speicherpfad">Speicherpfad</Label>
+            <Vorschlag id="regel-speicherpfad" wert={pl.speicherpfad ?? ''} werte={stamm.paperless.speicherpfade} onChange={(v) => setA({ paperless: { ...pl, speicherpfad: v } })} />
             <Label>Tags (Komma)</Label>
             <Input value={pl.tags ?? ''} style={{ width: '100%' }} placeholder={stamm.paperless.tags.slice(0, 6).join(', ')} onInput={(e) => setA({ paperless: { ...pl, tags: e.target.value } })} />
             <Label>Dokumentdatum</Label>

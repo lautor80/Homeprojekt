@@ -4,7 +4,7 @@ teil: 4
 reihenfolge: 190
 apps: /tco/dokumenteneingang, /tco/upload
 fuer: Vorstand, Kassenwart
-stand: 2027-01-01
+stand: 2027-01-02
 ---
 Belege und Schreiben, die per E-Mail kommen, legt der **Dokumenteneingang** automatisch nach einem Regelwerk in Paperless ab; was keiner Regel entspricht, steht in der Prüfliste. Mit dem **Dokumenten-Upload** legst du Dateien von Hand ab, auch mehrere auf einmal.
 
@@ -130,6 +130,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Anhang von Hand ablegen
 - **So geht es:** beim Anhang **Ablegen …** → Regel oder **von Hand (Angaben unten)** → **Ablegen**.
+- **Gut zu wissen:** Korrespondent, Dokumenttyp und Speicherpfad wählst du aus der Liste oder tippst sie ein; das **×** leert das Feld. Auf dem Handy schließt **Abbrechen** die Liste, ohne etwas zu ändern. Das Dokumentdatum wählst du im Kalender.
 - **Wer darf:** wie oben.
 - **Danach:** Das Dokument liegt in Paperless mit den Angaben; der Vorgang ist erledigt, wenn alle Anhänge erledigt sind.
 
