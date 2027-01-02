@@ -2,7 +2,7 @@
  * Kennzahlen der Vereinsübersicht (Port der collect_*- und detail_*-Methoden aus Z2UI5_CL_TCO_REPORTING)
  * sowie der Beitragsstufenwechsel (bsw_*).
  */
-import type { Db } from '../verein.js';
+import { vereinLesen, type Db } from '../verein.js';
 import { clubListe, clubRohertrag } from '../clubhaus/logik.js';
 import { BusinessError } from '../../../../server/src/errors.js';
 import { addTage, dat, heute, runden, zahl } from '../format.js';
@@ -96,9 +96,15 @@ export async function collectClubhaus(db: Db, jahr: number): Promise<Kpi[]> {
   const sum = (f: 'ekbrutto' | 'vkbrutto' | 'reinigung' | 'provision' | 'forderung' | 'einzahlungen') => runden(monate.reduce((s, x) => s + x[f], 0));
   const s = { ekbrutto: sum('ekbrutto'), vkbrutto: sum('vkbrutto'), reinigung: sum('reinigung'), provision: sum('provision') };
   // Einzahlungen stehen in der Forderungsliste negativ (sie mindern die Forderung) – die Kachel zeigt den eingegangenen Betrag
-  const einz = runden(-sum('einzahlungen')), n = monate.filter((x) => x.forderung !== 0).length, roh = clubRohertrag(s);
+  const einz = runden(-sum('einzahlungen')), roh = clubRohertrag(s);
+  // Hauptwert ist der aktuelle Stand inkl. Vortrag (Torsten, 02.01.2027), Vorzeichen wie in der Liquidität: negativ = Guthaben der Wirtin
+  const richtung = offen < 0 ? `Guthaben ${(await vereinLesen(db)).ch_wirt}` : offen > 0 ? 'zugunsten des Vereins' : 'ausgeglichen';
+  const stand = jahr < Number(heute().slice(0, 4)) ? `Stand 31.12.${jahr}` : 'aktuell';
   return [
-    kpi({ key: 'CLUB_FORD', title: 'Forderungen', subtitle: `gestellt ${jahr}`, value: betrag(sum('forderung')), unit: 'EUR', state: 'None', details: `${n} ${n === 1 ? 'Monat' : 'Monate'} · dazu Vortrag ${jahr - 1}: ${clubOffen(vortrag)}`, icon: 'sales-document' }),
+    kpi({
+      key: 'CLUB_FORD', title: 'Forderungen', subtitle: `${stand} · ${richtung}`, value: betrag(offen), unit: 'EUR', state: 'None',
+      details: `gestellt ${jahr}: ${betrag(sum('forderung'))} · Vortrag ${jahr - 1}: ${betrag(vortrag)}`, icon: 'sales-document',
+    }),
     kpi({ key: 'CLUB_EINZ', title: 'Einzahlungen', subtitle: `in FI gebucht ${jahr}`, value: betrag(einz), unit: 'EUR', state: vorjahrFehlt ? 'Critical' : 'Positive', details: `${vorjahrFehlt ? 'Vortrag prüfen · ' : ''}offen: ${clubOffen(offen)}`, icon: 'payment-approval' }),
     kpi({
       key: 'CLUB_UMSATZ', title: 'Rohertrag', subtitle: 'VK abzgl. EK, Reinigung, Provision', value: betrag(roh), unit: 'EUR',
