@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 02.01.2027 | KW 53 | 71 | 16 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 02.01.2027 | KW 53 | 72 | 16 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 02.01.2027 · KW 53 · 71 Änderungen
+28.12.2026 – 02.01.2027 · KW 53 · 72 Änderungen
 
-Schwerpunkte: TC Oberthal 62 · Euroflex 6 · Vermietung 1 · Portalbasis 2
+Schwerpunkte: TC Oberthal 63 · Euroflex 6 · Vermietung 1 · Portalbasis 2
 
 ### TC Oberthal
 
@@ -75,6 +75,7 @@ Schwerpunkte: TC Oberthal 62 · Euroflex 6 · Vermietung 1 · Portalbasis 2
 - 02.01.2027 [#1132](https://github.com/lautor80/Homeprojekt/pull/1132) Club-Tour: Punkt per QR-Code bis 2 Stunden nach der Hallenstunde
 - 02.01.2027 [#1134](https://github.com/lautor80/Homeprojekt/pull/1134) Ferienstunde im Jugendtraining: 0 € für Trainingskinder, Rechnung mit Hinweis
 - 02.01.2027 [#1135](https://github.com/lautor80/Homeprojekt/pull/1135) Zählerstände: Versorgungsverträge wie in der Vermietung, Hochrechnung als Balken
+- 02.01.2027 [#1138](https://github.com/lautor80/Homeprojekt/pull/1138) Vereinsübersicht: Kachel Forderungen zeigt den aktuellen Stand (Guthaben der Wirtin)
 
 **Fehlerbehebung**
 
