@@ -323,8 +323,15 @@ export const QUELLEN: Quelle[] = [
     felder: [
       { spalte: 'datum', titel: 'Datum', art: 'datum' }, { spalte: 'time_start', titel: 'Von' }, { spalte: 'time_ende', titel: 'Bis' }, { spalte: 'platz', titel: 'Platz' },
       { spalte: 'status', titel: 'Status' }, { spalte: 'preis', titel: 'Preis', art: 'betrag' }, { spalte: 'quelle', titel: 'Quelle' },
-      { spalte: 'jugend_adrnr', titel: 'Kostenfreie Ferienstunde (Kind im Jugendtraining)' },
       { spalte: 'erstellt_um', titel: 'Gebucht am', art: 'zeitpunkt' }, { spalte: 'storno_portal', titel: 'Storniert am', art: 'zeitpunkt' },
+    ],
+  },
+  {
+    id: 'ferienstunden', gruppe: G.platz, titel: 'Kostenfreie Ferienstunden (Jugendtraining)', tabelle: 'tco.bookings', bezug: 'jugend_adrnr', art: 'adrnr', sortierung: 't.datum, t.time_start',
+    hinweis: 'Hallenstunden in ausgefallenen Trainingszeiten, die für das Kind ohne Stundenbeitrag gebucht wurden – auch wenn ein Elternteil gebucht hat.',
+    felder: [
+      { spalte: 'datum', titel: 'Datum', art: 'datum' }, { spalte: 'time_start', titel: 'Von' }, { spalte: 'time_ende', titel: 'Bis' }, { spalte: 'platz', titel: 'Platz' },
+      { spalte: 'status', titel: 'Status' }, { spalte: 'erstellt_um', titel: 'Gebucht am', art: 'zeitpunkt' }, { spalte: 'storno_portal', titel: 'Storniert am', art: 'zeitpunkt' },
     ],
   },
   {
