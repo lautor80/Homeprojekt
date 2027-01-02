@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 109
 apps: /tco/tour
 fuer: Mitglieder
-stand: 2027-01-01
+stand: 2027-01-02
 ---
 Auf der Club-Tour führst du eine eigene Spielerin oder einen eigenen Spieler durch die Saison. Jede Woche gibt es ein Turnier im K.-o.-System. Du steuerst die Spiele nicht selbst: Du legst vorher einen Matchplan fest, deine Figur tritt abends von selbst an. Du kannst live zuschauen oder das Spiel später ansehen. Für jede gewonnene Runde gibt es Punkte für die Rangliste des Vereins.
 
@@ -240,14 +240,14 @@ In der Halle hängt ein Aushang mit einem QR-Code. Damit bestätigst du, dass du
 
 - **So geht es:** Den Code mit der Kamera vom Handy scannen, im Portal anmelden, **Ich habe hier gespielt** antippen. Der Punkt ist sofort da.
 - **In der installierten App:** Reiter **Mein Spieler**, Karte **Echtes Tennis**, **QR-Code in der Halle scannen**. Dann den Aushang fotografieren.
-- **Wann es geht:** während die Halle gebucht ist oder Training läuft, von 15 Minuten vor Beginn bis 30 Minuten nach dem Ende.
+- **Wann es geht:** während die Halle gebucht ist oder Training läuft, von 15 Minuten vor Beginn bis 2 Stunden nach dem Ende. Nach einer späten Stunde geht das auch nach Mitternacht, der Punkt zählt für den Spieltag.
 - **Wer zählt:** jedes Mitglied mit eigenem Tour-Spieler und eigener Anmeldung. Bei einem Abo oder einer Einzelstunde können bis zu 8 Personen bestätigen. Bei Jugendtraining und Mannschaftstraining gibt es keine Grenze.
 - **Grenzen:** einmal am Tag. Dieselbe Stunde zählt nicht doppelt, auch wenn du sie selbst gebucht hast.
 
 | Meldung | Was tun |
 |---|---|
 | „Dieser QR-Code gilt nicht (mehr)“ | Der Vorstand hat einen neuen Code vergeben. Scanne den aktuellen Aushang in der Halle. |
-| „Du hast heute schon bestätigt“ | Morgen geht es wieder. |
+| „Du hast für diesen Tag schon bestätigt“ | Morgen geht es wieder. |
 | „Diese Stunde ist dir schon gutgeschrieben“ | Nichts. Der Punkt aus deiner Buchung ist schon da. |
 | „Du hast diese Woche schon alle 3 Punkte“ | Ab Montag zählt es wieder. |
 

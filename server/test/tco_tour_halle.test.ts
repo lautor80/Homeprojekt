@@ -109,18 +109,18 @@ test('Abo: Wer scannt, bekommt den Punkt – der Inhaber nicht von selbst; Zeitf
   assert.deepEqual((await lesen()).zeiten, [], 'mehr als 15 Minuten vorher');
   zeit = B('2027-01-04', 18, 5);
   const d = await lesen();
-  assert.deepEqual(d.zeiten, [{ id: `2027-01-04|${halle}|18:00|19:00`, platz: 'Halle', von: '18:00', bis: '19:00', art: 'Abo' }]);
+  assert.deepEqual(d.zeiten, [{ id: `2027-01-04|${halle}|18:00|19:00`, tag: '2027-01-04', platz: 'Halle', von: '18:00', bis: '19:00', art: 'Abo' }]);
   assert.ok(!JSON.stringify(d).includes('NACH0'));
-  zeit = B('2027-01-04', 19, 31);
-  assert.equal((await scan(d.zeiten[0].id)).status, 400, 'mehr als 30 Minuten danach');
+  zeit = B('2027-01-04', 21, 1);
+  assert.equal((await scan(d.zeiten[0].id)).status, 400, 'mehr als 2 Stunden danach');
   // ohne Scan zählt der Abo-Termin auch beim Inhaber nicht
   zeit = B('2027-01-04', 22);
   assert.equal((await echtesTennis(zeit, { alle: true })).gutschriften, 0);
-  zeit = B('2027-01-04', 19, 29);
+  zeit = B('2027-01-04', 20, 59);
   const vorher = await punkte(), r = await scan(d.zeiten[0].id);
   assert.deepEqual([r.status, r.body.woche, r.body.hoechstens], [200, 1, 3]);
   assert.equal(await punkte(), vorher + 1);
-  assert.match((await scan(d.zeiten[0].id)).body.message ?? JSON.stringify((await scan(d.zeiten[0].id)).body), /heute schon/);
+  assert.match((await scan(d.zeiten[0].id)).body.message ?? JSON.stringify((await scan(d.zeiten[0].id)).body), /diesen Tag schon/);
   assert.equal(await punkte(), vorher + 1);
   assert.equal((await lesen()).bestaetigt, true);
 });
@@ -175,6 +175,31 @@ test('bis zu 8 je Abo-Stunde; Jugendtraining und Mannschaft ohne Grenze; Sperre,
   await fest('SPERRE', '2027-01-14'); await fest('VERANSTALTUNG', '2027-01-15');
   await buchung('S1', '2027-01-16', '15:00', '20:00', '2', null);
   for (const t of ['2027-01-14', '2027-01-15', '2027-01-16']) assert.deepEqual(await hallenZeiten(sql as never, B(t, 17)), []);
+});
+
+test('späte Stunde: nach Mitternacht noch offen, zählt für den Spieltag und dessen Woche', async () => {
+  await buchung('N1', '2027-01-24', '22:00', '23:00', '3', null); // Sonntag
+  await buchung('N2', '2027-01-25', '18:00', '19:00', '3', null); // Montag
+  const spaet = `2027-01-24|${halle}|22:00|23:00`;
+  zeit = B('2027-01-25', 1, 1);
+  assert.deepEqual((await lesen()).zeiten, []);
+  zeit = B('2027-01-25', 0, 30);
+  const d = await lesen();
+  assert.deepEqual(d.zeiten.map((z: { id: string; tag: string }) => [z.id, z.tag]), [[spaet, '2027-01-24']]);
+  assert.equal((await scan(spaet)).status, 200);
+  assert.equal((await sql`select tag::text as tag from tco.tour_echt where quelle = ${spaet}`)[0].tag, '2027-01-24');
+  assert.equal((await lesen()).bestaetigt, true);
+  assert.equal((await scan(spaet)).status, 400, 'einmal je Spieltag');
+  // am Montagabend zählt der neue Tag in der neuen Woche
+  zeit = B('2027-01-25', 18, 30);
+  const m = await lesen();
+  assert.deepEqual([m.zeiten.length, m.bestaetigt, m.woche], [1, false, 0]);
+  const r = await scan(`2027-01-25|${halle}|18:00|19:00`);
+  assert.deepEqual([r.status, r.body.woche], [200, 1]);
+  // Ende um Mitternacht
+  await buchung('N3', '2027-01-26', '23:00', '00:00', '3', null);
+  zeit = B('2027-01-27', 1, 59);
+  assert.equal((await lesen()).zeiten.length, 1);
 });
 
 test('Überschneidung', () => {

@@ -231,7 +231,7 @@ Abo-Inhaber gilt nicht von selbst als Teilnehmer.
 
 | Thema | Regel |
 |---|---|
-| Zeitfenster | 15 Minuten vor Beginn bis 30 Minuten nach dem Ende einer belegten Hallenzeit (`HALLE_VOR`, `HALLE_NACH`) |
+| Zeitfenster | 15 Minuten vor Beginn bis 2 Stunden nach dem Ende einer belegten Hallenzeit (`HALLE_VOR`, `HALLE_NACH`), auch über Mitternacht. Tag und Woche der Gutschrift richten sich nach dem Spieltag |
 | Was zählt | Abo, Einzelstunde, Mannschaft und festes Training (`TRAINING`, `SCHNUPPER`); nicht Sperrzeiten, Veranstaltungen und Reservierungen |
 | Personen | je Abo- oder Einzelstunde bis zu 8 (`HALLE_MAX`); Training und Mannschaft ohne Grenze, weil ein Block mehrere Gruppen umfassen kann |
 | Je Mitglied | einmal am Tag, im Deckel von 3 je Woche, nie doppelt für dieselbe Zeit: `scanBestaetigen` prüft gegen Buchung und Trainerstunde, `buchen` in `echt.ts` gegen `halle` |
@@ -453,7 +453,7 @@ Präfix `/api/m/tco/tour`, Recht `tco.tour:edit` (Pflege: `tco.tour:pflege`). Fa
 | `POST /tour/forderung/:id/annehmen` `{ plan }` | annehmen: setzt das Spiel an. Antwort `{ ok, spiel, termin }` |
 | `POST /tour/forderung/:id/ablehnen` | ablehnen (nur der Geforderte, nur solange offen) |
 | `DELETE /tour/forderung/:id` | zurückziehen (nur der Fordernde, nur solange offen) |
-| `GET /tour/halle?c=` | nach dem Scannen: `{ spieler, zeiten: { id, platz, von, bis, art }[], tag, woche, hoechstens, bestaetigt }`; 404 bei ungültigem Code |
+| `GET /tour/halle?c=` | nach dem Scannen: `{ spieler, zeiten: { id, platz, von, bis, art, tag }[], woche, hoechstens, bestaetigt }`; 404 bei ungültigem Code |
 | `POST /tour/halle` `{ code, zeit }` | bestätigen. Antwort `{ woche, hoechstens }`; 400 bei jeder verletzten Grenze |
 | `POST /tour/halle/foto` | Foto des Aushangs (höchstens 8 MB), liefert den Code |
 | `GET /tour/pflege/halle/pdf` | Pflege: Aushang als PDF (A4) mit dem gültigen Code; 400 ohne Code |

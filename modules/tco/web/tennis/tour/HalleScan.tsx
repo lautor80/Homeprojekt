@@ -41,15 +41,15 @@ export function HalleScan() {
           <Button design="Emphasized" style={grossKnopf} onClick={() => zu('/tco/tour')}>Tour-Spieler anlegen</Button>
         </>}
         {fertig && <MessageStrip design="Positive" hideCloseButton>Punkt gutgeschrieben! {d?.spieler} bekommt 1 Trainingspunkt.</MessageStrip>}
-        {d?.spieler && !fertig && d.bestaetigt && <MessageStrip design="Positive" hideCloseButton>Du hast heute schon bestätigt. Der QR-Code zählt einmal am Tag.</MessageStrip>}
+        {d?.spieler && !fertig && d.bestaetigt && <MessageStrip design="Positive" hideCloseButton>Du hast für diesen Tag schon bestätigt. Der QR-Code zählt einmal am Tag.</MessageStrip>}
         {d?.spieler && !fertig && !d.bestaetigt && voll && <MessageStrip design="Information" hideCloseButton>Du hast diese Woche schon alle {d.hoechstens} Punkte aus echtem Tennis. Ab Montag zählt es wieder.</MessageStrip>}
-        {offen && !d.zeiten.length && <MessageStrip design="Critical" hideCloseButton>Gerade ist in der Halle keine Stunde gebucht und kein Training. Bestätigen kannst du von 15 Minuten vor Beginn bis 30 Minuten nach dem Ende.</MessageStrip>}
+        {offen && !d.zeiten.length && <MessageStrip design="Critical" hideCloseButton>Gerade gibt es keine Hallenstunde zum Bestätigen. Das geht von 15 Minuten vor Beginn bis 2 Stunden nach dem Ende einer gebuchten Stunde oder eines Trainings.</MessageStrip>}
         {offen && d.zeiten.length > 1 && <Text>Wähle die Zeit, in der du gespielt hast:</Text>}
         {offen && d.zeiten.map((z) => (
           <Section key={z.id} title={`${z.platz} · ${z.art}`}>
             <div style={{ display: 'grid', gap: '0.75rem' }}>
               <Title level="H2">{z.von} – {z.bis} Uhr</Title>
-              <Text>{tagText(d.tag)}</Text>
+              <Text>{tagText(z.tag)}</Text>
               <Button design="Emphasized" disabled={laeuft} style={grossKnopf} accessibleName={`Ich habe hier gespielt: ${z.von} bis ${z.bis} Uhr`} onClick={() => bestaetigen(z.id)}>Ich habe hier gespielt</Button>
             </div>
           </Section>
