@@ -327,6 +327,14 @@ export const QUELLEN: Quelle[] = [
     ],
   },
   {
+    id: 'ferienstunden', gruppe: G.platz, titel: 'Kostenfreie Ferienstunden (Jugendtraining)', tabelle: 'tco.bookings', bezug: 'jugend_adrnr', art: 'adrnr', sortierung: 't.datum, t.time_start',
+    hinweis: 'Hallenstunden in ausgefallenen Trainingszeiten, die für das Kind ohne Stundenbeitrag gebucht wurden – auch wenn ein Elternteil gebucht hat.',
+    felder: [
+      { spalte: 'datum', titel: 'Datum', art: 'datum' }, { spalte: 'time_start', titel: 'Von' }, { spalte: 'time_ende', titel: 'Bis' }, { spalte: 'platz', titel: 'Platz' },
+      { spalte: 'status', titel: 'Status' }, { spalte: 'erstellt_um', titel: 'Gebucht am', art: 'zeitpunkt' }, { spalte: 'storno_portal', titel: 'Storniert am', art: 'zeitpunkt' },
+    ],
+  },
+  {
     id: 'abo_wunsch', gruppe: G.platz, titel: 'Abo-Wünsche (Halle)', tabelle: 'tco.abo_wunsch', bezug: 'adrnr', art: 'adrnr', sortierung: 't.id',
     felder: [
       { spalte: 'art', titel: 'Art' }, { spalte: 'name', titel: 'Name' }, { spalte: 'wochentag', titel: 'Wochentag', art: 'zahl' }, { spalte: 'von', titel: 'Von', art: 'minuten' },

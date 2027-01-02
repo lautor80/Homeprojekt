@@ -135,9 +135,9 @@ interface Abo {
 }
 interface AboTermin { datum: string; von: string; bis: string; storniert: boolean; stornierbar: boolean; stornierbar_bis: string | null; abgerechnet: boolean }
 interface Meine { ich: { name: string }; einzel: Einzel[]; abos: Abo[] }
-interface Rechnung { rgnr: string; jahr: number; betrag: number; datum: string | null; bezahlt: string | null; status: string; dokument: boolean; aktuell: boolean; entwurf: boolean; online_offen?: number | null; gemahnt?: boolean; baum?: { titel: string; summe: number; positionen: { text: string; menge: string; betrag: number; storno: boolean }[] }[] }
+interface Rechnung { rgnr: string; jahr: number; betrag: number; datum: string | null; bezahlt: string | null; status: string; dokument: boolean; aktuell: boolean; entwurf: boolean; online_offen?: number | null; gemahnt?: boolean; baum?: { titel: string; summe: number; positionen: { text: string; menge: string; betrag: number; storno: boolean; hinweis?: string }[] }[] }
 /** Antwort von /platz/pruefen: Vorkasse als Pflicht oder – ohne Pflicht – die Wahl „gleich online bezahlen“ */
-interface Pruefung { fehler: string | null; preis: Preis; vorkasse?: { minuten: number; mahnung?: MahnHinweis | null } | null; vorkasse_wahl?: { minuten: number } | null }
+interface Pruefung { fehler: string | null; preis: Preis; hinweis?: string | null; vorkasse?: { minuten: number; mahnung?: MahnHinweis | null } | null; vorkasse_wahl?: { minuten: number } | null }
 interface Entwurf { bid?: string; platz_id: number; datum: string; von: string; dauer: number; text: string; vorkasse?: Vorkasse | null }
 
 export const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -232,7 +232,7 @@ export function PlatzBuchen() {
             <summary><b>{g.titel}</b><span className="portal-muted"> · {g.positionen.length === 1 ? '1 Position' : `${g.positionen.length} Positionen`}</span><span className="portal-pb__rgbetrag">{eur(g.summe)}</span></summary>
             {g.positionen.map((p, n) => (
               <div key={n} className={`portal-pb__rgpos${p.storno ? ' portal-pb__rgpos--storno' : ''}`}>
-                <span className="portal-pb__rgtext">{p.text}</span>
+                <span className="portal-pb__rgtext">{p.text}{p.hinweis && <span className="portal-muted portal-small" style={{ display: 'block' }}>{p.hinweis}</span>}</span>
                 <span className="portal-muted portal-small">{p.menge}</span>
                 <span className="portal-pb__rgbetrag">{eur(p.betrag)}</span>
               </div>
@@ -1082,6 +1082,7 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
                 </ObjectStatus>
                 <div className="portal-pb__preis-wert">{preisText(pruefung.preis)}</div>
                 <div className="portal-muted portal-small">{pruefung.preis.kostenfrei ? 'Freiplatz ohne Gebühr' : pruefung.preis.fehler ? 'Preis ermittelt die App „Rechnungen verwalten“' : pruefung.preis.text}</div>
+                {pruefung.hinweis && <div className="portal-small">{pruefung.hinweis}</div>}
                 <PreisAufschluesselung preis={pruefung.preis} />
               </div>
             </>
@@ -1095,7 +1096,9 @@ function BuchungDialog({ entwurf, verwalten, onClose, onFertig }: { entwurf: Ent
         )}
         {p?.abrechnen && !sofort && !vkStatus && (
           <Text className="portal-muted portal-small">
-            Die Bezahlung erfolgt per Rechnung: Gebuchte Stunden werden gesammelt abgerechnet, die Rechnung erhältst du per E-Mail.
+            {ich && pruefung?.preis.betrag === 0
+              ? 'Du bekommst dafür eine Rechnung über 0 € per E-Mail, zu zahlen ist nichts.'
+              : 'Die Bezahlung erfolgt per Rechnung: Gebuchte Stunden werden gesammelt abgerechnet, die Rechnung erhältst du per E-Mail.'}
           </Text>
         )}
       </div>
