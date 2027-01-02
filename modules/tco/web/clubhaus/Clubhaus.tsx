@@ -54,15 +54,27 @@ function EinnahmenUndOffenePosten({ jahr, forderungen }: { jahr: number; forderu
   );
 }
 
-/** Reiter „Auswertung“ der neuen Ansicht: Einnahmen und offene Posten des Jahres und der Getränkeabsatz – dieselben Bausteine wie bisher */
+/** Reiter „Auswertung“ der neuen Ansicht: Einnahmen und offene Posten des gewählten Jahres und der Getränkeabsatz – dieselben Bausteine wie bisher */
 function Auswertung() {
   const [d, setD] = useState<Init | null>(null);
-  const jahr = new Date().getFullYear();
-  useEffect(() => { api.get<Init>(`${CH}/init?jahr=${jahr}`).then(setD).catch(() => setD(null)); }, [jahr]);
+  const [error, setError] = useState<string | null>(null);
+  const [jahr, setJahr] = useState(new Date().getFullYear());
+  useEffect(() => {
+    let weg = false;
+    api.get<Init>(`${CH}/init?jahr=${jahr}`).then((r) => { if (!weg) { setD(r); setError(null); } }).catch((e) => { if (!weg) setError((e as Error).message); });
+    return () => { weg = true; };
+  }, [jahr]);
   return (
     <>
       <Panel headerText={`Einnahmen und offene Posten ${jahr} (Stand der abgelegten Forderungsliste)`}>
-        {d && <EinnahmenUndOffenePosten jahr={jahr} forderungen={d.forderungen} />}
+        <FlexBox alignItems="Center" style={{ gap: '0.5rem', marginBottom: '0.5rem' }}>
+          <Label for="clubhaus-auswertung-jahr" showColon>Jahr</Label>
+          <Select id="clubhaus-auswertung-jahr" accessibleName="Jahr der Forderungsliste" style={{ width: '7rem' }} onChange={(e) => setJahr(Number((e.detail.selectedOption as HTMLElement).dataset.j))}>
+            {(d?.jahre ?? [jahr]).map((j) => <Option key={j} data-j={j} selected={j === jahr}>{j}</Option>)}
+          </Select>
+        </FlexBox>
+        {error && <MessageStrip design="Negative" hideCloseButton>{error}</MessageStrip>}
+        {d?.jahr === jahr && <EinnahmenUndOffenePosten jahr={jahr} forderungen={d.forderungen} />}
       </Panel>
       <Panel headerText="Getränkeabsatz" style={{ marginTop: '0.75rem' }}><Absatz /></Panel>
     </>

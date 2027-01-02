@@ -3,7 +3,7 @@
 Torsten, 24.12.2026: „also umsetzen“ – das Konzept [clubhaus-neue-ansicht-konzept.md](clubhaus-neue-ansicht-konzept.md) als umschaltbare Ansicht neben der bisherigen Clubhausabrechnung, ergänzend, nicht ersetzend.
 
 - **Umschalter:** Knopf im Kopf (`ClubhausAnsichtKnopf`), persönliche Einstellung `clubhaus.ansicht` (`bisher` | `neu`, Vorgabe `bisher`). `Clubhaus` wählt zwischen `ClubhausBisher` (unverändert bis auf den Knopf) und `ClubhausNeu` (`modules/tco/web/clubhaus/neu/`).
-- **Reiter** (über die Adresse `?reiter=`): **Monat** (`Monat.tsx`), **Geldeingang** (`Geldeingang.tsx`), **Einkauf** (`Einkauf.tsx`), **Verzehr der Mitglieder** (das Verzehrbuch eingebettet, nur mit `tco.verzehr:display`), **Auswertung** (Einnahmen und offene Posten, Getränkeabsatz – die bisherigen Bausteine). Typen und Regeln ohne Oberfläche in `neu/typen.ts`.
+- **Reiter** (über die Adresse `?reiter=`): **Monat** (`Monat.tsx`), **Geldeingang** (`Geldeingang.tsx`), **Einkauf** (`Einkauf.tsx`), **Verzehr der Mitglieder** (das Verzehrbuch eingebettet, nur mit `tco.verzehr:display`), **Auswertung** (Einnahmen und offene Posten mit eigener Jahresauswahl, Getränkeabsatz – die bisherigen Bausteine). Typen und Regeln ohne Oberfläche in `neu/typen.ts`.
 - **Aufgabenleiste:** Kartenzahlungen zu klären (letzte 60 Tage), Getränkerechnungen zu prüfen, Kassenabgaben zu bestätigen.
 
 ## Rechenregel
