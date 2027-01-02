@@ -247,9 +247,11 @@ function Verbrauchsdiagramm({ jahr, ablesungen, einspeisung, werte }: { jahr: nu
 /**
  * Ablesungen eines Zählers je Jahr getrennt und zusammenklappbar (20.12.2026), neuestes Jahr oben, alle zunächst zu (26.12.2026).
  * Der Verbrauch je Zeile zählt seit der Vorablesung – auch über den Jahreswechsel; die Jahressumme ist die Summe dieser Zeilen.
+ * Ø je Tag (02.01.2027, Torsten) = dieser Verbrauch durch die Tage seit der Vorablesung; leer bei der ersten Ablesung und am selben Tag.
  */
 function AblesungenJeJahr({ z, onAendern, onLoeschen }: { z: Zaehler; onAendern: ((a: Ablesung) => void) | null; onLoeschen: ((a: Ablesung) => void) | null }) {
-  const zeilen = [...z.ablesungen].reverse().map((a, i, l) => ({ ...a, verbrauch: l[i + 1] ? a.stand - l[i + 1].stand : null }));
+  const zeilen = [...z.ablesungen].reverse().map((a, i, l) => ({ ...a, verbrauch: l[i + 1] ? a.stand - l[i + 1].stand : null,
+    tage: l[i + 1] ? Math.round((Date.parse(a.datum) - Date.parse(l[i + 1].datum)) / 86_400_000) : 0 }));
   if (!zeilen.length) return <Empty>Noch keine Ablesung</Empty>;
   const faktor = z.brennwert && z.zustandszahl ? z.brennwert * z.zustandszahl : null;
   const jahre = [...new Set(zeilen.map((a) => a.datum.slice(0, 4)))];
@@ -263,10 +265,11 @@ function AblesungenJeJahr({ z, onAendern, onLoeschen }: { z: Zaehler; onAendern:
         return (
           <Section key={j} plain einklappbar title={j} count={imJahr.length}
             status={<span className="portal-muted" style={{ fontSize: '0.85rem' }}>Verbrauch {stand(summe)} {z.masseinheit}{faktor ? ` ≈ ${stand(Math.round(summe * faktor))} kWh` : ''} · {dat(vor.datum)} – {dat(imJahr[0].datum)}</span>}>
-            <Tabelle<Ablesung & { verbrauch: number | null }> schluessel={(a) => a.id} zeilen={imJahr} spalten={[
+            <Tabelle<Ablesung & { verbrauch: number | null; tage: number }> schluessel={(a) => a.id} zeilen={imJahr} spalten={[
               { titel: 'Datum', wert: (a) => dat(a.datum) },
               { titel: `Stand (${z.masseinheit})`, rechts: true, wert: (a) => stand(a.stand) },
               { titel: 'Verbrauch seit Vorablesung', rechts: true, wert: (a) => (a.verbrauch === null ? '' : stand(a.verbrauch)) },
+              { titel: `Ø je Tag (${z.masseinheit})`, rechts: true, wert: (a) => (a.verbrauch === null || a.tage <= 0 ? '' : (a.verbrauch / a.tage).toLocaleString('de-DE', { minimumFractionDigits: 2, maximumFractionDigits: 2 })) },
               { titel: 'Notiz', wert: (a) => <>{a.art === 'SCHAETZUNG' && <ObjectStatus state="Critical">Schätzung</ObjectStatus>}{a.art === 'SCHAETZUNG' && a.notiz ? ' ' : ''}{a.notiz ?? ''}</> },
               { titel: 'Erfasst von', wert: (a) => a.erfasstVon ?? '' },
               { titel: 'Foto', fest: true, wert: (a) => (a.hatFoto ? <Button design="Transparent" icon="camera" tooltip="Foto vom Zählwerk ansehen" onClick={() => dateiAnsehen(ADRESSEN.foto(a.id), `Zählerfoto vom ${dat(a.datum)}`)} /> : '') },
