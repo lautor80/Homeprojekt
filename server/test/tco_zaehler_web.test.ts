@@ -46,7 +46,9 @@ test('Zählerstände: Kachel neben Schadensmeldungen mit Kennzahl überfällige 
 });
 
 test('Zählerstände: Diagramme als SVG mit den geordneten Theme-Farben, Tooltip und viewBox', () => {
-  const d = lesen(`${W}/Diagramme.tsx`);
+  // gemeinsam mit der Vermietung; die App legt nur „Zur Folie“ darum
+  const d = lesen('web/src/components/zaehler/Diagramme.tsx');
+  assert.match(lesen(`${W}/Diagramme.tsx`), /FolienEcke/);
   // Farben und Achse liegen im Kern (gemeinsam mit Claude-Verbrauch)
   assert.match(d, /import \{[^}]*\bFARBE\b[^}]*\} from '@core\/components\/diagramm'/, 'Farben aus dem gemeinsamen Kernhelfer');
   assert.match(lesen('web/src/components/diagramm.ts'), /var\(--sapChart_OrderedColor_\$\{i\}/, 'Farben aus --sapChart_OrderedColor_1…11');

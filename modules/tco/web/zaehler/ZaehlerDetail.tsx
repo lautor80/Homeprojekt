@@ -19,11 +19,12 @@ import {
   ART_KURZ, FOTO_URL, MEDIUM_ICON, MONATE, Z, dieserMonat, faelligkeit, mediumText, mitEinheit, monatPlus, periodeText,
   prozent, standText, vEinheit, zahl,
 } from './format';
-import { KategorieLinien, SaeulenDiagramm, StandVerlauf } from './Diagramme';
+import { Jahresvergleich } from '@core/components/zaehler/Auswertung';
+import { folienHuelle, SaeulenDiagramm, StandVerlauf } from './Diagramme';
 import { QrDialog } from './QrCode';
 import { StandErfassenDialog } from './StandErfassen';
 import { ZaehlerStammDialog } from './Zaehlerstaende';
-import type { Auswertung, Jahresvergleich, Kennzahlen, ZaehlerDetail as Detail, ZaehlerZeile, Zaehlerstand } from './typen';
+import type { Auswertung, Kennzahlen, ZaehlerDetail as Detail, ZaehlerZeile, Zaehlerstand } from './typen';
 import './zaehler.css';
 
 /**
@@ -39,7 +40,6 @@ export function ZaehlerDetail() {
   const darfErfassen = can('tco.zaehler:edit');
   const bis = dieserMonat(), von = monatPlus(bis, -23);
   const { data: d, error, reload } = useLoad(() => api.get<Detail>(`${Z}/${zid}`), [zid]);
-  const jv = useLoad(() => api.get<Jahresvergleich>(`${Z}/${zid}/jahresvergleich`), [zid]);
   const mv = useLoad(() => api.get<Auswertung>(`${Z}/auswertung?ids=${zid}&von=${von}&bis=${bis}&raster=monat`), [zid, von, bis]);
   const vertragLesen = can('tco.versorgung:display');
   const vt = useLoad(() => (vertragLesen ? api.get<VertragKurz>(`${TCO}/versorgung?zaehler=${zid}`) : Promise.resolve(null)), [zid]);
@@ -49,7 +49,9 @@ export function ZaehlerDetail() {
   const [stamm, setStamm] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
 
-  const allesNeu = () => { reload(); jv.reload(); mv.reload(); vt.reload(); };
+  // der Jahresvergleich lädt selbst; ein neuer Schlüssel lädt ihn nach einer Änderung neu
+  const [version, setVersion] = useState(0);
+  const allesNeu = () => { reload(); setVersion((n) => n + 1); mv.reload(); vt.reload(); };
   async function standLoeschen(reason: string) {
     const s = loeschen!;
     setLoeschen(null);
@@ -137,18 +139,7 @@ export function ZaehlerDetail() {
       </Section>
 
       <Section title="Jahresvergleich">
-        {jv.error ? <MessageStrip design="Negative" hideCloseButton>{jv.error}</MessageStrip> : !jv.data ? <BusyIndicator active /> : !jv.data.jahre.length ? (
-          <Empty>Noch keine Daten für einen Jahresvergleich.</Empty>
-        ) : (
-          <>
-            <KategorieLinien titel={`Monatsverbrauch je Jahr in ${ve}`} kategorien={MONATE} fmt={(v) => mitEinheit(v, ve)}
-                             zurFolie={{ titel: `Monatsverbrauch ${z.bezeichnung} je Jahr in ${ve}`, quelle: 'Zählerstände' }}
-                             reihen={jv.data.jahre.map((j) => ({ name: String(j.jahr), werte: j.monate, farbe: (j.jahr % 5) + 1 }))} />
-            <Text className="portal-muted portal-small">
-              {jv.data.jahre.map((j) => `${j.jahr}: ${mitEinheit(j.summe, ve)}`).join(' · ')}
-            </Text>
-          </>
-        )}
+        <Jahresvergleich key={version} adresse={`${Z}/${zid}/jahresvergleich`} einheit={ve} huelle={folienHuelle({ titel: `Monatsverbrauch ${z.bezeichnung} je Jahr in ${ve}`, quelle: 'Zählerstände' })} />
       </Section>
 
       <Section title="Ablesungen" count={d.staende.length} flush>

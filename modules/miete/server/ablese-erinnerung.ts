@@ -2,13 +2,15 @@ import type { JobDef } from '../../../server/src/job-typen.js';
 import type { PushArt } from '../../../server/src/lib/push.js';
 import { benutzerMitRecht, pushAnBenutzer } from '../../../server/src/lib/push.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
+import { faelligkeit } from '../../../server/src/zaehlerstand.js';
 import { haeuserLesen, zaehlerLesen } from './daten.js';
 import { MEINE, bereichFuerBenutzer, sichtZeiten, zaehlerSichtbar } from './zugriff.js';
 
 /**
  * Monatliche Erinnerung an die Zählerstände (20.12.2026, Torsten): am 1. jedes Monats eine Push-Nachricht an jeden, der
  * Zählerstände erfassen darf (miete.zaehler:edit) – mit seinen Zählern, also nur seine Häuser bzw. Wohnungen
- * (miete.zugriff) – sofern für einen seiner aktiven Zähler seit dem 25. des Vormonats kein Stand erfasst ist.
+ * (miete.zugriff) – sofern für einen seiner aktiven Zähler seit dem 25. des Vormonats kein Stand erfasst ist. Zähler mit
+ * Ableseintervall (02.01.2027) erst, wenn sie fällig sind: Ein jährlich abgelesener Zähler meldet sich nicht jeden Monat.
  */
 export const ABLESUNG_ART = 'miete:ABLESUNG';
 const RECHT = 'miete.zaehler:edit';
@@ -31,7 +33,7 @@ export async function erinnerungen(heute = tagHeute()): Promise<Erinnerung[]> {
   const ab = stichtag(heute);
   const haeuser = await haeuserLesen();
   const offen = (await Promise.all(haeuser.map(async (h) => (await zaehlerLesen(h.id))
-    .filter((z) => z.aktiv && !z.ablesungen.some((a) => a.datum >= ab))
+    .filter((z) => z.aktiv && !z.ablesungen.some((a) => a.datum >= ab) && (faelligkeit(z.ablesungen.at(-1)?.datum, z, heute).faelligAm ?? heute) <= heute)
     .map((z) => ({ haus_id: h.id, einheit_id: z.einheit_id, bezeichnung: z.bezeichnung }))))).flat();
   if (!offen.length) return [];
   const out: Erinnerung[] = [];
@@ -53,7 +55,7 @@ export const ABLESUNG_JOBS: JobDef[] = [{
   id: 'miete.ablesung.erinnerung',
   text: 'Zählerstände: Erinnerung am Monatsersten',
   beschreibung: 'Am 1. jedes Monats eine Push-Nachricht an alle, die Zählerstände erfassen dürfen – je Benutzer nur für die Zähler seiner '
-    + 'Häuser bzw. Wohnungen und nur, wenn seit dem 25. des Vormonats kein Stand erfasst ist. Läuft täglich, sendet aber nur am 1.; '
+    + 'Häuser bzw. Wohnungen und nur, wenn seit dem 25. des Vormonats kein Stand erfasst ist, bei Zählern mit Ableseintervall erst zur Fälligkeit. Läuft täglich, sendet aber nur am 1.; '
     + '„Jetzt ausführen“ sendet sofort.',
   bereich: 'Vermietung → Zähler',
   standardPlan: { art: 'taeglich', uhrzeit: '08:47', wochentage: [] },

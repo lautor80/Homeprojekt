@@ -23,7 +23,10 @@ import {
   ART_KURZ, FOTO_URL, MEDIUM_ICON, Z, dieserMonat, faelligkeit, mediumText, mitEinheit, monatPlus, periodeText, prozent, standText, vEinheit,
   zahl, zahlEingabe, zahlLesen,
 } from './format';
-import { SaeulenDiagramm, Sparkline } from './Diagramme';
+import { ZaehlerAuswertung } from '@core/components/zaehler/Auswertung';
+import { FotoSammlung, type SammelAdressen } from '@core/components/zaehler/FotoSammlung';
+import type { SammelZaehler } from '@core/components/zaehler/sammelRegeln';
+import { folienHuelle, Sparkline } from './Diagramme';
 import { NummerFeld } from '@core/components/zaehler/StandErfassung';
 import { ADRESSEN, StandErfassenDialog } from './StandErfassen';
 import { QrDialog } from './QrCode';
@@ -48,8 +51,10 @@ interface Ansicht extends Record<string, unknown> {
   raster: Raster; wert: 'verbrauch' | 'kosten';
 }
 const LEER: Ansicht = { tab: 'uebersicht', medium: '', standort: '', nurUeberfaellig: false, inaktive: false, darstellung: 'karten', raster: 'monat', wert: 'verbrauch' };
-/** Farbe folgt dem Zähler (Position in der Gesamtliste), nicht dem Rang in der Auswahl */
-const farbeVon = (alle: { id: number }[], id: number) => (Math.max(0, alle.findIndex((z) => z.id === id)) % 11) + 1;
+/** Mehrere Zählerfotos auf einmal: dieselbe Sammlung wie in der Vermietung (web/src/components/zaehler/FotoSammlung.tsx) */
+const FOTO_ADRESSEN: SammelAdressen = { erkennen: ADRESSEN.erkennen!, pruefen: (z) => ADRESSEN.pruefen(z.id), anlegen: (z) => ADRESSEN.anlegen(z.id) };
+const FOTO_ADRESSEN_ADMIN: SammelAdressen = { ...FOTO_ADRESSEN, nummer: (z) => `${Z}/${z.id}/nummer` };
+const fotoZiele = () => api.get<SammelZaehler[]>(`${Z}/foto-ziele`);
 
 export function Zaehlerstaende() {
   const can = useCan();
@@ -107,10 +112,15 @@ export function Zaehlerstaende() {
       {!zeilen ? (!error && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />) : (
         <TabContainer contentBackgroundDesign="Transparent" onTabSelect={(e) => setA({ tab: (e.detail.tab as HTMLElement).dataset.key as Reiter })}>
           <Tab data-key="uebersicht" text="Übersicht" selected={tab === 'uebersicht'}>
+            {tab === 'uebersicht' && edit && aktive.length > 0 && <FotoSammlung app="tco" laden={fotoZiele} adressen={admin ? FOTO_ADRESSEN_ADMIN : FOTO_ADRESSEN} onGesichert={laden} />}
             {tab === 'uebersicht' && <Uebersicht zeilen={zeilen} a={a} setA={setA} onOeffnen={(id) => navigate(`/tco/zaehler/${id}`)} />}
           </Tab>
           <Tab data-key="auswertung" text="Auswertung" selected={tab === 'auswertung'}>
-            {tab === 'auswertung' && <AuswertungTab zeilen={zeilen} a={a} setA={setA} onError={setError} />}
+            {tab === 'auswertung' && <ZaehlerAuswertung adresse={`${Z}/auswertung`} ansicht={a} setAnsicht={setA} onError={setError}
+              zaehler={[...zeilen].sort((x, y) => x.nummer.localeCompare(y.nummer)).map((z) => ({ id: z.id, text: `${z.nummer} ${z.bezeichnung}`, aktiv: z.aktiv }))}
+              hinweisKosten="Für Zähler ohne Vertrag und ohne Preise (Stammdaten: Arbeits- bzw. Grundpreis) sind keine Kosten berechnet."
+              csv={(ids, von, bis) => download(`${Z}/export.csv?ids=${ids.join(',')}&von=${von}&bis=${bis}`, `zaehlerstaende-${von}-${bis}.csv`)}
+              huelle={(titel) => folienHuelle({ titel, quelle: 'Zählerstände' })} />}
           </Tab>
           {vertraege && (
             <Tab data-key="vertraege" text="Verträge" selected={tab === 'vertraege'}>
@@ -247,121 +257,6 @@ function ZaehlerKarte({ z, onClick }: { z: ZaehlerZeile; onClick: () => void }) 
         {k.zielUeberschritten && <ObjectStatus state="Critical" showDefaultIcon>Jahresziel überschritten</ObjectStatus>}
       </div>
     </button>
-  );
-}
-
-// ---------------------------------------------------------------- Auswertung: Zähler × Zeitraum, Säulen je Zähler, Tabelle mit Summen
-function AuswertungTab({ zeilen, a, setA, onError }: { zeilen: ZaehlerZeile[]; a: Ansicht; setA: (x: Partial<Ansicht>) => void; onError: (e: string) => void }) {
-  const [ids, setIds] = useState<number[]>(() => zeilen.filter((z) => z.aktiv).map((z) => z.id));
-  const [bis, setBis] = useState(dieserMonat());
-  const [von, setVon] = useState(monatPlus(dieserMonat(), -11));
-  const [daten, setDaten] = useState<Auswertung | null>(null);
-  const [laedt, setLaedt] = useState(false);
-  const raster = a.raster, kosten = a.wert === 'kosten';
-  const zeitraumFalsch = von > bis;
-
-  useEffect(() => {
-    if (!ids.length || zeitraumFalsch) { setDaten(null); return; }
-    let ok = true;
-    setLaedt(true);
-    api.get<Auswertung>(`${Z}/auswertung?ids=${ids.join(',')}&von=${von}&bis=${bis}&raster=${raster}`)
-      .then((d) => { if (ok) setDaten(d); }).catch((e) => onError(e.message)).finally(() => { if (ok) setLaedt(false); });
-    return () => { ok = false; };
-  }, [ids.join(','), von, bis, raster]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function exportieren() {
-    try { await download(`${Z}/export.csv?ids=${ids.join(',')}&von=${von}&bis=${bis}`, `zaehlerstaende-${von}-${bis}.csv`); } catch (e) { onError((e as Error).message); }
-  }
-
-  // Verbrauch: nach Einheit gruppieren (kWh und m³ nicht auf einer Achse); Kosten: alles in €
-  const gruppen = new Map<string, Auswertung['reihen']>();
-  for (const r of daten?.reihen ?? []) {
-    const key = kosten ? '€' : r.einheit || '(ohne Einheit)';
-    gruppen.set(key, [...(gruppen.get(key) ?? []), r]);
-  }
-  const fmt = (einheit: string) => (v: number) => (kosten ? eur(v) : mitEinheit(v, einheit));
-  const sortiert = [...zeilen].sort((x, y) => Number(y.aktiv) - Number(x.aktiv) || x.nummer.localeCompare(y.nummer));
-
-  return (
-    <>
-      <Filters>
-        <Filter label="Zähler">
-          <MultiComboBox style={{ minWidth: '14rem' }} noTypeahead accessibleName="Zähler" placeholder="Zähler wählen"
-                         onSelectionChange={(x) => setIds((x.detail.items as unknown as HTMLElement[]).map((i) => Number(i.dataset.id)).filter(Boolean))}>
-            {sortiert.map((z) => <MultiComboBoxItem key={z.id} data-id={z.id} text={`${z.nummer} ${z.bezeichnung}${z.aktiv ? '' : ' (inaktiv)'}`} selected={ids.includes(z.id)} />)}
-          </MultiComboBox>
-        </Filter>
-        <Filter label="Von (Monat)">
-          <DatePicker formatPattern="MM.yyyy" valueFormat="yyyy-MM" value={von} style={{ width: '9rem' }} onChange={(e) => e.detail.value && setVon(e.detail.value)} />
-        </Filter>
-        <Filter label="Bis (Monat)">
-          <DatePicker formatPattern="MM.yyyy" valueFormat="yyyy-MM" value={bis} style={{ width: '9rem' }} onChange={(e) => e.detail.value && setBis(e.detail.value)} />
-        </Filter>
-        <Filter label="Raster">
-          <SegmentedButton onSelectionChange={(e) => setA({ raster: (e.detail.selectedItems[0] as HTMLElement).dataset.k as Raster })}>
-            <SegmentedButtonItem data-k="monat" selected={raster === 'monat'}>Monat</SegmentedButtonItem>
-            <SegmentedButtonItem data-k="jahr" selected={raster === 'jahr'}>Jahr</SegmentedButtonItem>
-          </SegmentedButton>
-        </Filter>
-        <Filter label="Wert">
-          <SegmentedButton onSelectionChange={(e) => setA({ wert: (e.detail.selectedItems[0] as HTMLElement).dataset.k as Ansicht['wert'] })}>
-            <SegmentedButtonItem data-k="verbrauch" selected={!kosten}>Verbrauch</SegmentedButtonItem>
-            <SegmentedButtonItem data-k="kosten" selected={kosten}>Kosten</SegmentedButtonItem>
-          </SegmentedButton>
-        </Filter>
-        <Filter label="Auswahl" end>
-          <Button icon="excel-attachment" disabled={!ids.length || zeitraumFalsch} tooltip="Zählerstände der gewählten Zähler im Zeitraum als CSV" onClick={exportieren}>CSV-Export</Button>
-        </Filter>
-      </Filters>
-      {zeitraumFalsch && <MessageStrip design="Critical" hideCloseButton style={{ marginBottom: '0.5rem' }}>„Von“ liegt nach „Bis“ – bitte den Zeitraum korrigieren.</MessageStrip>}
-      {!ids.length ? <Section><Empty>Bitte mindestens einen Zähler wählen.</Empty></Section> : !daten ? (
-        laedt && <BusyIndicator active style={{ display: 'block', padding: '2rem 0' }} />
-      ) : (
-        <>
-          {!kosten && gruppen.size > 1 && (
-            <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
-              Die gewählten Zähler messen in unterschiedlichen Einheiten ({[...gruppen.keys()].join(', ')}) – je Einheit ein eigenes Diagramm. Zum Vergleich über alle Zähler „Kosten“ wählen.
-            </MessageStrip>
-          )}
-          {kosten && daten.reihen.some((r) => r.kostenSumme === null) && (
-            <MessageStrip design="Information" hideCloseButton style={{ marginBottom: '0.5rem' }}>
-              Für Zähler ohne Preise (Stammdaten: Arbeits- bzw. Grundpreis) sind keine Kosten berechnet.
-            </MessageStrip>
-          )}
-          {[...gruppen.entries()].map(([einheit, reihen]) => (
-            <Section key={einheit} title={kosten ? `Kosten je ${raster === 'monat' ? 'Monat' : 'Jahr'}` : `Verbrauch je ${raster === 'monat' ? 'Monat' : 'Jahr'} in ${einheit}`}>
-              <SaeulenDiagramm titel={kosten ? 'Kosten in €' : `Verbrauch in ${einheit}`} kategorien={daten.perioden} fmt={fmt(einheit)}
-                               zurFolie={{ titel: kosten ? `Kosten je ${raster === 'monat' ? 'Monat' : 'Jahr'} in €` : `Verbrauch je ${raster === 'monat' ? 'Monat' : 'Jahr'} in ${einheit}`, quelle: 'Zählerstände' }}
-                               kategorieText={(p, schmal) => (schmal && p.length > 4 ? periodeText(p).slice(0, 3) : periodeText(p))}
-                               reihen={reihen.map((r) => ({ name: r.bezeichnung, farbe: farbeVon(zeilen, r.zaehlerId), werte: kosten ? r.kosten : r.verbrauch }))} />
-              <div className="portal-tabrahmen">
-                <table className="zs-tabelle">
-                  <thead><tr><th>{raster === 'monat' ? 'Monat' : 'Jahr'}</th>{reihen.map((r) => <th key={r.zaehlerId} className="zahl">{r.bezeichnung}</th>)}{reihen.length > 1 && <th className="zahl">Summe</th>}</tr></thead>
-                  <tbody>
-                    {daten.perioden.map((p, i) => {
-                      const werte = reihen.map((r) => (kosten ? r.kosten[i] : r.verbrauch[i]));
-                      const summe = werte.reduce<number | null>((s, v) => (v === null ? s : (s ?? 0) + v), null);
-                      return (
-                        <tr key={p}>
-                          <td>{periodeText(p, true)}</td>
-                          {werte.map((v, j) => <td key={j} className="zahl">{v === null ? '–' : fmt(einheit)(v)}</td>)}
-                          {reihen.length > 1 && <td className="zahl">{summe === null ? '–' : fmt(einheit)(summe)}</td>}
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                  <tfoot><tr>
-                    <td>Summe</td>
-                    {reihen.map((r) => <td key={r.zaehlerId} className="zahl">{kosten ? (r.kostenSumme === null ? '–' : eur(r.kostenSumme)) : mitEinheit(r.summe, einheit)}</td>)}
-                    {reihen.length > 1 && <td className="zahl">{kosten ? eur(reihen.reduce((s, r) => s + (r.kostenSumme ?? 0), 0)) : mitEinheit(reihen.reduce((s, r) => s + r.summe, 0), einheit)}</td>}
-                  </tr></tfoot>
-                </table>
-              </div>
-            </Section>
-          ))}
-        </>
-      )}
-    </>
   );
 }
 

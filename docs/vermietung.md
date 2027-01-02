@@ -37,7 +37,7 @@ Stand 26.12.2026 (Torsten: Der Wechsel zwischen den Häusern in jeder App und ac
 | Reiter | Teile |
 |---|---|
 | **Überblick** | *Aktuell*: offene Punkte, Zählerfotos und Belege dieses Hauses. *Jahr in Zahlen*: Einnahmen und Kosten je Monat |
-| **Zähler** | *Zähler* mit Ablagefläche für Fotos, Ständen und Diagrammen. *Balkonkraftwerk*, wenn es eingeschaltet ist |
+| **Zähler** | *Zähler* mit Ablagefläche für Fotos, Ständen und Diagrammen. *Auswertung* mit Zähler- und Jahresvergleich. *Balkonkraftwerk*, wenn es eingeschaltet ist |
 | **Kosten** | *Rechnungen* mit Ablagefläche für Belege, *Wiederkehrend*, *Verträge* (Strom, Wärmepumpe, Gas) |
 | **Mieter** | *Mieter* mit Mieterwechsel und [wer abliest](#wer-liest-ab-und-sieht-das-haus), *Mieteingänge*, *Abrechnung* |
 | Zahnrad | Einstellungen: *Haus*, *Wohnungen*, *Kostenarten* |
@@ -138,7 +138,8 @@ Mieter pflegen*, ohne eigene Beschränkung.
 
 Am **1. jedes Monats** eine Push-Nachricht „Zählerstände erfassen“ an jeden, der Zählerstände erfassen darf
 (`miete.zaehler:edit`) – je Benutzer nur für die aktiven Zähler **seiner** Häuser bzw. Wohnungen und nur, wenn für einen davon
-seit dem **25. des Vormonats** kein Stand erfasst ist. Die Nachricht nennt die Zähler und öffnet die App *Zähler*. Abwählbar je
+seit dem **25. des Vormonats** kein Stand erfasst ist. Ein Zähler mit [Ableseintervall](#ableseintervall-und-fälligkeit) zählt
+erst mit, wenn er fällig ist. Die Nachricht nennt die Zähler und öffnet die App *Zähler*. Abwählbar je
 Benutzer (Benutzermenü → Benachrichtigungen → *Vermietung*). Job **Zählerstände: Erinnerung am Monatsersten**
 (`miete.ablesung.erinnerung`, Administration → System → Jobs): läuft täglich um 08:47, sendet nur am 1.; *Jetzt ausführen*
 sendet sofort.
@@ -182,7 +183,42 @@ auswählen:
 - Bis zum Sichern liegen die Fotos nur im Browser: Ein Wechsel im Portal ist möglich, beim Neuladen der Seite sind sie weg.
 - Recht: *Zähler pflegen* oder *Nur Zählerstände erfassen*; Nummern hinterlegen nur mit *Zähler pflegen*. Beschränkte Benutzer sehen nur ihre Häuser und Wohnungen.
 - Technik: Baustein `web/src/components/zaehler/FotoSammlung.tsx`, Regeln `sammelRegeln.ts`, `GET /zaehler/foto-ziele`, `POST /zaehler/:id/nummer`;
-  Tests `server/test/zaehlerfoto_sammlung.test.ts`, `miete_zugriff_db.test.ts`.
+  Tests `server/test/zaehlerfoto_sammlung.test.ts`, `miete_zugriff_db.test.ts`. Seit 02.01.2027 auch beim Verein ([Zählerstände](tco/zaehlerstaende.md)).
+
+## Ableseintervall und Fälligkeit
+
+Stand 02.01.2027 (Torsten: „Beide sollen die gleichen Funktionen erhalten“). Wie oft ein Zähler abgelesen werden soll, steht am Zähler:
+*Zähler ändern* → **Ableseintervall (Tage)**, zum Beispiel 30 oder 365. Leer heißt: keine Fälligkeit, alles wie bisher.
+
+![Zähler im Haus: „überfällig seit …“ im Kartenkopf, darunter Diagramm und Stände je Jahr (Testdaten)](miete/bilder/zaehler-faelligkeit.png)
+
+- **Fällig** ist der Zähler am Tag der letzten Ablesung plus Intervall. Die Karte zeigt es als Ampel: grün, gelb ab 7 Tagen vorher, rot *überfällig seit …*.
+- **Startseite**: Überfällige Zähler stehen bei allen, die Stände erfassen dürfen, im Block *Vermietung*; mehrere eines Hauses als ein Punkt.
+  Zum Jahreswechsel steht ein Zähler nur einmal dort (*Zählerstand zum Jahreswechsel*).
+- **Erinnerung am Monatsersten**: Ein Zähler mit Intervall meldet sich erst, wenn er fällig ist. Ein jährlich abgelesener Zähler stört also nicht jeden Monat.
+- **Recht**: eintragen mit *Zähler pflegen*, sehen mit *Zähler ansehen*.
+- Technik: Migration `miete/025_ableseintervall.sql`, Regel `faelligkeit()` in `server/src/zaehlerstand.ts` (gemeinsam mit dem Verein), Test `miete_zaehler_auswertung.test.ts`.
+
+![Dialog „Zähler ändern“ mit dem Feld Ableseintervall (Testdaten)](miete/bilder/zaehler-intervall.png)
+
+## Zähler auswerten und Jahre vergleichen
+
+Stand 02.01.2027. *Haus → Zähler → Auswertung*, dieselbe Auswertung wie beim Verein:
+
+![Auswertung: drei Zähler je Monat als Säulen und Tabelle mit Summe, darunter der Jahresvergleich (Testdaten)](miete/bilder/zaehler-auswertung.png)
+
+1. Oben **Zähler** wählen (mehrere möglich), **Von** und **Bis**, **Monat** oder **Jahr**, **Verbrauch** oder **Kosten**.
+2. Darunter stehen Säulen je Zähler und eine Tabelle mit Summen. Zähler mit verschiedenen Einheiten (kWh, m³) bekommen je ein Diagramm.
+3. **Jahresvergleich**: einen Zähler wählen; je Jahr eine Linie von Januar bis Dezember und die Jahressummen (bis zu fünf Jahre).
+
+- **Verbrauch je Monat** wird wie im Trend-Diagramm nach der Jahreszeit auf die Tage zwischen zwei Ablesungen verteilt; mit monatlichen Ablesungen sind es echte
+  Monatswerte. Gas mit Brennwert und Zustandszahl rechnet in kWh. Shelly-Werte zählen hier nicht mit, nur Ablesungen.
+- **Angebrochene Monate** (Ablesung am 1.: ein einziger Tag) stehen in der Auswertung mit ihrem Teilverbrauch. Im Jahresvergleich bekommen sie keinen Punkt, zählen aber in der Summe.
+- **Kosten** kommen aus dem Versorgungsvertrag des Zählers (Arbeits- und Grundpreis je Tag). Ohne Vertrag gibt es keine Kosten.
+- **Nicht addieren, was hintereinander liegt**: Ein Unterzähler steckt schon im Hauptzähler. Wähle für eine Summe nur die Hauptzähler oder nur die Unterzähler.
+- **Rechte**: *Zähler ansehen*; Kosten nur mit *Versorgungsverträge ansehen*. Wer auf Wohnungen beschränkt ist, sieht nur deren Zähler und die des Hauses.
+- Technik: `GET /zaehler/auswertung`, `GET /zaehler/:id/jahresvergleich` (`versorgung-routes.ts`), Oberfläche `web/src/components/zaehler/Auswertung.tsx` und
+  `Diagramme.tsx`, Kosten `server/src/versorgung/monatskosten.ts`, Zeitraum `perioden.ts` (alle gemeinsam mit dem Verein); Test `miete_zaehler_auswertung.test.ts`.
 
 ## Zählerstände importieren
 
@@ -771,6 +807,7 @@ Seit 02.01.2027 hat der Verein dieselben Verträge ([Zählerstände](tco/zaehler
 - **Zählerstände zum Auszug**, **Zählerstände zum Einzug** (nach Leerstand), **Kaution abrechnen**, **Mietzeiten überschneiden sich** und
   **Zugriff prüfen** (Mieter sieht die ganze Wohnung) – siehe [Mieterwechsel](#mieterwechsel).
 - **Zählerstand zum Jahreswechsel** – im Januar/Februar je Zähler ohne Ablesung um den 31.12.
+- **Zähler ablesen** – Ableseintervall des Zählers überschritten ([Fälligkeit](#ableseintervall-und-fälligkeit)).
 - **Versorgungsvertrag** – Kündigungsfrist in den nächsten acht Wochen, Ende der Preisgarantie, Preiserhöhung (Sonderkündigung),
   Lücke ohne Vertrag und **Ablesung zum Vertragswechsel** (ab 14 Tage vor dem Stichtag, solange am Vortag/Stichtag keine Ablesung vorliegt).
 - Störungen des Paperless-Zugangs meldet der Kern (Administration).
@@ -863,8 +900,8 @@ einmal im Kern (Wiederverwendung statt Kopie):
 - **Am Handy erfassen** (Kopfzeile, am Handy im Menü „…“): Rundgang durch alle eingeblendeten Zähler des Hauses in der Reihenfolge
   der Seite (Hauptzähler, dahinter seine Unterzähler). Nach *Zählerstand sichern* steht oben die Bestätigung mit
   **Weiter: <nächster Zähler>**. Ausgeblendete Zähler fallen aus dem Rundgang.
-- Bewusst **nicht** übernommen (Vorschlag 20.12.): Ableseintervall/Fälligkeit (die Vermietung erinnert zum Jahreswechsel und vor
-  Vertragswechseln), Prognose/Kosten/Diagramme (stehen in den Versorgungsverträgen), Zählerwechsel *Ausbau/Einbau* (hier: neuer
+- Seit 02.01.2027 auch hier: [Ableseintervall und Fälligkeit](#ableseintervall-und-fälligkeit) und [Auswertung](#zähler-auswerten-und-jahre-vergleichen).
+- Bewusst **nicht** übernommen (Vorschlag 20.12.): Zählerwechsel *Ausbau/Einbau* (hier: neuer
   Zähler, alter ausblenden; die Tabelle erlaubt ohnehin nur einen Stand je Tag), Überlauf (keine Stellenzahl hinterlegt).
   Den **Ablesebogen als PDF** braucht Torsten nicht (20.12.2026).
 - Datenbank: Migration `miete/011_ablesung_foto.sql` (Spalten `art`, `foto`, `foto_typ`, `erfasst_von`; Foto wird im

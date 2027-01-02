@@ -13,10 +13,12 @@
  *  - Der Stichtag wird immer übergeben (nicht „heute“ im Code) – so sind Kennzahlen und Prüfung testbar.
  */
 import type { Kennzahlen, ZaehlerStamm } from '../../web/zaehler/typen.js';
-import { abschnitte, datumGueltig, imFenster, tagesdurchschnitt, isoAus, plusTage, r2, r3, sortieren, tagNr, zahlDe, type Abschnitt, type StandArt, type Stand, type ZaehlerRechnen } from '../../../../server/src/zaehlerstand.js';
+import { perioden, type Raster } from '../../../../server/src/versorgung/perioden.js';
+import { abschnitte, datumGueltig, imFenster, tagesdurchschnitt, faelligkeit, isoAus, plusTage, r2, r3, sortieren, tagNr, zahlDe, type Abschnitt, type StandArt, type Stand, type ZaehlerRechnen } from '../../../../server/src/zaehlerstand.js';
 
 // Verbrauch, Überlauf, Ø je Tag und Plausibilitätsprüfung gelten für alle Zähler-Apps (server/src/zaehlerstand.ts)
 export * from '../../../../server/src/zaehlerstand.js';
+export { perioden, type Raster } from '../../../../server/src/versorgung/perioden.js';
 
 const TAG = 86_400_000;
 const dat = (iso: string) => `${iso.slice(8, 10)}.${iso.slice(5, 7)}.${iso.slice(0, 4)}`;
@@ -25,7 +27,6 @@ export const MEDIEN_KEYS = ['STROM', 'GAS', 'WASSER', 'WAERME', 'PV', 'OEL', 'SO
 
 // ---------------------------------------------------------------- Verteilung auf Perioden
 
-export type Raster = 'monat' | 'jahr';
 const periodeVon = (nr: number, raster: Raster) => (raster === 'jahr' ? isoAus(nr).slice(0, 4) : isoAus(nr).slice(0, 7));
 /** erster Tag der nächsten Periode nach dem Tag nr */
 function naechstePeriode(nr: number, raster: Raster): number {
@@ -56,22 +57,6 @@ export function verteilen(ab: Abschnitt[], raster: Raster): Map<string, number> 
   return out;
 }
 
-/** Perioden von … bis (einschließlich): YYYY-MM bzw. YYYY */
-export function perioden(von: string, bis: string, raster: Raster): string[] {
-  const out: string[] = [];
-  if (raster === 'jahr') {
-    for (let j = +von.slice(0, 4); j <= +bis.slice(0, 4); j++) out.push(String(j));
-    return out;
-  }
-  let j = +von.slice(0, 4), m = +von.slice(5, 7);
-  const ende = +bis.slice(0, 4) * 12 + +bis.slice(5, 7);
-  while (j * 12 + m <= ende) {
-    out.push(`${j}-${String(m).padStart(2, '0')}`);
-    if (++m > 12) { m = 1; j++; }
-  }
-  return out;
-}
-
 /** Verbrauch je Periode als Reihe (null = keine Daten) */
 export function reihe(staende: Stand[], z: ZaehlerRechnen, liste: string[], raster: Raster): (number | null)[] {
   const v = verteilen(abschnitte(staende, z), raster);
@@ -90,7 +75,7 @@ type ZaehlerKennzahlen = Pick<ZaehlerStamm, 'faktor' | 'stellen' | 'intervall_ta
 export function kennzahlen(z: ZaehlerKennzahlen, staende: Stand[], stichtag: string, o: { prognose?: number | null; kosten?: (prognose: number) => number | null } = {}): Kennzahlen {
   const s = sortieren(staende);
   const letzte = s.length ? s[s.length - 1] : null;
-  const faelligAm = letzte && z.intervall_tage ? plusTage(letzte.datum, z.intervall_tage) : null;
+  const { faelligAm, ueberfaellig } = faelligkeit(letzte?.datum, z, stichtag);
   const ab = abschnitte(s, z);
   const td = tagesdurchschnitt(s, z);
   const jahr = +stichtag.slice(0, 4);
@@ -112,7 +97,7 @@ export function kennzahlen(z: ZaehlerKennzahlen, staende: Stand[], stichtag: str
   return {
     letzteAblesung: letzte ? { datum: letzte.datum, stand: letzte.stand } : null,
     faelligAm,
-    ueberfaellig: !!(z.aktiv && faelligAm && faelligAm < stichtag),
+    ueberfaellig,
     tagesdurchschnitt: td,
     verbrauchJahr, verbrauchVorjahr, prognoseJahr, kostenPrognoseJahr, veraenderungProzent,
     zielUeberschritten: z.jahresziel != null && prognoseJahr != null && prognoseJahr > z.jahresziel,

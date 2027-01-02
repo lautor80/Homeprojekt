@@ -89,6 +89,25 @@ Digitale Zweirichtungszähler wechseln alle paar Sekunden zwischen Bezug (1.8.0)
 
 So gelingt das Foto: gerade von vorn, ohne Blitz und Spiegelung, Zählwerk und Zählernummer groß im Bild. Was du selbst eingetippt hast, überschreibt das Foto nicht. Gelesen wird auf dem Portal-Server; das Foto geht an keinen fremden Dienst und kostet nichts. Gespeichert wird erst mit **Sichern**.
 
+### Mehrere Fotos auf einmal
+
+Nach einem Rundgang musst du nicht jeden Zähler einzeln öffnen. Im Reiter **Übersicht** liegt oben das Feld **Zählerfotos**.
+
+![Zählerfotos: drei Fotos sind gelesen und über die Zählernummer zugeordnet (Testdaten)](bilder/zaehler-fotos-sammeln.png)
+
+1. Zieh alle Fotos in das Feld oder klick darauf (am Handy: aus der Fotomediathek, bis zu 40 Stück).
+2. Das Portal liest sie nacheinander, je Foto etwa 3 bis 9 Sekunden, und ordnet jedes über die Zählernummer zu.
+3. Vergleiche die Stände mit den Fotos; ein Klick auf ein Foto zeigt es groß. Dann **Stände sichern**.
+
+| Anzeige | Bedeutung |
+| --- | --- |
+| **bereit** | Zähler und Stand sind klar, wird mit **Stände sichern** übernommen |
+| **bitte prüfen** | unsicher gelesen, andere Zählernummer oder ungewöhnlicher Verbrauch; nach dem Vergleich **Stimmt so** anhaken oder korrigieren |
+| **Angabe fehlt** | Zähler wählen oder Stand eintippen |
+| **so nicht möglich** | z. B. Stand kleiner als der vorige oder an dem Tag schon erfasst |
+
+Das Datum ist der Aufnahmetag des Fotos. Fehlt er, gilt heute; du kannst es ändern. Bis zum Sichern liegen die Fotos nur in deinem Browser. Lädst du die Seite neu, sind sie weg.
+
 ### Der Dialog Zählerstand erfassen
 
 | Feld | Inhalt |
@@ -229,6 +248,11 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **So geht es:** beim Erfassen **Foto aufnehmen / wählen** → Vorschlag vergleichen → **Sichern**. Für die Stammdaten: Kamera-Symbol neben **Zählernummer (Gerät)**.
 - **Wer darf:** wie Erfassen; in den Stammdaten Verwalter mit *Zähler pflegen*.
 - **Danach:** Zähler und Stand sind vorgeschlagen, gespeichert ist noch nichts.
+
+### Mehrere Zählerfotos auf einmal sichern
+- **So geht es:** Reiter **Übersicht** → Fotos in das Feld **Zählerfotos** ziehen → Stände vergleichen → **Stände sichern**.
+- **Wer darf:** wie Erfassen; eine fehlende Zählernummer hinterlegt das Portal nur bei Verwaltern mit *Zähler pflegen*.
+- **Danach:** Je Foto ist ein Stand mit Foto gespeichert. Was noch eine Angabe braucht, bleibt in der Liste.
 
 ### Zählerstand ändern / löschen
 - **So geht es:** Detailseite oder Reiter **Ablesungen** → Menü **Ändern** bzw. **Löschen** (mit Grund).

@@ -59,6 +59,8 @@ test('Fällige Monate: ab dem 3., erst ab Automatik-Beginn, nicht doppelt, nicht
 
 test('Zählerstände werden je Haus zu einem Punkt gebündelt', () => {
   const a = (key: string, pfad: string, titel: string) => ({ key, pfad, titel, text: '', bereich: 'V', icon: 'x', state: 'Information' as const, datum: null });
+  const f = buendeln([a('MIETE_FAELLIG:1', '/z', 'Zähler ablesen: Strom – Haus A'), a('MIETE_ABLESUNG:3', '/z', 'x – Haus A'), a('MIETE_FAELLIG:2', '/z', 'Zähler ablesen: Gas – Haus A')]);
+  assert.deepEqual(f.map((x) => x.titel), ['2 Zähler ablesen – Haus A', 'x – Haus A']);
   const r = buendeln([a('MIETE_ABLESUNG:1', '/z?haus=1', 'Zählerstand zum Jahreswechsel: Strom – Haus A'), a('MIETE_OFFEN:1', '/e', 'Miete offen'),
     a('MIETE_ABLESUNG:2', '/z?haus=1', 'Zählerstand zum Jahreswechsel: Gas – Haus A'), a('MIETE_ABLESUNG:3', '/z?haus=2', 'Zählerstand zum Jahreswechsel: Strom – Haus B')]);
   assert.deepEqual(r.map((x) => x.titel), ['Zählerstände zum Jahreswechsel: 2 Zähler – Haus A', 'Miete offen', 'Zählerstand zum Jahreswechsel: Strom – Haus B']);

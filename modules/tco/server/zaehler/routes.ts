@@ -9,10 +9,11 @@ import { DB, vereinLesen } from '../verein.js';
 import type { StandEingabe, ZaehlerStamm } from '../../web/zaehler/typen.js';
 import {
   auswertung, bogenLesen, detail, exportCsv, fotoLaden, importieren, P_ZAEHLER, standAendern, standAnlegen, standLoeschen, standPruefen,
-  uebersicht, vergleich, zaehlerAendern, zaehlerAnlegen, zaehlerEins, zaehlerLoeschen, zeitraum, type Ich,
+  fotoZiele, uebersicht, vergleich, zaehlerAendern, zaehlerAnlegen, zaehlerEins, zaehlerLoeschen, type Ich,
 } from './daten.js';
 import { MEDIEN_KEYS, STAND_ARTEN_KEYS } from './logik.js';
 import { FOTO_LIMIT, fotoErkennen, standSchema as standSchemaFuer } from '../../../../server/src/lib/zaehlerstand.js';
+import { zeitraum } from '../../../../server/src/versorgung/perioden.js';
 import { ablesebogenPdf } from './pdf.js';
 import { P_VERTRAG, zaehlerVertragRoutes } from './vertraege.js';
 
@@ -139,6 +140,17 @@ export async function zaehlerRoutes(app: FastifyInstance) {
   // ---------------------------------------------------------------- Stände
   /** Zählernummer und Stand aus einem Foto lesen (Vorschlag, speichert nichts) */
   app.post('/zaehler/foto-lesen', { ...erfassen, bodyLimit: FOTO_LIMIT }, async (req) => fotoErkennen(req.body));
+
+  /** Mehrere Fotos auf einmal: aktive Zähler mit ihren Ständen, denen die Oberfläche die Fotos zuordnet */
+  app.get('/zaehler/foto-ziele', erfassen, async () => fotoZiele(DB));
+
+  /** gelesene Zählernummer hinterlegen, solange noch keine da ist */
+  app.post('/zaehler/:id/nummer', admin, async (req) => {
+    const { id } = pId.parse(req.params);
+    const { nummer } = z.object({ nummer: z.string().trim().min(1).max(60) }).parse(req.body);
+    await zaehlerEins(DB, id);
+    return change(req, async (tx) => ({ ok: (await tx`update tco.zaehler set zaehlernummer = ${nummer} where id = ${id} and coalesce(zaehlernummer, '') = '' returning id`).length > 0 }), { action: 'ZAEHLER_AENDERN' });
+  });
 
   app.post('/zaehler/:id/staende/pruefen', erfassen, async (req) => {
     const { id } = pId.parse(req.params);

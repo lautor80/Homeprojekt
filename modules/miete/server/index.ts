@@ -23,7 +23,7 @@ import { dokumentZugriffPruefen, dokumenteJeHaus, hausTagName, hausTagSetzen, pa
 import { benutzerMitRecht } from '../../../server/src/lib/push.js';
 import { heute as tagHeute } from '../../../server/src/datum.js';
 import { portalUrl } from '../../../server/src/kennwort.js';
-import { pruefen, type PruefOptionen, type Stand, type StandArt } from '../../../server/src/zaehlerstand.js';
+import { faelligkeit, pruefen, type PruefOptionen, type Stand, type StandArt } from '../../../server/src/zaehlerstand.js';
 import { FOTO_LIMIT, fotoErkennen, fotoLesen, pruefungDurchsetzen, standSchema } from '../../../server/src/lib/zaehlerstand.js';
 import { PV, versorgungAufgaben, versorgungRoutes } from './versorgung-routes.js';
 import { pvRoutes } from './pv-routes.js';
@@ -134,15 +134,26 @@ async function mieteAufgaben(req: FastifyRequest): Promise<Aufgabe[]> {
   if (!w && h.nutzung === 'vermietet' && can(req, P.stammEdit)) out.push(...await wechselAufgaben(o, name, haeuser.length > 1 ? `&haus=${o}` : '', !(await bereichVon(req))));
   // Mieter: nur die Zähler der Wohnung, Absprung auf ihre Seite
   const mieter = !!w?.mietzeiten && can(req, P.meine);
+  const zaehlerPfad = `${mieter ? '/miete/meine-wohnung' : '/miete/zaehler'}${q}`;
+  const zumWechsel = new Set<number>();
   if ((mieter || can(req, P.zaehlerDisplay)) && heute <= `${jahr}-02-28`) {
     // Zum Jahreswechsel braucht die Abrechnung eine Ablesung je Zähler (bis zwei Wochen um den 31.12.)
     for (const z of (await zaehlerLesen(o)).filter((x) => x.aktiv && (!mieter || x.einheit_id !== null) && zaehlerSichtbar(w, x.einheit_id) && inZeiten(sichtZeiten(w, x.einheit_id), heute) && inZeiten(sichtZeiten(w, x.einheit_id), `${jahr - 1}-12-31`))) {
       const nah = z.ablesungen.some((a) => a.datum >= `${jahr - 1}-12-17` && a.datum <= `${jahr}-01-14`);
       if (!nah && standAm(z.ablesungen, `${jahr - 1}-12-31`) === null) {
+        zumWechsel.add(z.id);
         out.push({ key: `MIETE_ABLESUNG:${z.id}`, bereich: A, icon: 'measure', state: 'Information', titel: `Zählerstand zum Jahreswechsel: ${z.bezeichnung}${name}`,
           text: h.nutzung === 'vermietet' ? 'Für die Abrechnung fehlt eine Ablesung um den 31.12.' : 'Für den Jahresverbrauch fehlt eine Ablesung um den 31.12.',
-          datum: `${jahr}-01-01`, pfad: `${mieter ? '/miete/meine-wohnung' : '/miete/zaehler'}${q}` });
+          datum: `${jahr}-01-01`, pfad: zaehlerPfad });
       }
+    }
+  }
+  // Ableseintervall überschritten (02.01.2027): wer erfassen darf; zum Jahreswechsel steht der Zähler schon oben
+  if (mieter || can(req, P.zaehlerEdit) || can(req, P.ablesungEdit)) {
+    for (const z of (await zaehlerLesen(o)).filter((x) => x.intervall_tage && !zumWechsel.has(x.id) && (!mieter || x.einheit_id !== null) && zaehlerSichtbar(w, x.einheit_id) && inZeiten(sichtZeiten(w, x.einheit_id), heute))) {
+      const f = faelligkeit(z.ablesungen.at(-1)?.datum, z, heute);
+      if (f.ueberfaellig) out.push({ key: `MIETE_FAELLIG:${z.id}`, bereich: A, icon: 'measure', state: 'Negative', titel: `Zähler ablesen: ${z.bezeichnung}${name}`,
+        text: `Fällig seit ${f.faelligAm!.slice(8)}.${f.faelligAm!.slice(5, 7)}.${f.faelligAm!.slice(0, 4)} (alle ${z.intervall_tage} Tage).`, datum: f.faelligAm!, pfad: zaehlerPfad });
     }
   }
   if (!w && h.nutzung === 'vermietet' && can(req, P.zahlungenEdit)) {
@@ -866,6 +877,8 @@ const mod: ServerModule = {
       // Gas: kWh = m³ × Brennwert × Zustandszahl (beide von der Gasrechnung)
       brennwert: z.coerce.number().positive().max(20).nullish().transform((v) => v ?? null),
       zustandszahl: z.coerce.number().positive().max(2).nullish().transform((v) => v ?? null),
+      // leer = keine Fälligkeit; fehlt die Angabe (ältere Oberfläche), bleibt das Intervall stehen
+      intervall_tage: z.coerce.number().int().min(1, 'Ableseintervall: 1 bis 3660 Tage').max(3660, 'Ableseintervall: 1 bis 3660 Tage').nullish(),
     });
     /** Zähler eines Hauses mit den Ständen, die der Benutzer sehen darf */
     const zaehlerFuer = async (req: FastifyRequest, o: number) => {
@@ -879,7 +892,8 @@ const mod: ServerModule = {
     };
     app.get('/zaehler', { preHandler: requireAuth() }, async (req) => {
       if (![P.zaehlerDisplay, P.stammDisplay, P.ablesungEdit].some((p) => can(req, p))) throw new BusinessError('Keine Berechtigung.', 403);
-      return zaehlerFuer(req, await hausId(req));
+      // Fälligkeit nach dem Ableseintervall – dieselbe Regel wie bei den Zählern des Vereins
+      return (await zaehlerFuer(req, await hausId(req))).map((z) => ({ ...z, ...faelligkeit(z.ablesungen.at(-1)?.datum, z, tagHeute()) }));
     });
     /** Zählerfotos sammeln (25.12.2026): Zähler aller zugänglichen Häuser, denen die Oberfläche die Fotos zuordnet */
     app.get('/zaehler/foto-ziele', { preHandler: requireAuth() }, async (req) => {
