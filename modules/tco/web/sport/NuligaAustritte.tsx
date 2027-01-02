@@ -231,6 +231,19 @@ function Hilfe({ onClose }: { onClose: () => void }) {
         <li>Das Ergebnis steht danach im Protokoll. <b>Nur vorgemerkt</b> heißt: nuLiga sieht noch eine Spielberechtigung, die der Verein nicht löschen kann
           (Lizenz beim Verband oder einem anderen Verein) – das klärt der STB. Sie bleiben Kandidaten und lassen sich im nächsten Jahr erneut versuchen.</li>
       </ol>
+      <p style={{ margin: '0.75rem 0 0.25rem' }}><b>Wenn der Lauf anhält</b></p>
+      <ul style={{ lineHeight: 1.55, paddingLeft: '1.2rem', marginTop: 0 }}>
+        <li><b>„Knopf ‚Mitglieder anzeigen‘ nicht gefunden“</b> oder <b>„nuLiga zeigt die Mitgliederliste nicht“:</b> In nuLiga ist noch die zuletzt bearbeitete Person geöffnet.
+          <ol style={{ paddingLeft: '1.2rem' }}>
+            <li>In nuLiga oben auf <b>Mitglieder</b> klicken. Es erscheint die Seite der Person.</li>
+            <li>Auf dieser Seite unten <b>Abbrechen</b> klicken. Es wird nichts geändert, danach erscheint die Liste „Vereinsmitglieder“.
+              Nicht das „Abbrechen“ im orangen Kasten nehmen – das beendet den ganzen Lauf.</li>
+            <li>Im orangen Kasten unten rechts <b>Fortsetzen</b> klicken. Der Lauf macht mit der angezeigten Person weiter.</li>
+          </ol>
+          Ab Skript-Version 3 erledigt das Skript das selbst. Die Version steht in Tampermonkey; bei einer älteren einmal „Browser-Skript installieren“ (oben) klicken und die nuLiga-Seite neu laden.</li>
+        <li><b>„nuLiga hat die Sitzung verworfen“</b> oder <b>„nuLiga antwortet nicht“:</b> Die nuLiga-Seite neu laden, bei Bedarf neu anmelden, dann <b>Fortsetzen</b>.</li>
+        <li><b>Versehentlich abgebrochen:</b> Hier erneut <b>Meldelisten prüfen</b>, <b>Freigegebene für nuLiga kopieren</b> und den Lauf neu starten. Bereits Gelöschte sind nicht mehr dabei.</li>
+      </ul>
       <Text className="portal-muted portal-small">
         Das Skript läuft nur in deinem Browser auf stb.liga.nu; das Portal kennt kein nuLiga-Kennwort. Wer schon von Hand in nuLiga entfernt wurde:
         auswählen und „Als erledigt markieren“.

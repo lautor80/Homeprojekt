@@ -10,6 +10,8 @@
  *  - Alles läuft in einem unsichtbaren Rahmen (iframe, sandbox „allow-forms allow-same-origin“, ohne Skripte): nuLigas
  *    Rückfragen (confirm) und Meldungen (alert) würden sonst den Browser blockieren. Formulare werden mit requestSubmit abgeschickt.
  *  - nuLiga verwirft Seiten nach 30 Aufrufen („backtracked too far“): Links immer von der zuletzt geladenen Seite nehmen.
+ *  - nuLiga merkt sich die zuletzt geöffnete Person: Der Reiter „Mitglieder“ zeigt dann deren Seite statt der Liste (Januar 2027,
+ *    nach einer nur vorgemerkten Löschung). Das Skript verlässt sie über den Knopf „Abbrechen“ (ändert nichts).
  *  - Eine Person, die in einer Mannschaftsmeldung steht, wird nicht angefasst – auch die Lizenz nicht.
  *
  * Die Freigabe erteilt der Sportwart im Portal; das Portal kennt kein nuLiga-Kennwort, die Anmeldung bleibt im Browser.
@@ -90,6 +92,19 @@ export const AUSTRITTSLAUF_JS = String.raw`function (env) {
     if (seiteKaputt(n)) throw new Error('nuLiga hat die Sitzung verworfen – bitte die Seite neu laden und „Fortsetzen“.');
     return n;
   }
+  /** Mitgliederliste öffnen; zeigt nuLiga noch die zuletzt geöffnete Person, deren Seite über „Abbrechen“ verlassen (ändert nichts) */
+  async function zurListe(d) {
+    d = await gehe(d, 'Mitglieder');
+    for (var i = 0; i < 2 && !knopf(d, 'Mitglieder anzeigen'); i++) {
+      var b = knopf(d, 'Abbrechen');
+      if (!b || !b.form || gemeldet(d) === null) break;
+      b.formNoValidate = true;
+      d = await absenden(d, b);
+      if (!knopf(d, 'Mitglieder anzeigen')) d = await gehe(d, 'Mitglieder');
+    }
+    if (!knopf(d, 'Mitglieder anzeigen')) throw new Error('nuLiga zeigt die Mitgliederliste nicht. Bitte in nuLiga „Mitglieder“ öffnen, auf der Seite der Person unten „Abbrechen“ klicken, bis die Liste erscheint, und dann hier „Fortsetzen“.');
+    return d;
+  }
   /** Suchformular: Textfeld im Formular mit dem Knopf (Mitglieder: Personen „alle“) */
   async function suchen(d, name, knopfText) {
     var b = knopf(d, knopfText);
@@ -113,7 +128,7 @@ export const AUSTRITTSLAUF_JS = String.raw`function (env) {
 
   async function bearbeiten(d, p) {
     // 1. Person suchen und Meldung prüfen
-    d = await gehe(d, 'Mitglieder');
+    d = await zurListe(d);
     d = await suchen(d, p.nachname, 'Mitglieder anzeigen');
     var f = zeileFinden(zeilen(d), p);
     if (!f.zeile || !f.zeile.link) return { d: d, r: { ergebnis: 'nicht_gefunden', lizenz: null, text: f.mehrdeutig ? 'mehrere passende Einträge – bitte von Hand' : 'kein Eintrag „' + p.nachname + '“ mit passender ID-Nr. bzw. passendem Geburtsdatum' } };
@@ -135,7 +150,7 @@ export const AUSTRITTSLAUF_JS = String.raw`function (env) {
       lizenz = zeileFinden(zeilen(d), p).zeile ? 'offen' : 'geloescht';
     }
     // 3. Mitgliedschaft beenden
-    d = await gehe(d, 'Mitglieder');
+    d = await zurListe(d);
     d = await suchen(d, p.nachname, 'Mitglieder anzeigen');
     f = zeileFinden(zeilen(d), p);
     if (!f.zeile || !f.zeile.link) return { d: d, r: { ergebnis: 'fehler', lizenz: lizenz, text: 'nach der Lizenzlöschung nicht mehr in der Mitgliederliste gefunden' } };
@@ -252,6 +267,7 @@ export const LISTE_JS = String.raw`function (env) {
     var r = await env.holen(a.href, false);
     if (kaputt(r)) throw new Error('nuLiga hat die Seite verworfen – bitte die Seite neu laden und noch einmal senden.');
     var dl = linkIn(r.text, /Download Mitgliederdaten/i);
+    if (!dl && /Mitgliedschaft beenden/.test(r.text)) throw new Error('nuLiga zeigt noch eine geöffnete Person. Bitte in nuLiga „Mitglieder“ öffnen, dort unten „Abbrechen“ klicken und noch einmal senden.');
     if (!dl) throw new Error('Link „Download Mitgliederdaten“ nicht gefunden – fehlt das Recht in nuLiga?');
     env.zeigen({ text: 'nuLiga bereitet den Export vor …', knoepfe: [] });
     r = await env.holen(absolut(dl), false);
@@ -304,7 +320,7 @@ export function austrittslaufSkript(portal: string | null): string {
   return `// ==UserScript==
 // @name         TCO Vereinsportal → nuLiga (Mitgliederliste, Austrittslauf)
 // @namespace    tco-vereinsportal
-// @version      2
+// @version      3
 // @description  Schickt die nuLiga-Mitgliederliste (mit LK) ans Vereinsportal und entfernt die dort freigegebenen ausgetretenen Mitglieder in nuLiga.
 // @match        https://stb.liga.nu/*
 // @grant        GM_getValue

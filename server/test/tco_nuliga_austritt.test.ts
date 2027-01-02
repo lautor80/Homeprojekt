@@ -143,6 +143,8 @@ const MENU = () => [new El('A', 'Mitglieder', 'nu:mitglieder'), new El('A', 'Spi
 type Seite = El & { body: El; documentElement: { innerHTML: string } };
 /** Mini-nuLiga: Zustand und Seiten */
 const nu = {
+  /** merkeOffen: wie nuLiga die zuletzt geöffnete Person unter „Mitglieder“ wieder zeigen, bis „Abbrechen“ oder das Löschen sie schließt */
+  merkeOffen: false, offen: null as string | null,
   personen: [] as Person[], seite: null as unknown as Seite, aufrufe: 0,
   doc(body: El, html = ''): Seite { const d: Seite = Object.assign(body, { body, documentElement: { innerHTML: html } }); this.seite = d; return d; },
   mitglieder(suche = '', html = ''): Seite {
@@ -171,9 +173,10 @@ const nu = {
   },
   gehe(href: string): Seite {
     this.aufrufe++;
-    if (href === 'nu:mitglieder') return this.mitglieder();
+    if (href === 'nu:mitglieder') return this.merkeOffen && this.offen ? this.person(this.offen) : this.mitglieder();
     if (href === 'nu:slv') return this.doc(new El('BODY').add(...MENU(), new El('A', 'Lizenzlöschung', 'nu:lizenz')));
     if (href === 'nu:lizenz') return this.lizenz();
+    if (href.startsWith('nu:person:')) this.offen = href.slice(10);
     if (href.startsWith('nu:person:')) return this.person(href.slice(10));
     throw new Error(href);
   },
@@ -181,6 +184,7 @@ const nu = {
     this.aufrufe++;
     const text = form.querySelectorAll('input').find((e) => e.type === 'text')?.value ?? '';
     if (b.value === 'Mitglieder anzeigen') return this.mitglieder(text);
+    if (b.value === 'Abbrechen') { this.offen = null; return this.mitglieder(); }
     if (b.value === 'Lizenzspieler suchen') return this.lizenz(text);
     if (b.value === 'Spiellizenzen löschen') {
       for (const tr of form.children.filter((x) => x.tagName === 'TR')) {
@@ -196,6 +200,7 @@ const nu = {
           new El('DIV', `Information zur Löschung ${name} wurde für die Löschung vorgemerkt. Aufgrund folgender Abhängigkeiten ist eine Löschung derzeit nicht möglich: Dieses Mitglied hat eine aktive Spielberechtigung (Pass) und kann daher nicht gelöscht werden.`)));
       }
       this.personen = this.personen.filter((x) => x !== p);
+      this.offen = null;
       return this.mitglieder('', `<script>alert('Folgende Mitglieder wurden gel\\u00F6scht:\\n- ${name}')</script>`);
     }
     throw new Error(b.value);
@@ -248,6 +253,28 @@ test('Austrittslauf: Lizenz löschen, Mitglied beenden, Gemeldete und Unbekannte
   assert.deepEqual(nu.personen.map((p) => [p.name, p.lizenz]), [['Ahrens, Tom', true], ['Brandt, Ole', false]]);
   assert.equal(lauf.zustand(), null);
   assert.match(anzeige.at(-1)!, /1 gelöscht, 1 nur vorgemerkt, 1 gemeldet, 1 nicht gefunden/);
+});
+
+test('Austrittslauf: zeigt „Mitglieder“ noch die zuletzt geöffnete Person, verlässt das Skript sie über „Abbrechen“', async () => {
+  nu.personen = [
+    { name: 'Ahrens, Mila', geb: '01.02.1990', id: '29900001', gemeldet: '', lizenz: true, pass: true },
+    { name: 'Brandt, Ole', geb: '07.08.1975', id: '17500003', gemeldet: 'Winter 2026/2027: Herren 50', lizenz: false, pass: false },
+    { name: 'Celik, Ada', geb: '01.01.1980', id: '18000004', gemeldet: '', lizenz: true, pass: false },
+  ];
+  nu.merkeOffen = true; nu.offen = null;
+  try {
+    const { lauf, gemeldet } = aufbauen();
+    const r = await lauf.starten({
+      typ: 'tco-austrittslauf', token: 't'.repeat(30), rueckmeldung: 'https://portal/rueck', personen: [
+        { adrnr: '1', nachname: 'Ahrens', vorname: 'Mila', geburtsdatum: '1990-02-01', id_nr: '29900001' },
+        { adrnr: '2', nachname: 'Brandt', vorname: 'Ole', geburtsdatum: '1975-08-07', id_nr: '17500003' },
+        { adrnr: '3', nachname: 'Celik', vorname: 'Ada', geburtsdatum: '1980-01-01', id_nr: '18000004' },
+      ],
+    });
+    assert.equal(r, 'ende');
+    assert.deepEqual(gemeldet.map((g) => [g.adrnr, g.ergebnis]), [['1', 'vorgemerkt'], ['2', 'gemeldet'], ['3', 'geloescht']]);
+    assert.deepEqual(nu.personen.map((p) => p.name), ['Ahrens, Mila', 'Brandt, Ole']);
+  } finally { nu.merkeOffen = false; nu.offen = null; }
 });
 
 test('Austrittslauf: Zuordnung über ID-Nr. bzw. Name + Geburtsdatum, mehrdeutig = kein Treffer, Ergebnis erkennen', () => {
