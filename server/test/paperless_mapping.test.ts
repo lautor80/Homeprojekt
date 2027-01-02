@@ -111,5 +111,5 @@ test('Hochladen: lehnt ein älteres Paperless die Feldwerte ab, geht das Dokumen
 
 test('Kontexte: nur was von außen kommt oder jemand hochlädt, wird ausgelesen', () => {
   assert.deepEqual(TCO_KONTEXTE.filter((k) => !k.erzeugt).map((k) => k.id).sort(),
-    ['fi.beleg', 'lsvs.bestaetigung', 'mitglied.antrag', 'mitglied.datei', 'upload', 'vorstand.anlage']);
+    ['fi.beleg', 'lsvs.bestaetigung', 'mitglied.antrag', 'mitglied.datei', 'upload', 'vorstand.anlage', 'zaehler.vertrag']);
 });
