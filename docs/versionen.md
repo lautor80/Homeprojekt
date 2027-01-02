@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 02.01.2027 | KW 53 | 74 | 16 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 02.01.2027 | KW 53 | 75 | 16 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 02.01.2027 · KW 53 · 74 Änderungen
+28.12.2026 – 02.01.2027 · KW 53 · 75 Änderungen
 
-Schwerpunkte: TC Oberthal 65 · Euroflex 6 · Vermietung 1 · Portalbasis 2
+Schwerpunkte: TC Oberthal 65 · Euroflex 6 · Vermietung 2 · Portalbasis 2
 
 ### TC Oberthal
 
@@ -113,6 +113,7 @@ Schwerpunkte: TC Oberthal 65 · Euroflex 6 · Vermietung 1 · Portalbasis 2
 **Neu und geändert**
 
 - 02.01.2027 [#1137](https://github.com/lautor80/Homeprojekt/pull/1137) feat(zaehler): Vermietung mit Ableseintervall, Zähler- und Jahresvergleich; Verein mit mehreren Zählerfotos auf einmal
+- 02.01.2027 [#1140](https://github.com/lautor80/Homeprojekt/pull/1140) feat(miete): Zählertabellen mit Ø je Tag seit Vorablesung
 
 ### Portalbasis
 
