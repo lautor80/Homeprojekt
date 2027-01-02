@@ -299,7 +299,7 @@ flowchart LR
 | prozessplan | 3 |
 | rueckmeldungen | 5 |
 | rundschreiben | 27 |
-| schluessel | 26 |
+| schluessel | 28 |
 | schnupper | 8 |
 | soll | 12 |
 | spielpartner | 12 |
