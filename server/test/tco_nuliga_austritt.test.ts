@@ -377,6 +377,6 @@ test('Benutzerskript enthält beide Aktionen', () => {
   const code = austrittslaufSkript('https://portal.tc-oberthal.de');
   assert.match(code, /Mitgliederliste ans Portal senden/);
   assert.match(code, /Austrittslauf starten/);
-  assert.match(code, /@version {6}2/);
+  assert.match(code, /@version {6}3/);
   assert.doesNotThrow(() => new Function(code.replace(/^\/\/.*$/gm, '')));
 });
