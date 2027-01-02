@@ -76,6 +76,7 @@ Der Lieferant kommt aus Paperless. **Aus Belegen anlegen**, **Belege zuordnen** 
 
 ![Reiter „Auswertung“: Einnahmen je Monat als Säulen, offene Posten als Linie, beginnend mit dem Vortrag (Testdaten)](bilder/clubhaus-auswertung.png)
 
+- Über dem Diagramm wählst du das **Jahr** der Forderungsliste. Vorgabe ist das laufende Jahr; der Getränkeabsatz darunter zeigt immer alle Jahre.
 - Die Linie **Offene Posten** beginnt mit dem **Vortrag**, dem offenen Posten am 31.12. des Vorjahres. Über 0 steht er zugunsten des Vereins, unter 0 zugunsten der Wirtin.
 - Im laufenden Jahr endet die Linie beim aktuellen Monat.
 - Ist für das neue Jahr noch nichts berechnet, bleibt die Linie auf dem Vortrag. Einnahmen erscheinen nach **Neu berechnen** oder nach dem Speichern der ersten Getränkerechnung.

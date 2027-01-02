@@ -1,5 +1,5 @@
 import { test, expect, type Page } from '@playwright/test';
-import { alsAdminAnmelden, seiteFertig } from './hilfen';
+import { alsAdminAnmelden, auswaehlen, seiteFertig } from './hilfen';
 
 /**
  * Clubhaus, neue Ansicht (Torsten, 24.12.2026): umschalten, Aufgabenleiste, Abrechnung mit der Wirtin, Geldeingang mit SumUp
@@ -188,4 +188,27 @@ test('Auswertung: Diagramm beginnt mit dem Vortrag, die offenen Posten enden bei
   await expect(bild.locator('circle')).toHaveCount(h.getMonth() + 3);
   await expect(page.getByText(`Vortrag = offener Posten am 31.12.${jahr - 1}.`)).toBeVisible();
   await page.screenshot({ path: 'test-results/clubhaus-neu-auswertung.png' });
+});
+
+test('Auswertung: das Jahr der Forderungsliste ist wählbar, das Diagramm folgt', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await vorbereiten(page);
+  const h = new Date().getFullYear();
+  await page.route(`${C}/init*`, (r) => {
+    const jahr = Number(new URL(r.request().url()).searchParams.get('jahr'));
+    return r.fulfill({ json: {
+      jahr, jahre: [h, h - 1, h - 2], cfg: { konto_einnahmen: '8005', konto_ware: '3200', reinigung: 26, provision: 20, wirt: 'Frau Kopp', feld_json: 'JSON' }, paperless: true, rechnungen: [],
+      forderungen: Array.from({ length: 13 }, (_, m) => ({ jahr, monat: m, ekbrutto: 0, vkbrutto: 0, reinigung: 0, provision: 0, forderung: 0, einzahlungen: m ? -300 - m * 10 : 0, offene_posten: -420.5 + m * 50, doc_id: null })),
+      fehlend: { jahr: 0, vorjahr: 0 },
+    } });
+  });
+  await ansicht(page, 'neu');
+  await page.goto('/tco/clubhaus?reiter=auswertung');
+  await expect(page.getByText(`Vortrag = offener Posten am 31.12.${h - 1}.`)).toBeVisible({ timeout: 20_000 });
+  await auswaehlen(page, page.locator('ui5-select[accessible-name="Jahr der Forderungsliste"]'), String(h - 1));
+  await expect(page.getByText(`Vortrag = offener Posten am 31.12.${h - 2}.`)).toBeVisible();
+  await expect(page.locator(`ui5-panel[header-text^="Einnahmen und offene Posten ${h - 1} "]`)).toBeVisible();
+  // abgeschlossenes Jahr: Vortrag und alle zwölf Monate, dazu der Punkt in der Legende
+  await expect(page.locator('svg', { hasText: 'Einnahmen je Monat' }).locator('circle')).toHaveCount(14);
+  await page.screenshot({ path: 'test-results/clubhaus-neu-auswertung-jahr.png' });
 });
