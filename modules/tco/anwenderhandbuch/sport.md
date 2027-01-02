@@ -40,6 +40,20 @@ Einmal im Jahr (1.12. bis 15.3.) entfernst du die ausgetretenen Mitglieder aus n
 
 **So geht's** erklärt den Ablauf Schritt für Schritt.
 
+#### Wenn der Austrittslauf anhält
+
+**„Knopf ‚Mitglieder anzeigen‘ nicht gefunden“** oder **„nuLiga zeigt die Mitgliederliste nicht“**: In nuLiga ist noch die zuletzt bearbeitete Person geöffnet.
+
+1. Klicke in nuLiga oben auf **Mitglieder**. Es erscheint die Seite der Person.
+2. Klicke auf dieser Seite unten auf **Abbrechen**. Es wird nichts geändert, danach erscheint die Liste „Vereinsmitglieder“. Nimm nicht das **Abbrechen** im orangen Kasten, das beendet den ganzen Lauf.
+3. Klicke im orangen Kasten unten rechts auf **Fortsetzen**. Der Lauf macht mit der angezeigten Person weiter.
+
+Ab Skript-Version 3 erledigt das Skript das selbst. Die Version steht in Tampermonkey. Bei einer älteren klickst du unter **So geht's** einmal auf **Browser-Skript installieren** und lädst die nuLiga-Seite neu.
+
+**„nuLiga hat die Sitzung verworfen“** oder **„nuLiga antwortet nicht“**: Lade die nuLiga-Seite neu, melde dich bei Bedarf neu an und klicke auf **Fortsetzen**.
+
+**Versehentlich abgebrochen**: Im Portal erneut **Meldelisten prüfen**, **Freigegebene für nuLiga kopieren** und den Lauf neu starten. Bereits Gelöschte sind nicht mehr dabei.
+
 ## LSVS-Bestandsmeldung
 
 ![LSVS-Bestandsmeldung: Stichtag, Summen und Übersicht je Jahrgang und Geschlecht vor dem Erzeugen der Datei](bilder/lsvs.png)
