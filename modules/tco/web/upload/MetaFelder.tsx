@@ -1,3 +1,4 @@
+import { useId } from 'react';
 import {
   ComboBox, ComboBoxItem, Input, Label, Option, Select, Text,
 } from '@ui5/webcomponents-react';
@@ -59,9 +60,11 @@ export function MetaFelder({ stamm, v, onChange, pflichtDoktyp = false, kompakt 
 }) {
   const korrName = v.korrespondent ? stamm.korrespondenten.find((k) => String(k.id) === v.korrespondent)?.name ?? '' : v.korrespondentNeu;
   const neuKorr = !v.korrespondent && !!v.korrespondentNeu.trim();
-  const feld = (label: string, inhalt: React.ReactNode, pflicht = false, hinweis?: string) => (
+  const id = useId();
+  /** `fuer`: Id des Felds – der Feldname steht dann am Handy auch über der Auswahlliste */
+  const feld = (label: string, inhalt: React.ReactNode, pflicht = false, hinweis?: string, fuer?: string) => (
     <div className={kompakt ? 'portal-ablage__feld' : 'portal-up__feld'}>
-      <Label required={pflicht} showColon>{label}</Label>
+      <Label for={fuer} required={pflicht} showColon>{label}</Label>
       {inhalt}
       {hinweis && <Text className="portal-muted portal-small">{hinweis}</Text>}
     </div>
@@ -81,14 +84,14 @@ export function MetaFelder({ stamm, v, onChange, pflichtDoktyp = false, kompakt 
           {stamm.folgeaktion.optionen.map((o) => <Option key={o} data-k={o} selected={o === v.folgeaktion}>{o}</Option>)}
         </Select>
       ) : (
-        <ComboBox style={{ width: '100%' }} value={v.folgeaktion} placeholder="Was ist mit dem Dokument zu tun?" showClearIcon noTypeahead
+        <ComboBox id={`${id}-folgeaktion`} style={{ width: '100%' }} value={v.folgeaktion} placeholder="Was ist mit dem Dokument zu tun?" showClearIcon noTypeahead
                   onInput={(e) => onChange({ ...v, folgeaktion: e.target.value })}
                   onSelectionChange={(e) => onChange({ ...v, folgeaktion: (e.detail.item as HTMLElement | null)?.getAttribute('text') ?? v.folgeaktion })}>
           {stamm.folgeaktion.optionen.map((o) => <ComboBoxItem key={o} text={o} />)}
         </ComboBox>
-      ), false, folgeaktionHinweis(v.folgeaktion) ?? (stamm.folgeaktion.vorhanden ? undefined : `Wird in Paperless als Feld „${stamm.folgeaktion.feld}“ angelegt.`))}
+      ), false, folgeaktionHinweis(v.folgeaktion) ?? (stamm.folgeaktion.vorhanden ? undefined : `Wird in Paperless als Feld „${stamm.folgeaktion.feld}“ angelegt.`), stamm.folgeaktion.auswahl ? undefined : `${id}-folgeaktion`)}
       {feld('Korrespondent', (
-        <ComboBox style={{ width: '100%' }} value={korrName} placeholder="wählen oder neuen Namen eingeben" showClearIcon noTypeahead
+        <ComboBox id={`${id}-korrespondent`} style={{ width: '100%' }} value={korrName} placeholder="wählen oder neuen Namen eingeben" showClearIcon noTypeahead
                   valueState={neuKorr ? 'Information' : 'None'}
                   valueStateMessage={<span>„{v.korrespondentNeu.trim()}“ wird beim Ablegen in Paperless neu angelegt.</span>}
                   onInput={(e) => {
@@ -102,7 +105,7 @@ export function MetaFelder({ stamm, v, onChange, pflichtDoktyp = false, kompakt 
                   }}>
           {stamm.korrespondenten.map((k) => <ComboBoxItem key={k.id} data-k={String(k.id)} text={k.name} />)}
         </ComboBox>
-      ), false, neuKorr ? 'Neuer Korrespondent – wird beim ersten Ablegen angelegt.' : undefined)}
+      ), false, neuKorr ? 'Neuer Korrespondent – wird beim ersten Ablegen angelegt.' : undefined, `${id}-korrespondent`)}
       {feld('Speicherpfad', auswahl('speicherpfad', stamm.speicherpfade, '– Standard von Paperless –'))}
       {feld('Notiz (an jedes Dokument)', <Input style={{ width: '100%' }} value={v.notiz} maxlength={500} onInput={(e) => onChange({ ...v, notiz: e.target.value })} />)}
     </>
