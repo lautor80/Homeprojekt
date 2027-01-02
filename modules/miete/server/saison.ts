@@ -1,7 +1,7 @@
 import type { zaehlerLesen } from './daten.js';
 import { plusTage, tage } from './logik.js';
 import { shellyFortschreiben, type ShellyTag } from './shelly.js';
-import { monateAusAblesungen, profilArt, STANDARD, trendRechnen, trendSchaetzer } from './trend.js';
+import { monateAusAblesungen, profilArt, STANDARD, trendRechnen, trendSchaetzer } from '../../../server/src/versorgung/trend.js';
 import { preisStaende, verbrauchLetzte12 } from './versorgung.js';
 
 /** Zähler mit Shelly: letzte Ablesung mit dessen Tageswerten weiterrechnen – für Trend und Hochrechnung und den Stand auf der Zählerkarte */

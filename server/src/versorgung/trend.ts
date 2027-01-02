@@ -1,4 +1,4 @@
-import type { Ablesung } from './logik.js';
+import type { Ablesung } from './zeitraum.js';
 
 /**
  * Trend (20.12.2026, Torsten): Wie entwickelt sich Verbrauch bzw. Ertrag im Jahr? Grundlage sind vor allem die eigenen
@@ -39,6 +39,7 @@ export const PROFIL_TEXT: Record<ProfilArt, string> = {
 /** Standardprofil eines Zählers: Gas = Heizung, Wärme oder Heiz-/Wärmepumpenstrom = Wärmepumpe, Strom = Haushalt, sonst gleichmäßig */
 export function profilArt(art: string, bezeichnung: string): ProfilArt {
   if (art === 'gas') return 'heizung';
+  if (art === 'pv') return 'pv';
   if (art === 'waerme' || /wärmepumpe|waermepumpe|heizstrom|heizung|\bwp\b/i.test(bezeichnung)) return 'waermepumpe';
   if (art === 'strom') return 'strom';
   return 'gleich';
@@ -96,7 +97,7 @@ export interface TrendMonat {
   monat: number;
   /** Ist im Jahr (Teilmonat bis zum letzten Wert), null = noch nichts */
   ist: number | null;
-  /** erwarteter Rest des Monats bzw. ganzer Monat ab dem letzten Wert */
+  /** erwarteter Rest des Monats bzw. ganzer Monat ab dem letzten Wert (schraffierter Balken im Diagramm) */
   prognose: number | null;
   vorjahr: number | null;
   /** Plan des Jahres nach Saisonprofil verteilt */
@@ -175,11 +176,15 @@ export function trendRechnen(m: Monatswerte, standard: ProfilArt, jahr: number, 
   const bm = bis ? +bis.slice(5, 7) : 0;
   const restAnteil = profil.map((p, i) => (i + 1 < bm ? 0 : i + 1 === bm ? p * (1 - +bis!.slice(8, 10) / tageImMonat(jahr, bm)) : p));
   const restSumme = restAnteil.reduce((a, b) => a + b, 0);
-  const rest = prognose !== null ? Math.max(0, prognose - ist) : null;
+  // Zähler erst im Jahr eingebaut, kein Vorjahr: keine Jahresprognose, aber die kommenden Monate nach dem bisher abgelesenen Anteil
+  const abgelesen = prognose === null && bis ? anteil - anteilBis(profil, iso(ms(m.von) - TAG)) : 0;
   const plan = o.plan ?? null;
   const teil = vorjahr === null && plan === null ? teilJahr(m, profil, jahr - 1, summeJahr(jahr - 1)) : null;
   const erwartet = vorjahr ?? plan ?? teil;
   const erwartetAus = vorjahr !== null ? 'vorjahr' : plan !== null ? 'plan' : teil !== null ? 'teilvorjahr' : null;
+  // Jahresanfang, Vorjahr nicht bis zum Ende abgelesen: noch keine Prognose – die Balken folgen so lange der errechneten Kurve
+  const rest = prognose !== null ? Math.max(0, prognose - ist) : abgelesen >= 0.05 ? ist / abgelesen * restSumme
+    : erwartet !== null && m.von <= `${jahr}-12-31` ? erwartet * restSumme : null;
   const erwartetBis = erwartet !== null && bis && abJahresbeginn ? erwartet * anteil : null;
   const monate = profil.map((p, i) => ({
     monat: i + 1,

@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import { BusyIndicator, Button, MessageStrip, ObjectStatus, Text } from '@ui5/webcomponents-react';
+import { BusyIndicator, Button, Link, MessageStrip, ObjectStatus, Text } from '@ui5/webcomponents-react';
 import { api } from '@core/api';
+import { TrendDiagramm, trendZeigen } from '@core/components/zaehler/TrendDiagramm';
 import { AppPage } from '@core/components/AppPage';
 import { Attribute, Attributes } from '@core/components/Attributes';
 import { ChangeHistoryButton } from '@core/components/ChangeHistory';
@@ -13,7 +14,7 @@ import { useLoad } from '@core/components/useLoad';
 import { useCan } from '@core/session';
 import { dateiAnsehen } from '@core/dateiAnsicht';
 import { toast } from '@core/toast';
-import { dat, eur } from '../util';
+import { dat, eur, TCO } from '../util';
 import {
   ART_KURZ, FOTO_URL, MEDIUM_ICON, MONATE, Z, dieserMonat, faelligkeit, mediumText, mitEinheit, monatPlus, periodeText,
   prozent, standText, vEinheit, zahl,
@@ -27,7 +28,7 @@ import './zaehler.css';
 
 /**
  * Objektseite eines Zählers (/tco/zaehler/:id): Kopf mit Fälligkeit, Kennzahlen, Diagramme (Zählerstand-Verlauf mit
- * Zählerwechsel, Monatsverbrauch der letzten 24 Monate mit geschätzten Monaten schraffiert, Jahresvergleich), Ablesungen
+ * Zählerwechsel, Hochrechnung des Jahres mit schraffierten Balken, Monatsverbrauch der letzten 24 Monate mit geschätzten Monaten schraffiert, Jahresvergleich), Ablesungen
  * mit Ändern/Löschen (Begründung)/Foto, QR-Code für den Zähler und Änderungshistorie (Objekt ZAEHLER).
  */
 export function ZaehlerDetail() {
@@ -40,13 +41,15 @@ export function ZaehlerDetail() {
   const { data: d, error, reload } = useLoad(() => api.get<Detail>(`${Z}/${zid}`), [zid]);
   const jv = useLoad(() => api.get<Jahresvergleich>(`${Z}/${zid}/jahresvergleich`), [zid]);
   const mv = useLoad(() => api.get<Auswertung>(`${Z}/auswertung?ids=${zid}&von=${von}&bis=${bis}&raster=monat`), [zid, von, bis]);
+  const vertragLesen = can('tco.versorgung:display');
+  const vt = useLoad(() => (vertragLesen ? api.get<VertragKurz>(`${TCO}/versorgung?zaehler=${zid}`) : Promise.resolve(null)), [zid]);
   const [erfassen, setErfassen] = useState<Zaehlerstand | 'neu' | null>(null);
   const [loeschen, setLoeschen] = useState<Zaehlerstand | null>(null);
   const [qr, setQr] = useState(false);
   const [stamm, setStamm] = useState(false);
   const [fehler, setFehler] = useState<string | null>(null);
 
-  const allesNeu = () => { reload(); jv.reload(); mv.reload(); };
+  const allesNeu = () => { reload(); jv.reload(); mv.reload(); vt.reload(); };
   async function standLoeschen(reason: string) {
     const s = loeschen!;
     setLoeschen(null);
@@ -67,6 +70,7 @@ export function ZaehlerDetail() {
   const z = d.zaehler, k = d.kennzahlen;
   const ve = vEinheit(z);
   const f = faelligkeit(k);
+  const vertrag = vt.data?.vertraege.find((v) => v.id === vt.data?.zaehler[0]?.aktuell_id) ?? null;
   const zeile: ZaehlerZeile = { ...z, kennzahlen: k, verlauf12: [] };
   const aufsteigend = [...d.staende].sort((a, b) => a.datum.localeCompare(b.datum) || a.id - b.id);
 
@@ -94,7 +98,13 @@ export function ZaehlerDetail() {
             <Attribute label="Zählernummer (Gerät)">{z.zaehlernummer}</Attribute>
             <Attribute label="Einheit / Faktor">{`${z.einheit || '–'}${z.faktor !== 1 ? ` × ${zahl(z.faktor, 4)} = ${ve}` : ''}`}</Attribute>
             <Attribute label="Ableseintervall">{z.intervall_tage ? `${z.intervall_tage} Tage` : null}</Attribute>
-            <Attribute label="Preise">{z.arbeitspreis !== null || z.grundpreis_monat !== null
+            {vertragLesen && <Attribute label="Versorgungsvertrag">
+              {vt.data && <Link onClick={() => navigate('/tco/zaehler?tab=vertraege')}>
+                {vertrag ? `${vertrag.anbieter}${vertrag.tarif ? ` · ${vertrag.tarif}` : ''}` : 'kein Vertrag'}</Link>}
+              {vertrag?.fristen.sonderkuendigung ? <div><ObjectStatus state="Negative">{`Preiserhöhung: kündbar bis ${dat(vertrag.fristen.sonderkuendigung.bis)}`}</ObjectStatus></div>
+                : vertrag?.fristen.kuendigenBis && vertrag.fristen.ampel === 'gelb' && <div><ObjectStatus state="Critical">{`kündbar bis ${dat(vertrag.fristen.kuendigenBis)}`}</ObjectStatus></div>}
+            </Attribute>}
+            <Attribute label={vertrag ? 'Preise ohne Vertrag' : 'Preise'}>{z.arbeitspreis !== null || z.grundpreis_monat !== null
               ? `${z.arbeitspreis !== null ? `${eur(z.arbeitspreis)}/${ve}` : ''}${z.arbeitspreis !== null && z.grundpreis_monat !== null ? ' + ' : ''}${z.grundpreis_monat !== null ? `${eur(z.grundpreis_monat)}/Monat` : ''}`
               : null}</Attribute>
             {z.notiz && <Attribute label="Notiz" wide>{z.notiz}</Attribute>}
@@ -102,6 +112,12 @@ export function ZaehlerDetail() {
       </ObjectHeader>
 
       <Section title="Kennzahlen"><KennzahlKacheln k={k} einheit={ve} jahresziel={z.jahresziel} /></Section>
+
+      {d.trend && trendZeigen(d.trend) && (
+        <Section title={`Hochrechnung ${d.trend.jahr}`}>
+          <TrendDiagramm trend={d.trend} einheit={ve} was={z.medium === 'PV' ? 'Ertrag' : 'Verbrauch'} ampel={z.medium !== 'PV'} planName={vertrag ? 'Plan des Vertrags' : 'Jahresziel'} />
+        </Section>
+      )}
 
       <Section title="Zählerstand-Verlauf">
         {aufsteigend.length < 2 ? <Empty>Für einen Verlauf sind mindestens zwei Ablesungen nötig.</Empty> : (
@@ -179,6 +195,12 @@ export function ZaehlerDetail() {
       {stamm && <ZaehlerStammDialog zaehler={z} onClose={() => setStamm(false)} onGesichert={() => { setStamm(false); allesNeu(); }} />}
     </AppPage>
   );
+}
+
+/** aus GET /versorgung: laufender Vertrag und seine Fristen */
+interface VertragKurz {
+  zaehler: { aktuell_id: number | null }[];
+  vertraege: { id: number; anbieter: string; tarif: string | null; fristen: { ampel: 'gruen' | 'gelb' | 'rot' | null; kuendigenBis: string | null; sonderkuendigung: { bis: string } | null } }[];
 }
 
 /** Kennzahlen als Kacheln: große Zahl, Beschriftung darüber, Status über die Farbe der Kennzahl (wie HeaderKpi) */

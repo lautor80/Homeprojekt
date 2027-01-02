@@ -16,7 +16,7 @@ Umgesetzt am 22.12.2026 nach der Sicherheitsprüfung vom 21.12.2026. Anwenderhan
 | Abmeldung bei Inaktivität | Einstellung `sicherheit.inaktiv_minuten` (0 = aus). `core.sessions.zuletzt_aktiv` wird nur aufgefrischt, wenn die Anfrage `x-portal-aktiv: 1` trägt – das setzt `web/src/api.ts`, wenn in den letzten 2 Minuten (über alle Tabs) geklickt/getippt wurde (`web/src/aktivitaet.ts`). | `server/src/auth.ts` |
 | Meine Sitzungen | `GET /api/auth/sitzungen`, `DELETE /api/auth/sitzungen/:id` (16 Zeichen Hash-Anfang), `POST /api/auth/sitzungen/abmelden`; Admin: `POST /api/admin/users/:id/sitzungen/beenden` (Knopf „Überall abmelden“ am Benutzer). | `server/src/routes/sicherheit.ts`, `web/src/shell/SitzungenDialog.tsx` |
 | App Sicherheit | `/admin/sicherheit`, Rechte `core.sicherheit:display` und `:edit`: Sicherheits-Check, Einstellungen, Anmeldeprotokoll (`GET /api/admin/anmeldungen`). | `web/src/pages/SicherheitPage.tsx` |
-| Zugangsdaten verschlüsselt | Mit `PORTAL_SCHLUESSEL` (≥ 16 Zeichen) AES-256-GCM, Format `enc:v1:<Base64>`: `core.verbindungen.geheimnis`, `core.ki_zugang.admin_secret`, `core.zwei_faktor.totp_secret`, `miete.versorgung.zugang_passwort`. Beim Start wird Klartext umgestellt (`allesVerschluesseln`). Ohne Schlüssel bleibt alles Klartext, der Check warnt. | `server/src/geheimnis.ts` |
+| Zugangsdaten verschlüsselt | Mit `PORTAL_SCHLUESSEL` (≥ 16 Zeichen) AES-256-GCM, Format `enc:v1:<Base64>`: `core.verbindungen.geheimnis`, `core.ki_zugang.admin_secret`, `core.zwei_faktor.totp_secret`, `miete.versorgung.zugang_passwort`, `tco.versorgung.zugang_passwort`. Beim Start wird Klartext umgestellt (`allesVerschluesseln`). Ohne Schlüssel bleibt alles Klartext, der Check warnt. | `server/src/geheimnis.ts` |
 
 ## Betrieb
 

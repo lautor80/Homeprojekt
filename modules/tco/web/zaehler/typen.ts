@@ -2,6 +2,7 @@
  * Zählerstände (TC Oberthal → Instandhaltung → Zählerstände): Typen der Schnittstelle /api/m/tco/zaehler…
  * Der Server (modules/tco/server/zaehler) liefert genau diese Formen; Datumswerte als 'YYYY-MM-DD', Perioden als 'YYYY-MM' bzw. 'YYYY'.
  */
+import type { Trend } from '../../../../server/src/versorgung/trend';
 import type { StandArt } from '../../../../server/src/zaehlerstand';
 /** Art und Prüfung eines Stands gelten für alle Zähler-Apps (server/src/zaehlerstand.ts) */
 export type { Pruefung, StandArt } from '../../../../server/src/zaehlerstand';
@@ -40,7 +41,7 @@ export interface ZaehlerStamm {
   stellen: number | null;
   /** Ableseintervall in Tagen (Erinnerung im Arbeitsvorrat); null = keine Erinnerung */
   intervall_tage: number | null;
-  /** € je Verbrauchseinheit (brutto) */
+  /** € je Verbrauchseinheit (brutto) – gilt, solange kein Versorgungsvertrag läuft (ebenso der Grundpreis) */
   arbeitspreis: number | null;
   /** € je Monat (brutto) */
   grundpreis_monat: number | null;
@@ -80,9 +81,9 @@ export interface Kennzahlen {
   tagesdurchschnitt: number | null;
   verbrauchJahr: number | null;      // laufendes Kalenderjahr bis zur letzten Ablesung (anteilig)
   verbrauchVorjahr: number | null;   // ganzes Vorjahr (anteilig interpoliert)
-  /** Hochrechnung des laufenden Kalenderjahres */
+  /** Hochrechnung des laufenden Kalenderjahres nach Saison (trend.ts) */
   prognoseJahr: number | null;
-  /** Kosten der Hochrechnung (Arbeitspreis × Prognose + 12 × Grundpreis) */
+  /** Kosten der Hochrechnung aus dem Versorgungsvertrag, ohne Vertrag Arbeitspreis × Prognose + 12 × Grundpreis */
   kostenPrognoseJahr: number | null;
   /** Veränderung Prognose ggü. Vorjahr in % (null ohne Vorjahr) */
   veraenderungProzent: number | null;
@@ -103,6 +104,8 @@ export interface ZaehlerDetail {
   /** neueste zuerst */
   staende: Zaehlerstand[];
   kennzahlen: Kennzahlen;
+  /** Entwicklung des laufenden Jahres mit Hochrechnung je Monat; null ohne zwei Ablesungen */
+  trend: Trend | null;
 }
 
 /** Body von POST /zaehler/:id/staende und PUT /zaehler/staende/:sid */

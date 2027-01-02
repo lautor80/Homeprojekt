@@ -83,8 +83,11 @@ export function reihe(staende: Stand[], z: ZaehlerRechnen, liste: string[], rast
 
 type ZaehlerKennzahlen = Pick<ZaehlerStamm, 'faktor' | 'stellen' | 'intervall_tage' | 'arbeitspreis' | 'grundpreis_monat' | 'jahresziel' | 'aktiv'>;
 
-/** Kennzahlen eines Zählers zum Stichtag (YYYY-MM-DD) */
-export function kennzahlen(z: ZaehlerKennzahlen, staende: Stand[], stichtag: string): Kennzahlen {
+/**
+ * Kennzahlen eines Zählers zum Stichtag (YYYY-MM-DD). `o.prognose` = Hochrechnung nach Saison (vertraege.ts), sonst Ist + Ø je Tag;
+ * `o.kosten` = Kosten aus den Versorgungsverträgen, sonst Preise der Stammdaten.
+ */
+export function kennzahlen(z: ZaehlerKennzahlen, staende: Stand[], stichtag: string, o: { prognose?: number | null; kosten?: (prognose: number) => number | null } = {}): Kennzahlen {
   const s = sortieren(staende);
   const letzte = s.length ? s[s.length - 1] : null;
   const faelligAm = letzte && z.intervall_tage ? plusTage(letzte.datum, z.intervall_tage) : null;
@@ -98,13 +101,13 @@ export function kennzahlen(z: ZaehlerKennzahlen, staende: Stand[], stichtag: str
   const verbrauchVorjahr = vj.abgedeckt ? r3(vj.summe) : null;
 
   // Hochrechnung: Ist bis zur letzten Ablesung + Ø je Tag × verbleibende Tage bis 31.12.
-  let prognoseJahr: number | null = null;
-  if (td != null && letzte) {
+  let prognoseJahr: number | null = o.prognose == null ? null : r3(o.prognose);
+  if (prognoseJahr == null && td != null && letzte) {
     const ab0 = Math.min(Math.max(tagNr(letzte.datum), jahrAnfang), jahrEnde);
     prognoseJahr = r3((verbrauchJahr ?? 0) + td * (jahrEnde - ab0));
   }
   const ohnePreis = z.arbeitspreis == null && z.grundpreis_monat == null;
-  const kostenPrognoseJahr = ohnePreis || prognoseJahr == null ? null : r2((z.arbeitspreis ?? 0) * prognoseJahr + 12 * (z.grundpreis_monat ?? 0));
+  const kostenPrognoseJahr = o.kosten && prognoseJahr != null ? o.kosten(prognoseJahr) : ohnePreis || prognoseJahr == null ? null : r2((z.arbeitspreis ?? 0) * prognoseJahr + 12 * (z.grundpreis_monat ?? 0));
   const veraenderungProzent = prognoseJahr != null && verbrauchVorjahr ? Math.round(((prognoseJahr - verbrauchVorjahr) / verbrauchVorjahr) * 1000) / 10 : null;
   return {
     letzteAblesung: letzte ? { datum: letzte.datum, stand: letzte.stand } : null,

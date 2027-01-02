@@ -1,14 +1,15 @@
 import { useState } from 'react';
 import { CheckBox, ObjectStatus, SegmentedButton, SegmentedButtonItem } from '@ui5/webcomponents-react';
 import { planStand } from './planStand';
-import { useBreite } from '@core/components/useBreite';
-import { DIAGRAMM_RAHMEN, FARBE, GRID, GUT, TEXT, achse, monatsNamen, zeichenBreite } from '@core/components/diagramm';
+import { useBreite } from '../useBreite';
+import { DIAGRAMM_RAHMEN, FARBE, GRID, GUT, TEXT, achse, monatsNamen, zeichenBreite } from '../diagramm';
 
 /**
  * Trend eines Jahres (20.12.2026, Torsten) – gemeinsam für Versorgungsverträge (Verbrauch je Zähler) und Balkonkraftwerk (Ertrag):
  * Balken = Werte aus Ablesungen bzw. Tageswerten, dagegen die errechnete Kurve (Erwartung ohne das laufende Jahr: Vorjahr bzw.
  * Plan nach Saisonprofil, Server `trend.ts`), dazu Vorjahr und Plan. Zuschaltbar: Linie „aktualisierte Schätzung“ (Prognose
  * aus der aktuellen Entwicklung nach demselben Profil) mit Spanne (25.12.2026, Torsten). Ansicht je Monat oder aufgelaufen.
+ * Der Rest des laufenden Monats und die kommenden Monate stehen als schraffierte Balken „hochgerechnet“ (02.01.2027, Torsten).
  */
 export interface TrendMonat { monat: number; ist: number | null; prognose: number | null; vorjahr: number | null; plan: number | null; erwartet: number | null; aktualisiert: number | null }
 export interface Trend {
@@ -36,7 +37,7 @@ export const trendText = (t: Trend, einheit: string) => (t.prognose === null ? n
 /** Gibt es etwas zu zeichnen? */
 export const trendZeigen = (t: Trend) => t.prognose !== null || t.erwartet !== null || t.monate.some((m) => m.ist);
 
-export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verbrauch', einfach = false, mitSchaetzung: vorgabe = false, ampel = false }: { trend: Trend; einheit: string; farbe?: string; was?: string; /** Seite für Mieter: Balken und Vorjahr, ohne errechnete Kurve, zuschaltbare Schätzung und Erklärung des Saisonprofils */ einfach?: boolean; /** Linie „aktualisierte Schätzung“ gleich eingeschaltet (App „Zähler“) */ mitSchaetzung?: boolean; /** Ampel, ob der Plan (sonst die errechnete Kurve) getroffen wird */ ampel?: boolean }) {
+export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verbrauch', einfach = false, mitSchaetzung: vorgabe = false, ampel = false, planName = 'Plan des Vertrags' }: { /** woher der Plan kommt */ planName?: string; trend: Trend; einheit: string; farbe?: string; was?: string; /** Seite für Mieter: Balken und Vorjahr, ohne errechnete Kurve, zuschaltbare Schätzung und Erklärung des Saisonprofils */ einfach?: boolean; /** Linie „aktualisierte Schätzung“ gleich eingeschaltet (App „Zähler“) */ mitSchaetzung?: boolean; /** Ampel, ob der Plan (sonst die errechnete Kurve) getroffen wird */ ampel?: boolean }) {
   const [ref, breite] = useBreite();
   const [modus, setModus] = useState<'monat' | 'summe'>('monat');
   const [schaetzung, setSchaetzung] = useState(vorgabe);
@@ -56,6 +57,10 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
   const kum = (f: (m: TrendMonat) => number | null) => { let s = 0; return t.monate.map((m) => { const v = f(m); if (v === null) return null; s += v; return s; }); };
   const istKum = kum((m) => m.ist);
   const shellyKum = (() => { let s = 0; return t.monate.map((_, i) => (s += t.shelly?.[i] ?? 0)); })();
+  // Hochrechnung je Monat: Rest des laufenden und die kommenden Monate; aufgelaufen auf den Stand der letzten Ablesung gesetzt
+  const offen = fertig ? t.monate.map(() => 0) : t.monate.map((m) => m.prognose ?? 0);
+  const offenKum = (() => { let s = t.ist; return offen.map((x) => (x > 0 ? (s += x) : 0)); })();
+  const mitOffen = offen.some((x) => x > 0);
   const kurve = einfach ? t.monate.map(() => null) : modus === 'monat' ? t.monate.map((m) => m.erwartet) : kum((m) => m.erwartet);
   const vjKum = kum((m) => m.vorjahr), planKum = kum((m) => m.plan);
   const letzterIst = istKum.reduce<number>((a, v, i) => (v !== null ? i : a), -1);
@@ -63,8 +68,8 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
   const neu = modus === 'monat' ? t.monate.map((m) => m.aktualisiert) : kum((m) => m.aktualisiert);
 
   const max = modus === 'monat'
-    ? Math.max(1, ...t.monate.map((m, i) => Math.max((m.ist ?? 0) + (pv?.[i] ?? 0), mitSchaetzung ? m.aktualisiert ?? 0 : 0, m.vorjahr ?? 0, m.plan ?? 0, einfach ? 0 : m.erwartet ?? 0)))
-    : Math.max(1, ...(mitSchaetzung ? [t.prognose ?? 0, t.spanne?.[1] ?? 0] : []), t.erwartet ?? 0, t.vorjahr ?? 0, t.plan ?? 0, t.ist);
+    ? Math.max(1, ...t.monate.map((m, i) => Math.max((m.ist ?? 0) + offen[i] + (pv?.[i] ?? 0), mitSchaetzung ? m.aktualisiert ?? 0 : 0, m.vorjahr ?? 0, m.plan ?? 0, einfach ? 0 : m.erwartet ?? 0)))
+    : Math.max(1, ...(mitSchaetzung ? [t.prognose ?? 0, t.spanne?.[1] ?? 0] : []), t.erwartet ?? 0, t.vorjahr ?? 0, t.plan ?? 0, t.ist, ...offenKum);
   const a = achse(0, max);
   const y = (v: number) => unten - (v / a.hi) * hoehe;
   const mitte = (i: number) => links + i * feld + feld / 2;
@@ -97,6 +102,7 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
         <svg width={w} height={unten + 24} role="img" aria-label={`Trend ${t.jahr}`} style={{ display: 'block', fontSize: 11 }}>
           <defs>
             <pattern id={`${id}-p`} width={6} height={6} patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width={3} height={6} fill={farbe} opacity={0.6} /></pattern>
+            <pattern id={`${id}-h`} width={7} height={7} patternUnits="userSpaceOnUse" patternTransform="rotate(-45)"><rect width={7} height={7} fill={farbe} opacity={0.1} /><rect width={1.5} height={7} fill={farbe} opacity={0.55} /></pattern>
           </defs>
           {a.linien.map((v) => <g key={v}>
             <line x1={links} x2={rechts} y1={y(v)} y2={y(v)} stroke={GRID} />
@@ -108,8 +114,11 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
           {t.monate.map((m, i) => {
             const gesamt = (modus === 'monat' ? m.ist : istKum[i]) ?? 0, shelly = Math.min(gesamt, modus === 'monat' ? t.shelly?.[i] ?? 0 : m.ist === null ? 0 : shellyKum[i]);
             const abgelesen = gesamt - shelly, sonne = modus === 'monat' ? pv?.[i] ?? 0 : 0, x = mitte(i) - sb / 2;
+            // hochgerechneter Teil sitzt auf dem abgelesenen
+            const rest = modus === 'monat' ? offen[i] : Math.max(0, offenKum[i] - gesamt), oberkante = gesamt + rest;
             const titel = [
-              m.ist !== null && `${was} ${zahl(gesamt)} ${einheit}${i === letzterIst && !fertig ? ` (bis ${dat(t.bis!)})` : ''}`,
+              m.ist !== null && (gesamt > 0 || !rest) && `${was} ${zahl(gesamt)} ${einheit}${i === letzterIst && !fertig ? ` (bis ${dat(t.bis!)})` : ''}`,
+              rest > 0 && (gesamt > 0 ? `${modus === 'monat' ? 'ganzer Monat' : 'bis Monatsende'} hochgerechnet ${zahl(oberkante)} ${einheit}` : `hochgerechnet ${zahl(oberkante)} ${einheit}`),
               shelly > 0 && `davon mit Shelly fortgeschrieben ${zahl(shelly)}`,
               kurve[i] !== null && `errechnet ${zahl(kurve[i]!)}`,
               // angebrochener Monat: kein Vergleich mit dem ganzen Monat
@@ -123,7 +132,8 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
               <rect x={links + i * feld} y={oben} width={feld} height={hoehe} fill="transparent" />
               {abgelesen > 0 && <rect x={x} y={y(abgelesen)} width={sb} height={unten - y(abgelesen)} fill={farbe} rx={2} />}
               {shelly > 0 && <rect x={x} y={y(gesamt)} width={sb} height={y(abgelesen) - y(gesamt)} fill={`url(#${id}-p)`} stroke={farbe} />}
-              {sonne > 0 && <rect x={x} y={y(gesamt + sonne)} width={sb} height={y(gesamt) - y(gesamt + sonne)} fill={GUT} opacity={0.85} rx={2} />}
+              {rest > 0 && <rect x={x + 0.5} y={y(oberkante)} width={sb - 1} height={y(gesamt) - y(oberkante)} fill={`url(#${id}-h)`} stroke={farbe} strokeDasharray="3 2" rx={2} />}
+              {sonne > 0 && <rect x={x} y={y(oberkante + sonne)} width={sb} height={y(oberkante) - y(oberkante + sonne)} fill={GUT} opacity={0.85} rx={2} />}
             </g>;
           })}
           <g style={{ pointerEvents: 'none' }}>
@@ -137,6 +147,7 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
       <div className="portal-muted" style={{ fontSize: '0.8rem', display: 'flex', gap: '0.9rem', flexWrap: 'wrap' }}>
         <span><Punkt farbe={farbe} /> {was} {t.jahr}{t.standard === 'pv' ? '' : ' laut Ablesungen'}</span>
         {t.shelly && <span><Punkt farbe={farbe} hell /> seit der letzten Ablesung laut Shelly</span>}
+        {mitOffen && <span><span style={{ display: 'inline-block', width: 10, height: 10, borderRadius: 2, border: `1px dashed ${farbe}`, background: `repeating-linear-gradient(45deg, ${farbe} 0 1px, transparent 1px 4px)`, verticalAlign: 'middle' }} /> hochgerechnet</span>}
         {!einfach && t.erwartet !== null && <span><Punkt farbe={KURVE} /> errechnete Kurve</span>}
         {mitSchaetzung && <span><Punkt farbe={NEU} /> aktualisierte Schätzung{modus === 'summe' && t.spanne ? ' mit Spanne' : ''}</span>}
         {pv && modus === 'monat' && <span><Punkt farbe={GUT} /> vom Balkonkraftwerk selbst genutzt</span>}
@@ -145,7 +156,7 @@ export function TrendDiagramm({ trend: t, einheit, farbe = FARBE(5), was = 'Verb
       </div>
       {!einfach && <div className="portal-muted" style={{ fontSize: '0.8rem', marginTop: '0.2rem' }}>
         {t.erwartet !== null
-          ? `Errechnete Kurve: ${t.erwartetAus === 'vorjahr' ? `${was} ${t.jahr - 1}` : t.erwartetAus === 'plan' ? 'Plan des Vertrags' : `${was} ${t.jahr - 1}, nur teilweise abgelesen und auf das ganze Jahr hochgerechnet`} (${zahl(t.erwartet)} ${einheit}) nach Saisonprofil verteilt, ohne die Werte aus ${t.jahr}. `
+          ? `Errechnete Kurve: ${t.erwartetAus === 'vorjahr' ? `${was} ${t.jahr - 1}` : t.erwartetAus === 'plan' ? planName : `${was} ${t.jahr - 1}, nur teilweise abgelesen und auf das ganze Jahr hochgerechnet`} (${zahl(t.erwartet)} ${einheit}) nach Saisonprofil verteilt, ohne die Werte aus ${t.jahr}. `
           : 'Eine errechnete Kurve gibt es, sobald Ablesungen über einige Monate des Vorjahres oder ein geplanter Jahresverbrauch im Versorgungsvertrag vorliegen. '}
         Saisonprofil: {t.erfahrungsjahre.length
           ? `eigene Jahre ${t.erfahrungsjahre.length > 2 ? `${t.erfahrungsjahre[0]}–${t.erfahrungsjahre.at(-1)}` : t.erfahrungsjahre.join(', ')}, ergänzt um ${STANDARD_TEXT[t.standard] ?? t.standard}`

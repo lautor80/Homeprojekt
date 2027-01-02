@@ -14,13 +14,14 @@ import {
 import { MEDIEN_KEYS, STAND_ARTEN_KEYS } from './logik.js';
 import { FOTO_LIMIT, fotoErkennen, standSchema as standSchemaFuer } from '../../../../server/src/lib/zaehlerstand.js';
 import { ablesebogenPdf } from './pdf.js';
+import { P_VERTRAG, zaehlerVertragRoutes } from './vertraege.js';
 
-export { P_ZAEHLER };
+export { P_VERTRAG, P_ZAEHLER };
 
 /**
  * Zählerstände (Bereich Instandhaltung): Zähler für Strom, Gas, Wasser, Wärme, PV …, Ablesungen mit Plausibilitätsprüfung
  * und Foto, Auswertung je Monat/Jahr, Jahresvergleich, CSV-Export und -Import, QR-Code je Zähler (öffnet die Erfassung),
- * Ablesebogen als PDF. Verträge der Antworten: modules/tco/web/zaehler/typen.ts.
+ * Ablesebogen als PDF; Versorgungsverträge in vertraege.ts. Typen der Antworten: modules/tco/web/zaehler/typen.ts.
  */
 const nr = z.coerce.number().int().positive();
 const pId = z.object({ id: nr });
@@ -63,6 +64,7 @@ export async function zaehlerRoutes(app: FastifyInstance) {
   const lesen = { preHandler: requireAuth(P_ZAEHLER.display) };
   const erfassen = { preHandler: requireAuth(P_ZAEHLER.edit) };
   const admin = { preHandler: requireAuth(P_ZAEHLER.admin) };
+  zaehlerVertragRoutes(app);
 
   // ---------------------------------------------------------------- Übersicht und Zähler
   app.get('/zaehler', lesen, async (req) => {

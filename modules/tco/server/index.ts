@@ -79,7 +79,7 @@ import { verleihRoutes } from './verleih/routes.js';
 import { P_VERLEIH } from './verleih/regeln.js';
 import { fundsachenRoutes } from './fundsachen/routes.js';
 import { P_FUND } from './fundsachen/regeln.js';
-import { P_ZAEHLER, zaehlerRoutes } from './zaehler/routes.js';
+import { P_VERTRAG, P_ZAEHLER, zaehlerRoutes } from './zaehler/routes.js';
 import { inventarRoutes, P_INV } from './inventar/routes.js';
 import { schluesselRoutes, P_SCHL } from './schluessel/routes.js';
 import { gutscheinRoutes, P_GS } from './gutschein/routes.js';
@@ -497,6 +497,8 @@ const tco: ServerModule = {
     { area: 'Instandhaltung', app: 'Zählerstände', id: P_ZAEHLER.display, text: 'Zählerstände ansehen: Zähler (Strom, Gas, Wasser, Wärme, PV …) mit Ablesungen, Verbrauch, Hochrechnung und Kosten, Auswertung je Monat/Jahr, Jahresvergleich, CSV-Export, Ablesebogen und QR-Codes; überschrittene Jahresziele im Arbeitsvorrat' },
     { area: 'Instandhaltung', app: 'Zählerstände', id: P_ZAEHLER.edit, text: 'Zählerstände erfassen (mit Foto und Plausibilitätsprüfung, auch per QR-Code am Zähler), ändern, löschen und per CSV importieren; fällige Ablesungen im Arbeitsvorrat', requires: [P_ZAEHLER.display] },
     { area: 'Instandhaltung', app: 'Zählerstände', id: P_ZAEHLER.admin, text: 'Zähler pflegen: anlegen, Bezeichnung/Standort/Zählernummer, Faktor, Stellen, Ableseintervall, Preise und Jahresziel ändern, deaktivieren, Zähler ohne Ablesungen löschen', requires: [P_ZAEHLER.display] },
+    { area: 'Instandhaltung', app: 'Zählerstände', id: P_VERTRAG.display, text: 'Versorgungsverträge der Zähler ansehen (Reiter „Verträge“): Anbieter, Preise, Fristen, Kosten, Hochrechnung und Tarifvergleich; Kündigungsfristen und Preiserhöhungen im Arbeitsvorrat', requires: [P_ZAEHLER.display] },
+    { area: 'Instandhaltung', app: 'Zählerstände', id: P_VERTRAG.edit, text: 'Versorgungsverträge der Zähler pflegen: Vertrag, Angebot und Folgevertrag anlegen und ändern, Preise ab Stichtag, Dokumente in Paperless ablegen, Online-Zugang mit Passwort', requires: [P_VERTRAG.display] },
     { area: 'Instandhaltung', app: 'Inventar', id: P_INV.display, text: 'Inventar ansehen: Gegenstände des Vereins mit Inventarnummer, Kategorie, Standort, Anzahl, Zustand, Anschaffungswert, nächster Prüfung/Wartung und Verlauf der Ausleihen, CSV-Export; überfällige Rückgaben und fällige Prüfungen im Arbeitsvorrat' },
     { area: 'Instandhaltung', app: 'Inventar', id: P_INV.edit, text: 'Inventar pflegen: Gegenstände anlegen und ändern, aussondern (mit Datum und Grund) und wieder aufnehmen, an Mitglieder oder Dritte ausgeben (auch Teilmengen) und die Rückgabe mit Zustand erfassen', requires: [P_INV.display] },
 
@@ -719,6 +721,7 @@ const tco: ServerModule = {
     { type: 'IH_ZUSTAENDIG', text: 'Zuständigkeit (Instandhaltung)', permission: P_IH.display },
     { type: 'ZAEHLER', text: 'Zähler (Stammdaten)', permission: P_ZAEHLER.display },
     { type: 'ZAEHLERSTAND', text: 'Zählerstand (Ablesung)', permission: P_ZAEHLER.display },
+    { type: 'ZAEHLERVERTRAG', text: 'Versorgungsvertrag (Zähler)', permission: P_VERTRAG.display },
     { type: 'INVENTAR', text: 'Inventar: Gegenstand', permission: P_INV.display },
     { type: 'INVENTAR_AUSLEIHE', text: 'Inventar: Ausleihe/Rückgabe', permission: P_INV.display },
     { type: 'EING_REGEL', text: 'Regel Dokumenteneingang', permission: P_EING.display },

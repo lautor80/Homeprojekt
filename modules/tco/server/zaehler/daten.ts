@@ -12,6 +12,7 @@ import type {
 import {
   csvLesen, csvSchreiben, jahresvergleich, kennzahlen, mitVerbrauch, perioden, pruefen, r2, r3, reihe, verlauf12, zahlDe, type CsvExportZeile, type Raster, type Stand,
 } from './logik.js';
+import { einheitVon, monatKosten, vertraegeJe, vertragImJahr, zaehlerKennzahlen } from './vertraege.js';
 
 /**
  * Berechtigungsobjekte Zählerstände:
@@ -63,14 +64,15 @@ export async function staendeLesen(db: Db, zaehlerIds: number[]): Promise<Map<nu
 export async function uebersicht(db: Db, alle: boolean, stichtag: string): Promise<ZaehlerZeile[]> {
   const zs = await zaehlerLesen(db, { alle });
   const st = await staendeLesen(db, zs.map((z) => z.id));
-  return zs.map((z) => ({ ...z, kennzahlen: kennzahlen(z, st.get(z.id)!, stichtag), verlauf12: verlauf12(st.get(z.id)!, z, stichtag) }));
+  const vs = await vertraegeJe(zs.map((z) => z.id));
+  return zs.map((z) => ({ ...z, kennzahlen: zaehlerKennzahlen(z, st.get(z.id)!, vs(z.id), stichtag).kennzahlen, verlauf12: verlauf12(st.get(z.id)!, z, stichtag) }));
 }
 
 /** Zähler mit Ständen (neueste zuerst) und Kennzahlen */
 export async function detail(db: Db, id: number, stichtag: string): Promise<ZaehlerDetail> {
   const z = await zaehlerEins(db, id);
   const st = (await staendeLesen(db, [id])).get(id)!;
-  return { zaehler: z, staende: mitVerbrauch(st, z).reverse(), kennzahlen: kennzahlen(z, st, stichtag) };
+  return { zaehler: z, staende: mitVerbrauch(st, z).reverse(), ...zaehlerKennzahlen(z, st, (await vertraegeJe([id]))(id), stichtag) };
 }
 
 // ---------------------------------------------------------------- Zähler pflegen
@@ -101,6 +103,8 @@ export async function zaehlerLoeschen(tx: Db, id: number): Promise<string> {
   const z = await zaehlerEins(tx, id);
   const [{ n }] = await tx`select count(*)::int as n from tco.zaehlerstand where zaehler_id = ${id}`;
   if (n) throw new BusinessError('Zähler hat Ablesungen – bitte deaktivieren');
+  const [{ v }] = await tx`select count(*)::int as v from tco.versorgung where zaehler_id = ${id}`;
+  if (v) throw new BusinessError('Zu dem Zähler gibt es Versorgungsverträge oder Angebote – bitte erst dort löschen oder den Zähler deaktivieren.');
   await tx`delete from tco.zaehler where id = ${id}`;
   return `${z.nummer} ${z.bezeichnung}`;
 }
@@ -188,17 +192,26 @@ export async function auswertung(db: Db, ids: number[], raster: Raster, von: str
   const st = await staendeLesen(db, zs.map((z) => z.id));
   const liste = perioden(von, bis, raster);
   const monate = raster === 'jahr' ? 12 : 1;
+  const vs = await vertraegeJe(zs.map((z) => z.id));
   return {
     perioden: liste,
     reihen: zs.map((z) => {
       const verbrauch = reihe(st.get(z.id)!, z, liste, raster);
       const ohnePreis = z.arbeitspreis == null && z.grundpreis_monat == null;
-      const kosten = verbrauch.map((v) => (v == null || ohnePreis ? null : r2(v * (z.arbeitspreis ?? 0) + monate * (z.grundpreis_monat ?? 0))));
+      // Kosten aus dem Versorgungsvertrag, soweit einer läuft; sonst mit den Preisen der Stammdaten
+      const eigene = vs(z.id);
+      const kosten = verbrauch.map((v, i) => {
+        if (v == null) return null;
+        if (raster === 'monat') return monatKosten(z, eigene, liste[i], v);
+        if (!vertragImJahr(eigene, liste[i])) return ohnePreis ? null : r2(v * (z.arbeitspreis ?? 0) + monate * (z.grundpreis_monat ?? 0));
+        const ms = perioden(`${liste[i]}-01`, `${liste[i]}-12`, 'monat');
+        return r2(reihe(st.get(z.id)!, z, ms, 'monat').reduce<number>((s, mv, j) => s + (monatKosten(z, eigene, ms[j], mv) ?? 0), 0));
+      });
       return {
         zaehlerId: z.id, bezeichnung: z.bezeichnung, medium: z.medium, einheit: z.verbrauchseinheit || z.einheit,
         verbrauch, kosten,
         summe: r3(verbrauch.reduce<number>((n, v) => n + (v ?? 0), 0)),
-        kostenSumme: ohnePreis ? null : r2(kosten.reduce<number>((n, k) => n + (k ?? 0), 0)),
+        kostenSumme: kosten.every((k) => k == null) && ohnePreis ? null : r2(kosten.reduce<number>((n, k) => n + (k ?? 0), 0)),
       };
     }),
   };
@@ -296,10 +309,11 @@ export async function aufgaben(db: Db, o: { ablesen: boolean; ziel: boolean }, s
   if (!o.ablesen && !o.ziel) return [];
   const zs = await zaehlerLesen(db);
   const st = await staendeLesen(db, zs.map((z) => z.id));
+  const vs = await vertraegeJe(zs.map((z) => z.id));
   const out: Aufgabe[] = [];
   for (const z of zs) {
-    const k = kennzahlen(z, st.get(z.id)!, stichtag);
-    const einheit = z.verbrauchseinheit || z.einheit;
+    const k = zaehlerKennzahlen(z, st.get(z.id)!, vs(z.id), stichtag).kennzahlen;
+    const einheit = einheitVon(z);
     if (o.ablesen && k.ueberfaellig && k.faelligAm) {
       out.push({
         key: `ZAEHLER_ABLESEN:${z.id}`, bereich: 'Instandhaltung', icon: 'measuring-point', state: 'Critical',

@@ -26,6 +26,7 @@ import { aufgaben as ihAufgaben, P_IH } from '../instandhaltung/logik.js';
 import { aufgaben as fundAufgaben } from '../fundsachen/logik.js';
 import { P_FUND } from '../fundsachen/regeln.js';
 import { aufgaben as zaehlerAufgaben, P_ZAEHLER } from '../zaehler/daten.js';
+import { P_VERTRAG, vertragAufgaben } from '../zaehler/vertraege.js';
 import { aufgaben as inventarAufgaben, P_INV } from '../inventar/logik.js';
 import { heute } from '../format.js';
 import { aufgaben as autoAufgaben } from '../fi/automatik.js';
@@ -76,6 +77,7 @@ export async function arbeitsvorrat(db: Db, req: FastifyRequest): Promise<Aufgab
   out.push(...await nuligaAustrittAufgaben(db, req));
   // Zählerstände: überfällige Ablesungen (wer erfassen darf) und Hochrechnungen über dem Jahresziel (wer ansehen darf)
   if (can(req, P_ZAEHLER.display)) out.push(...await zaehlerAufgaben(db, { ablesen: can(req, P_ZAEHLER.edit), ziel: true }, heute()));
+  if (can(req, P_VERTRAG.display)) out.push(...await vertragAufgaben(heute()));
   // Inventar: überfällige Rückgaben und fällige Prüfungen/Wartungen (aus dem aktuellen Stand – verschwinden mit Rückgabe bzw. neuem Termin)
   if (can(req, P_INV.display)) out.push(...await inventarAufgaben(db, heute()));
 

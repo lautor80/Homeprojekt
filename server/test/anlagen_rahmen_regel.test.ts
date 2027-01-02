@@ -17,7 +17,7 @@ const UMGESTELLT = [
   'modules/tco/web/vorstand/AufgabeDetail.tsx',
   'modules/tco/web/projekte/Projektplanung.tsx',
   'modules/tco/web/checklisten/ChecklistenZusatz.tsx',
-  'modules/miete/web/Versorgung.tsx',
+  'web/src/components/zaehler/Versorgung.tsx',
   'modules/tco/web/kalender/Bilder.tsx',
   'modules/tco/web/lsvs/Bestandsmeldung.tsx',
   'modules/tco/web/unterlagen/Vereinsunterlagen.tsx',

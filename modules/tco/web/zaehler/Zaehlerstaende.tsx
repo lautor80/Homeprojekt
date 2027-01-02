@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import {
   BusyIndicator, Button, CheckBox, DatePicker, Dialog, Icon, Input, MessageStrip, MultiComboBox, MultiComboBoxItem, ObjectStatus, Option,
   SegmentedButton, SegmentedButtonItem, Select, Tab, TabContainer, Text, TextArea,
@@ -27,6 +27,7 @@ import { SaeulenDiagramm, Sparkline } from './Diagramme';
 import { NummerFeld } from '@core/components/zaehler/StandErfassung';
 import { ADRESSEN, StandErfassenDialog } from './StandErfassen';
 import { QrDialog } from './QrCode';
+import { Vertraege } from './Vertraege';
 import {
   MEDIEN, type Auswertung, type ImportErgebnis, type Medium, type Raster, type Zaehler, type ZaehlerDetail, type ZaehlerStamm, type ZaehlerZeile,
   type Zaehlerstand,
@@ -37,11 +38,11 @@ import { DIALOG_BREITE } from '@core/geraet';
 /**
  * Zählerstände (TC Oberthal → Instandhaltung): Zählerstände von Strom, Gas, Wasser, Wärme, PV … erfassen und auswerten.
  * Reiter: Übersicht (alle Zähler mit Fälligkeit, Verbrauch, Prognose, Sparkline) · Auswertung (Zähler und Zeitraum wählen,
- * gruppierte Säulen je Zähler, Tabelle mit Summen) · Ablesungen (alle Stände, neueste zuerst) · Stammdaten (nur mit
+ * gruppierte Säulen je Zähler, Tabelle mit Summen) · Verträge (Versorgungsverträge, mit tco.versorgung:display) · Ablesungen (alle Stände, neueste zuerst) · Stammdaten (nur mit
  * tco.zaehler:admin, als letzter Reiter). Oben rechts: Zählerstand erfassen, Importieren (Funktion „tco.zaehler.import“),
  * Ablesebogen (PDF) und CSV-Export.
  */
-type Reiter = 'uebersicht' | 'auswertung' | 'ablesungen' | 'stammdaten';
+type Reiter = 'uebersicht' | 'auswertung' | 'vertraege' | 'ablesungen' | 'stammdaten';
 interface Ansicht extends Record<string, unknown> {
   tab: Reiter; medium: string; standort: string; nurUeberfaellig: boolean; inaktive: boolean; darstellung: 'karten' | 'liste';
   raster: Raster; wert: 'verbrauch' | 'kosten';
@@ -57,7 +58,10 @@ export function Zaehlerstaende() {
   const admin = can('tco.zaehler:admin');
   const edit = can('tco.zaehler:edit');
   const importAn = edit && funktion('tco.zaehler.import');
-  const [a, setAnsicht] = useState<Ansicht>(LEER);
+  // Arbeitsvorrat und Zählerseite öffnen den Reiter „Verträge“ direkt
+  const [params] = useSearchParams();
+  const vertraege = can('tco.versorgung:display');
+  const [a, setAnsicht] = useState<Ansicht>(params.get('tab') === 'vertraege' ? { ...LEER, tab: 'vertraege' } : LEER);
   const setA = (x: Partial<Ansicht>) => setAnsicht((v) => ({ ...v, ...x }));
   const [zeilen, setZeilen] = useState<ZaehlerZeile[] | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -71,7 +75,7 @@ export function Zaehlerstaende() {
 
   const aktive = (zeilen ?? []).filter((z) => z.aktiv);
   const ueberfaellig = aktive.filter((z) => z.kennzahlen.ueberfaellig).length;
-  const tab: Reiter = a.tab === 'stammdaten' && !admin ? 'uebersicht' : a.tab;
+  const tab: Reiter = (a.tab === 'stammdaten' && !admin) || (a.tab === 'vertraege' && !vertraege) ? 'uebersicht' : a.tab;
 
   async function exportieren() {
     try { await download(`${Z}/export.csv`, `zaehlerstaende-${dieserMonat()}.csv`); } catch (e) { setError((e as Error).message); }
@@ -108,6 +112,11 @@ export function Zaehlerstaende() {
           <Tab data-key="auswertung" text="Auswertung" selected={tab === 'auswertung'}>
             {tab === 'auswertung' && <AuswertungTab zeilen={zeilen} a={a} setA={setA} onError={setError} />}
           </Tab>
+          {vertraege && (
+            <Tab data-key="vertraege" text="Verträge" selected={tab === 'vertraege'}>
+              {tab === 'vertraege' && <Vertraege />}
+            </Tab>
+          )}
           <Tab data-key="ablesungen" text="Ablesungen" selected={tab === 'ablesungen'}>
             {tab === 'ablesungen' && <Ablesungen zeilen={zeilen} stand={stand} onGeaendert={laden} onError={setError} />}
           </Tab>
@@ -603,6 +612,7 @@ export function ZaehlerStammDialog({ zaehler, onClose, onGesichert }: { zaehler:
         </FieldBox>
         <FieldBox label={`Arbeitspreis (€ je ${ve || 'Einheit'}, brutto)`}>
           <Input style={{ width: '100%' }} value={f.arbeitspreis} placeholder="z. B. 0,32" onInput={(e) => set('arbeitspreis')(e.target.value)} />
+          {hilfe('Gilt nur, solange kein Versorgungsvertrag läuft (Reiter „Verträge“) – dann zählen dessen Preise. Ebenso der Grundpreis.')}
         </FieldBox>
         <FieldBox label="Grundpreis (€ je Monat, brutto)">
           <Input style={{ width: '100%' }} value={f.grundpreis_monat} placeholder="z. B. 12,50" onInput={(e) => set('grundpreis_monat')(e.target.value)} />

@@ -7,7 +7,7 @@ import { heute as tagHeute } from '../../../server/src/datum.js';
 import type { Haus } from './daten.js';
 import { haeuserFuer, hausVon } from './haus.js';
 import { csvDateien } from './zaehler-import.js';
-import { monateAusTagen, trendRechnen } from './trend.js';
+import { monateAusTagen, trendRechnen } from '../../../server/src/versorgung/trend.js';
 import { PV_FELDER, preisAm, pvZusammenfuehren, type StromPreis } from './pv.js';
 
 /**
