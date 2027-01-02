@@ -20,7 +20,7 @@ import { ep3Abgleich, ep3Importieren, ep3UeberN8n, zeitraumDerBuchungen, type Im
 import { MAIL_PLATZHALTER, sammelMailVorlageLesen, sammelversand, versandSperreSetzen, versandSperren, versandVorschlag } from './sammelversand.js';
 import { rechnungMailText } from './mailtext.js';
 import {
-  mailTexte, mailVersand, paperlessNotiz, rechnungDrucken, rechnungPdfErzeugen, whatsappBestaetigen, whatsappText,
+  mailTexte, mailVersand, ohneZahlbetrag, paperlessNotiz, rechnungDrucken, rechnungPdfErzeugen, whatsappBestaetigen, whatsappText,
   whatsappVorbereiten, type Schreiber,
 } from './versand.js';
 import {
@@ -156,7 +156,7 @@ export async function halleRoutes(app: FastifyInstance) {
       mobil: kontakt?.mobil ?? '',
       link,
       ...(await rechnungMailText(DB, v, kontakt?.vorname ?? '', rgnrs, rgnrs.length === 1 ? link : null)),
-      whatsapp: whatsappText(v, kontakt?.vorname ?? ''),
+      whatsapp: whatsappText(v, kontakt?.vorname ?? '', await ohneZahlbetrag(DB, rgnrs)),
     };
   });
 
@@ -423,7 +423,7 @@ export async function halleRoutes(app: FastifyInstance) {
     const k = await change(req, (tx) => statusSetzen(tx, rgnr, aktion), { action: aktion.toUpperCase(), reason: begruendung });
     if (aktion === 'entsperren') await paperlessNotiz(v, k.doknr, `Rechnung wieder eröffnet am ${heute()} durch ${benutzer(req)}. Begründung: ${begruendung}`);
     return {
-      text: aktion === 'versendet' ? `Rechnung ${rgnr} als versendet markiert${k.ausgeglichen ? ' – durch Guthaben auf 0 € ausgeglichen und damit bezahlt' : ''}`
+      text: aktion === 'versendet' ? `Rechnung ${rgnr} als versendet markiert${k.ausgeglichen ? ' – 0 €, nichts zu zahlen und damit abgeschlossen' : ''}`
         : aktion === 'bezahlt' ? 'Rechnung als gezahlt markiert und abgeschlossen'
           : `Rechnung ${rgnr} wieder eröffnet`,
     };

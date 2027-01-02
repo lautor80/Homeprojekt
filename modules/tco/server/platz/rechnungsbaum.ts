@@ -6,7 +6,7 @@ import { eur } from '../../../../server/src/zahlen.js';
  * weitere Positionen) mit Anzahl und Summe, darunter die einzelnen Positionen. Nur, was auch auf der Rechnung steht:
  * keine Kontierung, keine Belegverweise.
  */
-export interface BaumPosition { text: string; menge: string; betrag: number; storno: boolean }
+export interface BaumPosition { text: string; menge: string; betrag: number; storno: boolean; hinweis?: string }
 export interface BaumGruppe { titel: string; summe: number; positionen: BaumPosition[] }
 
 const GRUPPEN: [string, (p: DruckPosition) => boolean][] = [
@@ -32,7 +32,7 @@ export function rechnungsBaum(positionen: DruckPosition[]): BaumGruppe[] {
         const teile = p.beschreibung.split('\t').map((t) => t.trim()).filter(Boolean);
         const text = (miete && teile.length > 1 ? teile.slice(1) : teile).join(' · ');
         return {
-          text, storno: p.storno, betrag: p.betrag,
+          text, storno: p.storno, betrag: p.betrag, ...(p.hinweis ? { hinweis: p.hinweis } : {}),
           menge: p.storno ? 'storniert'
             // über mehrere Preisklassen: je Preisklasse Stunden × Stundenpreis statt Durchschnitt
             : p.teile?.length ? p.teile.map((t) => `${zahl(t.stunden)} Std. × ${eur(t.stundenpreis)}`).join(' + ')

@@ -21,6 +21,7 @@ Keine zweite Datenhaltung: Ein **Zeitraum** ist eine Zeile in `tco.platzbelegung
 - Quelle ist der Trainingsplan (`trainingsfreiLesen`: Schulferien, Feiertage, freie Samstage). `festeLesen` hängt die freien Tage an (`frei`), `festeTermine` lässt sie aus.
 - Leser mit eigenem SQL beachten `ferien_frei` ebenso: `halle/auswertung.ts`, `dashboard/kpi.ts`, `dashboard/charts.ts`.
 - Ausnahme Abo-Bewerbung (`abowunsch.ts → geblockt`): Trainingszeiten bleiben gesperrt, sonst könnte sich jemand auf eine Trainingsstunde bewerben.
+- Trainingskinder zahlen in den freigegebenen Zeiten 0 €: [Ferienstunde für Trainingskinder](platz-buchen-ferienstunde-jugend.md).
 - **Alte Abos „JUGENDTRAINING“** (Status 3, aus der Zeit vor den festen Belegungen) belegen dieselben Stunden ein zweites Mal. Der Dialog **Ferienfreigabe einrichten** beendet sie über `aboBeenden` ab heute. Vorausgewählt sind nur Abos, deren Termine vollständig von Trainings gedeckt sind (`ohneTraining = 0`).
 
 ## Verhalten

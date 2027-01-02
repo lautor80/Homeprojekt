@@ -170,7 +170,7 @@ Abgeleitet aus den Quelltexten hinter den Routen jedes Prozessschritts (Routenda
 | `tco.verein` |  |  | ● |  | ● |  | ● | ● | ● |  |  |  |  | ● |
 | `tco.vereinsrechnungen` |  |  |  |  |  |  |  | ● | ● |  |  |  |  |  |
 | `tco.verleih_reservierung` |  |  | ● |  |  |  |  |  |  |  |  |  |  | ● |
-| `tco.vertraege` | ● | ● |  |  |  |  |  | ● | ● |  |  |  | ● |  |
+| `tco.vertraege` | ● | ● | ● |  |  |  |  | ● | ● |  | ● |  | ● | ● |
 | `tco.vertragsangebote` | ● |  |  |  |  |  |  | ● | ● |  |  |  | ● |  |
 | `tco.vorstand_rollen` | ● |  |  |  |  |  |  |  |  |  |  |  | ● |  |
 | `tco.vs_ressorts` |  |  |  |  |  |  |  |  | ● |  |  |  |  |  |

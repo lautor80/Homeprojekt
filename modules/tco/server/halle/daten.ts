@@ -8,6 +8,7 @@ import {
   positionAufteilen, preisBerechnen, preiseLesen, type PositionsTeil, type Preise,
 } from './preis.js';
 import { verrechnen as gutscheinPlan } from '../gutschein/regeln.js';
+import { JUGENDFREI_RECHNUNG } from '../platz/jugendfrei.js';
 import { mahnFolgeText, vorkassePersonLesen } from '../platz/vorkasse-person.js';
 import { VORKASSE_STATUS_TEXT, type VorkasseStatus } from '../zahlung/regeln.js';
 import { ANBIETER_TEXT, type Anbieter } from '../zahlung/anbieter.js';
@@ -93,6 +94,8 @@ export interface Buchung {
   fehler: string | null;
   vergangen: boolean;
   zukunft: boolean;        // Datum nach heute (für automatische Zuordnung)
+  /** Ferienstunde eines Trainingskinds: 0 € mit Hinweis auf der Rechnung (platz/jugendfrei.ts) */
+  jugendfrei?: boolean;
   /** Abo zum festen Betrag (Rest der Saison): eine Position für die ganze Serie */
   fest?: boolean;
   platz?: string | null;
@@ -272,7 +275,7 @@ export async function offeneBuchungen(db: Db, v: Verein, preise?: Preise, kunde?
   const rows = await db`
     select b.bid, b.datum::text, b.time_start::text, b.time_ende::text, b.kunde, b.status, b.platz,
            coalesce(t.text, b.text) as text, c.status_abw, c.festpreis::float8 as festpreis,
-           v.status as vk_status, to_char(v.frist at time zone 'Europe/Berlin', 'DD.MM. HH24:MI') as vk_bis, v.bemerkung as vk_bemerkung,
+           b.jugend_adrnr is not null as jugendfrei, v.status as vk_status, to_char(v.frist at time zone 'Europe/Berlin', 'DD.MM. HH24:MI') as vk_bis, v.bemerkung as vk_bemerkung,
            v.erledigt_von as vk_von,
            case when v.bid is not null then (select z.anbieter from tco.oz_zahlungen z where z.ziel = 'BUCHUNG' and z.bezug = v.bid
                                                 order by z.id desc limit 1) end as vk_anbieter
@@ -301,7 +304,8 @@ export async function offeneBuchungen(db: Db, v: Verein, preise?: Preise, kunde?
     const b: Buchung = {
       bid: r.bid, datum: r.datum, time_start: r.time_start, time_ende: r.time_ende, kunde: r.kunde ?? '', status,
       art: status === '3' ? 'Abo' : 'Einzel', text: r.text, termine: 1,
-      betrag: pr.betrag, dauer: pr.dauer, prodKey: pr.prodKey, fehler: pr.fehler,
+      betrag: r.jugendfrei ? 0 : pr.betrag, dauer: pr.dauer, prodKey: pr.prodKey, fehler: r.jugendfrei ? null : pr.fehler,
+      ...(r.jugendfrei ? { jugendfrei: true } : {}),
       vergangen: vergangen(r.datum, r.time_ende), zukunft: r.datum > heute(), platz: r.platz ?? null,
       ...(status === '3' && r.festpreis != null ? { fest: true } : {}),
       vorkasse: r.vk_status ? {
@@ -490,6 +494,8 @@ export interface DruckPosition {
   /** Kontierung: Erlöskonto der Position, sonst des Produkts, sonst Hallenmiete */
   konto: string;
   konto_name: string;
+  /** Zusatz unter der Position (Ferienstunde eines Trainingskinds: Buchung eines Trainingstermins) */
+  hinweis?: string;
   /** Buchung über mehrere Preisklassen: Aufteilung (Zeit, Stunden × Stundenpreis); ep ist dann nur der Durchschnitt */
   teile?: PositionsTeil[];
 }
@@ -498,7 +504,7 @@ export async function positionenLesen(db: Db, rgnr: string): Promise<DruckPositi
   const preise = await preiseLesen(db);
   const rows = await db`
     select p.rgpos, p.bid, p.datum::text, p.time_start::text, p.time_ende::text, p.dauer, p.prod_key,
-           p.preis::float8 as preis, p.description, p.beleg_doc_id, p.erloeskonto, p.fuer, b.status as bstatus,
+           p.preis::float8 as preis, p.description, p.beleg_doc_id, p.erloeskonto, p.fuer, p.jugendfrei, b.status as bstatus,
            (select text from tco.produkte pr where pr.prod_key = p.prod_key order by valid_to desc limit 1) as prodtext,
            kt.konto, coalesce(fk.name, '') as konto_name
       from tco.rgpos p
@@ -545,6 +551,7 @@ export async function positionenLesen(db: Db, rgnr: string): Promise<DruckPositi
       art, beschreibung: beschr, anzahl, ep, betrag, storno, manuell, beleg_doc_id: p.beleg_doc_id ?? null,
       erloeskonto: p.erloeskonto?.trim() || null,
       konto: p.konto, konto_name: p.konto_name,
+      ...(p.jugendfrei ? { hinweis: JUGENDFREI_RECHNUNG } : {}),
       ...(() => {
         if (manuell || storno || !(art === 'Einzel' || art === 'Abo')) return {};
         const teile = positionAufteilen({ datum: p.datum, time_start: p.time_start, time_ende: p.time_ende, prod_key: key, betrag }, preise);
@@ -615,7 +622,7 @@ export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: st
   let pos = await naechstePos(tx, rgnr);
   for (const { bid, datum } of liste) {
     const [b] = await tx`
-      select b.bid, b.datum::text, b.time_start::text, b.time_ende::text, b.status, b.kunde, b.assigned, c.status_abw,
+      select b.bid, b.datum::text, b.time_start::text, b.time_ende::text, b.status, b.kunde, b.assigned, b.jugend_adrnr is not null as jugendfrei, c.status_abw,
              c.festpreis::float8 as festpreis
         from tco.bookings b left join tco.bookings_ch c on c.bid = b.bid
        where b.bid = ${bid} and b.datum = ${datum} for update of b`;
@@ -633,7 +640,7 @@ export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: st
     const pr = fest
       ? festAboPreis({ datum: b.datum, time_start: b.time_start, time_ende: b.time_ende }, preise, Number(b.festpreis))
       : preisBerechnen({ datum: b.datum, time_start: b.time_start, time_ende: b.time_ende, status }, preise);
-    if (pr.fehler) preisfehler++;
+    if (pr.fehler && !b.jugendfrei) preisfehler++;
     // Abo zum festen Betrag: Die Position nennt, dass es der Rest der Saison ist, und die Zahl der Termine
     let text: string | null = null;
     if (fest) {
@@ -642,9 +649,9 @@ export async function zuordnen(tx: Db, v: Verein, rgnr: string, liste: { bid: st
     }
     // Buchung einer anderen Person (Rechnung des Hauptzahlers): auf der Position steht, für wen sie ist
     const fuer = gleicheKunden(b.kunde, k.kunde) ? null : nameSchoen(b.kunde) || condense(b.kunde ?? '') || null;
-    await tx`insert into tco.rgpos (rgnr_txt, rgpos, bid, datum, time_start, time_ende, dauer, prod_key, preis, description, fuer)
+    await tx`insert into tco.rgpos (rgnr_txt, rgpos, bid, datum, time_start, time_ende, dauer, prod_key, preis, description, fuer, jugendfrei)
              values (${rgnr}, ${pos++}, ${b.bid}, ${b.datum}, ${b.time_start}, ${b.time_ende}, ${String(pr.dauer)},
-                     ${pr.prodKey}, ${pr.betrag}, ${text}, ${fuer})`;
+                     ${pr.prodKey}, ${b.jugendfrei ? 0 : pr.betrag}, ${text}, ${fuer}, ${b.jugendfrei})`;
     if (status === '3') await tx`update tco.bookings set assigned = 'Y' where bid = ${bid} and coalesce(assigned, '') = ''`;
     else await tx`update tco.bookings set assigned = 'Y' where bid = ${bid} and datum = ${datum}`;
     anzahl++;
@@ -920,12 +927,14 @@ export async function irrelevant(tx: Db, bid: string, datum: string, zuruecknehm
 
 /** Statusänderungen der Rechnung */
 /**
- * Rechnung durch Gutschein bzw. Zehnerkarte vollständig ausgeglichen: Betrag 0 €, mindestens eine Einlösung und keine
+ * Rechnung durch Gutschein bzw. Zehnerkarte vollständig ausgeglichen (oder nur Ferienstunden von Trainingskindern zu 0 €):
+ * Betrag 0 €, mindestens eine solche Position und keine
  * Zahlung (Teilzahlung oder FI-Buchung) – dann ist nichts zu zahlen, und der Versand schließt sie als bezahlt ab.
  */
 export async function durchGuthabenAusgeglichen(tx: Db, k: { rgnr_txt: string; betrag: number }): Promise<boolean> {
   if (Math.abs(Number(k.betrag)) >= 0.005) return false;
-  const [r] = await tx`select exists (select 1 from tco.gs_bewegungen where rgnr_txt = ${k.rgnr_txt}) as gs,
+  const [r] = await tx`select exists (select 1 from tco.gs_bewegungen where rgnr_txt = ${k.rgnr_txt})
+                           or exists (select 1 from tco.rgpos where rgnr_txt = ${k.rgnr_txt} and jugendfrei) as gs,
                               exists (select 1 from tco.rgtz where rgnr_txt = ${k.rgnr_txt})
                            or exists (select 1 from tco.fibuchungen where rgnr_txt = ${k.rgnr_txt}) as zahlung`;
   return !!r.gs && !r.zahlung;
@@ -988,6 +997,7 @@ export async function autoVorschau(db: Db, v: Verein) {
         // vorgeschlagen wird nur, was sich abrechnen lässt: der Spieltermin ist vorbei (bei Abos der erste offene Termin)
         auswahl: b.vergangen && !b.fehler && b.vorkasse?.status !== 'OFFEN',
         hinweis: b.vorkasse?.status === 'OFFEN' ? `Vorkasse offen – die Rechnung entsteht mit der Zahlung${b.vorkasse.anbieter ? ` (${b.vorkasse.anbieter})` : ''}`
+          : b.jugendfrei ? 'Trainingstermin in den Ferien – Kind im Jugendtraining, 0 €'
           : b.fehler ? `Preisfehler: ${b.fehler}`
           : b.art === 'Abo' ? `Abo – gesamte Serie (${b.termine} Termine)${b.fest ? ', fester Betrag für den Rest der Saison' : ''}`
           : !b.vergangen && !b.zukunft ? 'Heute – abrechenbar erst nach dem Spieltermin' : '',

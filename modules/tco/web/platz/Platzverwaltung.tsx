@@ -668,7 +668,7 @@ function GebuchtInfo({ b }: { b: Belegt }) {
 // ---------------------------------------------------------------- Details eines Termins (Doppelklick)
 interface BuchungDetails {
   bid: string; datum: string; von: string | null; bis: string | null; platz: string | null; status: string; status_text: string; art: 'Einzel' | 'Abo';
-  kunde: string | null; spieler: string | null; text: string | null; beschreibung: string | null; preis: number | null; abgerechnet: boolean;
+  kunde: string | null; spieler: string | null; text: string | null; beschreibung: string | null; preis: number | null; abgerechnet: boolean; jugendfrei?: boolean;
   quelle: 'PORTAL' | 'EP3'; erstellt: string | null; erstellt_um: string | null; erstellt_von: string | null; geaendert: string | null;
   storno_grund: string | null; storno_am: string | null;
   benutzer: { username: string; name: string; email: string | null } | null;
@@ -759,7 +759,7 @@ function TerminDetails({ p, b, datum, onClose, onAendern }: {
           <Zeile l="Kontakt">{d.mitglied ? [d.mitglied.email, d.mitglied.telefon].filter(Boolean).join(' · ') : ''}</Zeile>
           <Zeile l="Benutzer">{d.benutzer ? `${d.benutzer.name} (${d.benutzer.username})` : d.quelle === 'EP3' ? 'EP3-Kunde (ohne Portal-Benutzer)' : 'vereinsintern (ohne Benutzer)'}</Zeile>
           {abschnitt('Preis und Abrechnung')}
-          <Zeile l="Preis">{d.preis != null ? eur(d.preis) : 'ohne Preis'}</Zeile>
+          <Zeile l="Preis">{d.jugendfrei ? '0,00 € (Trainingstermin in den Ferien, Kind im Jugendtraining)' : d.preis != null ? eur(d.preis) : 'ohne Preis'}</Zeile>
           <Zeile l="Abgerechnet">{d.abgerechnet ? 'ja' : 'nein'}</Zeile>
           {d.rechnungen.map((r) => (
             <Zeile key={r.rgnr} l="Hallenrechnung">{`${r.rgnr}${r.datum ? ` vom ${dat(r.datum)}` : ''}${r.status ? ` · ${r.status}` : ''}${r.betrag != null ? ` · ${eur(r.betrag)}` : ''}`}</Zeile>

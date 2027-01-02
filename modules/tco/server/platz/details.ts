@@ -17,6 +17,8 @@ export interface BuchungDetails {
   status: string; status_text: string; art: 'Einzel' | 'Abo';
   kunde: string | null; spieler: string | null; text: string | null; beschreibung: string | null;
   preis: number | null; abgerechnet: boolean;
+  /** kostenfreie Ferienstunde eines Trainingskinds */
+  jugendfrei: boolean;
   quelle: 'PORTAL' | 'EP3'; erstellt: string | null; erstellt_um: string | null; erstellt_von: string | null; geaendert: string | null;
   storno_grund: string | null; storno_am: string | null;
   benutzer: { username: string; name: string; email: string | null } | null;
@@ -34,7 +36,7 @@ export async function buchungDetails(db: Db, bid: string, datum: string): Promis
   const [b] = await db`
     select b.bid, b.datum::text, to_char(b.time_start, 'HH24:MI') as von, to_char(b.time_ende, 'HH24:MI') as bis, b.platz,
            coalesce(b.status, '') as status, b.kunde, b.spieler, coalesce(t.text, b.text) as text, b.description,
-           b.preis::float8 as preis, coalesce(b.assigned, '') = 'Y' as abgerechnet, b.quelle,
+           b.preis::float8 as preis, coalesce(b.assigned, '') = 'Y' as abgerechnet, b.jugend_adrnr is not null as jugendfrei, b.quelle,
            b.erstellt::text as erstellt, to_char(b.erstellt_um at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as erstellt_um, b.erstellt_von,
            coalesce(to_char(b.portal_geaendert at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI'), b.geaendert::text) as geaendert,
            b.storno_grund, to_char(b.storno_portal at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as storno_am,
@@ -83,7 +85,7 @@ export async function buchungDetails(db: Db, bid: string, datum: string): Promis
     bid: b.bid, datum: b.datum, von: b.von, bis: b.bis === '00:00' ? '24:00' : b.bis, platz: b.platz,
     status: b.status, status_text: BUCHUNG_STATUS[b.status] ?? (b.status || 'unbekannt'), art: abo ? 'Abo' : 'Einzel',
     kunde: b.kunde, spieler: b.spieler, text: b.text, beschreibung: b.description,
-    preis: b.preis, abgerechnet: b.abgerechnet,
+    preis: b.preis, abgerechnet: b.abgerechnet, jugendfrei: !!b.jugendfrei,
     quelle: b.quelle === 'PORTAL' ? 'PORTAL' : 'EP3', erstellt: b.erstellt, erstellt_um: b.erstellt_um, erstellt_von: b.erstellt_von, geaendert: b.geaendert,
     storno_grund: b.storno_grund, storno_am: b.storno_am,
     benutzer: b.username ? { username: b.username, name: b.display_name, email: b.benutzer_email ?? null } : null,

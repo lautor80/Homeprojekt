@@ -3,7 +3,7 @@ import { type Db, type Verein } from '../verein.js';
 import { condense } from '../format.js';
 import { kontaktLesen, type Kontakt, type MailAbsender } from '../kommunikation.js';
 import { adrnrErmitteln, positionenLesen, rechnungenLesen } from './daten.js';
-import { mailTexte, mailVersand, type Schreiber } from './versand.js';
+import { mailTexte, mailVersand, NICHTS_ZU_ZAHLEN, ohneZahlbetrag, type Schreiber } from './versand.js';
 import { rechnungenPerLastschrift } from './lastschrift.js';
 import { sammelVorlageEigen } from './mailtext.js';
 
@@ -130,9 +130,10 @@ export async function sammelversand(db: Db, v: Verein, w: Schreiber, d: { rgnrs:
       for (const rgnr of rgnrs) {
         if (!(await positionenLesen(db, rgnr)).length) throw new Error(`Rechnung ${rgnr} hat keine Positionen`);
       }
+      const nichts = await ohneZahlbetrag(db, rgnrs);
       const { betreff, text } = geaendert
-        ? { betreff: fuellen(eigen.betreff, vorname, rgnrs), text: fuellen(eigen.text, vorname, rgnrs) }
-        : mailTexte(v, vorname, rgnrs, null, null, await rechnungenPerLastschrift(db, v, rgnrs));
+        ? { betreff: fuellen(eigen.betreff, vorname, rgnrs), text: fuellen(eigen.text, vorname, rgnrs) + (nichts ? `\n\n${NICHTS_ZU_ZAHLEN}` : '') }
+        : mailTexte(v, vorname, rgnrs, null, null, await rechnungenPerLastschrift(db, v, rgnrs), nichts);
       const r = await mailVersand(db, v, w, { rgnrs, an: email, betreff, text, neudruck: true, entwurf: false, benutzer: d.benutzer, absender: d.absender });
       zeilen.push({ quelle, ok: r.status === 'gesendet', text: [r.text, ...r.warnungen].join(' · '), rgnrs });
     } catch (e) {

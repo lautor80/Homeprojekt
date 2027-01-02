@@ -18,6 +18,7 @@ import { mitgliedBenutzerVerknuepfen } from './registrierung.js';
  */
 
 import { wartelisteAngebote, wartelisteErledigt } from './frei.js';
+import { JUGENDFREI_TEXT, jugendfreiPruefen } from './jugendfrei.js';
 import { uhrzeit, vorkassenLesen, vorkasseStorniert, type VorkasseInfo } from './vorkasse.js';
 
 export const QUELLE = 'PORTAL';
@@ -160,6 +161,8 @@ export interface Belegung {
   benutzer_id: string | null; quelle: string | null; assigned: string; text: string | null;
   /** Anlage der Buchung (#11): Zeitpunkt (bzw. nur Datum bei älteren), angelegt von (Benutzername), Benutzer der Buchung, geändert am */
   angelegt?: { am: string | null; um: string | null; von: string | null; benutzer: string | null; geaendert: string | null };
+  /** kostenfreie Ferienstunde eines Trainingskinds: Adressnummer des Kindes (jugendfrei.ts) */
+  jugend_adrnr?: string | null;
   /** gerade von einer anderen Sitzung ausgewählt (Sperre PLATZZEIT, noch nicht gebucht) */
   reserviert?: boolean;
   /** für ein Abo reserviert (#11): Bestätigung/Angebot läuft, das Abo ist noch nicht freigegeben – keine Einzelbuchung möglich */
@@ -197,7 +200,7 @@ export async function belegungLesen(db: Db, plaetze: Platz[], von: string, bis: 
     select b.bid, b.datum::text, to_char(b.time_start, 'HH24:MI') as von, to_char(b.time_ende, 'HH24:MI') as bis, b.kunde,
            b.status, b.platz, b.benutzer_id::text, b.quelle, coalesce(b.assigned, '') as assigned, coalesce(t.text, b.text) as text,
            b.erstellt::text as erstellt, to_char(b.erstellt_um at time zone 'Europe/Berlin', 'YYYY-MM-DD HH24:MI') as erstellt_um, b.erstellt_von,
-           b.geaendert::text as geaendert,
+           b.geaendert::text as geaendert, b.jugend_adrnr,
            case when u.id is null then null else u.display_name || ' (' || u.username || ')' end as benutzer
       from tco.bookings b
       left join tco.bookingstxt t on t.bid = b.bid
@@ -211,7 +214,7 @@ export async function belegungLesen(db: Db, plaetze: Platz[], von: string, bis: 
     const e = minuten(r.bis) || 1440; // Ende 00:00 = Mitternacht
     return {
       bid: r.bid, datum: r.datum, von: minuten(r.von), bis: e, kunde: r.kunde ?? '', status: r.status ?? '', platz: r.platz,
-      platzId: (r.platz?.trim() ? zu.get(gross(r.platz)) : ohnePlatz?.id)!, benutzer_id: r.benutzer_id, quelle: r.quelle, assigned: r.assigned, text: r.text,
+      platzId: (r.platz?.trim() ? zu.get(gross(r.platz)) : ohnePlatz?.id)!, benutzer_id: r.benutzer_id, quelle: r.quelle, assigned: r.assigned, text: r.text, jugend_adrnr: r.jugend_adrnr,
       angelegt: { am: r.erstellt ?? null, um: r.erstellt_um ?? null, von: r.erstellt_von ?? null, benutzer: r.benutzer ?? null, geaendert: r.geaendert ?? null },
     };
   });
@@ -325,6 +328,16 @@ export function preisVon(p: Platz | undefined, datum: string, von: number, bis: 
     betrag: r.betrag, kostenfrei: false, fehler: null, teile,
     text: mehrere ? `${status === '3' ? 'Abo' : 'Einzel'}: ${teile.length} Preisklassen` : `${teile[0]?.text ?? (status === '3' ? 'Abo-Preis' : 'Einzelpreis')} · ${teile[0] ? `${teile[0].stundenpreis.toLocaleString('de-DE', { minimumFractionDigits: 2 })} €/Std.` : ''}`,
   };
+}
+
+/** Preis der kostenfreien Ferienstunde eines Trainingskinds (jugendfrei.ts) */
+export const JUGENDFREI: Preis = { betrag: 0, kostenfrei: false, fehler: null, text: JUGENDFREI_TEXT, teile: [] };
+const istJugendfrei = (b: { jugend_adrnr?: unknown }) => !!b.jugend_adrnr;
+
+/** Preis einer Einzelbuchung für eine Person: kostenfreie Ferienstunde oder laut Hallenpreisen */
+async function einzelPreis(tx: Db, s: Slot, adrnr: string | null): Promise<{ preis: Preis; jugend: string | null }> {
+  if ((await jugendfreiPruefen(tx, s.platz, s.datum, s.von, s.bis, adrnr)).frei) return { preis: JUGENDFREI, jugend: adrnr };
+  return { preis: preisVon(s.platz, s.datum, s.von, s.bis, '1', await preiseLesen(tx)), jugend: null };
 }
 
 // ---------------------------------------------------------------------------
@@ -499,20 +512,20 @@ export async function einzelAnlegen(tx: Db, ich: Ich, e: BuchungEingabe): Promis
   const selbst = person.ich && person.rechnung === person.name;
   const kunde = selbst ? ich.kunde : person.rechnung.toUpperCase();
   const spieler = selbst ? null : person.name;
-  const preis = preisVon(s.platz, s.datum, s.von, s.bis, '1', await preiseLesen(tx));
+  const { preis, jugend } = await einzelPreis(tx, s, person.adrnr);
   const bid = await neueBid(tx);
-  await tx`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, text, platz, benutzer_id, quelle, spieler)
+  await tx`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, text, platz, benutzer_id, quelle, spieler, jugend_adrnr)
            values (${bid}, ${s.datum}, ${hhmm(s.von)}, ${hhmm(s.bis)}, ${kunde}, '1', ${beschreibung(s)}, ${preis.betrag}, ${jetzt().datum},
-                   ${s.platz.abrechnen ? '' : 'X'}, ${notizMitSpieler(spieler, e.text)}, ${s.platz.name}, ${ich.benutzerId}, ${QUELLE}, ${spieler})`;
+                   ${s.platz.abrechnen ? '' : 'X'}, ${notizMitSpieler(spieler, e.text)}, ${s.platz.name}, ${ich.benutzerId}, ${QUELLE}, ${spieler}, ${jugend})`;
   await wartelisteErledigt(tx, ich.benutzerId, s);
-  const zusatz = `${person.ich ? '' : ` für ${person.name}`}${person.rechnung !== person.name && s.platz.abrechnen ? ` – die Rechnung geht an ${person.rechnung}` : ''}`;
+  const zusatz = `${person.ich ? '' : ` für ${person.name}`}${person.rechnung !== person.name && s.platz.abrechnen ? ` – die Rechnung geht an ${person.rechnung}` : ''}${jugend ? ' – 0 € Stundenbeitrag (Trainingstermin)' : ''}`;
   return { bid, text: `${s.platz.name} am ${beschreibung(s)} gebucht${zusatz}.` };
 }
 
 /** eigene Portal-Einzelbuchung lesen und Änderbarkeit prüfen; storno: eine per Vorkasse bezahlte (schon abgerechnete) Buchung darf storniert werden */
 async function eigeneEinzel(tx: Db, ich: Ich, bid: string, storno = false) {
   const [b] = await tx`select bid, datum::text, to_char(time_start, 'HH24:MI') as von, to_char(time_ende, 'HH24:MI') as bis, status, platz,
-                              coalesce(assigned, '') as assigned, spieler
+                              coalesce(assigned, '') as assigned, spieler, jugend_adrnr as jugend
                          from tco.bookings where bid = ${bid} and benutzer_id = ${ich.benutzerId} and quelle = ${QUELLE}`;
   // fremde Buchungen: gleiche Meldung wie „nicht vorhanden“ – keine Rückschlüsse auf andere Mitglieder
   if (!b) throw new BusinessError('Buchung nicht gefunden.', 404);
@@ -526,7 +539,12 @@ async function eigeneEinzel(tx: Db, ich: Ich, bid: string, storno = false) {
   if (minutenBis(b.datum, minuten(b.von)) < frist) {
     throw new BusinessError(frist ? `Ändern und Stornieren ist nur bis ${platz!.storno_frist} Stunde(n) vor Beginn möglich.` : 'Der Termin hat bereits begonnen.');
   }
-  return b as { bid: string; datum: string; von: string; bis: string; platz: string; spieler: string | null };
+  return b as { bid: string; datum: string; von: string; bis: string; platz: string; spieler: string | null; jugend: string | null };
+}
+
+/** Adressnummer der Person, für die eine eigene Buchung gilt: laut Spieler der Buchung (Name), sonst der Buchende */
+export async function spielerAdrnr(db: Db, ich: Ich, spieler: string | null | undefined): Promise<string | null> {
+  return spieler ? (await buchungsPersonen(db, ich)).find((p) => p.name === spieler)?.adrnr ?? null : ich.adrnr;
 }
 
 export async function einzelAendern(tx: Db, ich: Ich, bid: string, e: BuchungEingabe): Promise<string> {
@@ -535,14 +553,15 @@ export async function einzelAendern(tx: Db, ich: Ich, bid: string, e: BuchungEin
   await sperren(tx, s.platz.id, s.datum);
   const f = regelnPruefen(s, false) ?? await konflikt(tx, s, bid);
   if (f) throw new BusinessError(f);
-  const preis = preisVon(s.platz, s.datum, s.von, s.bis, '1', await preiseLesen(tx));
+  const { preis, jugend } = await einzelPreis(tx, s, await spielerAdrnr(tx, ich, alt.spieler));
   await tx`update tco.bookings
               set datum = ${s.datum}, time_start = ${hhmm(s.von)}, time_ende = ${hhmm(s.bis)}, platz = ${s.platz.name},
                   description = ${beschreibung(s)}, preis = ${preis.betrag}, geaendert = ${jetzt().datum},
-                  assigned = ${s.platz.abrechnen ? '' : 'X'}, text = ${notizMitSpieler(alt.spieler, e.text)}
+                  assigned = ${s.platz.abrechnen ? '' : 'X'}, jugend_adrnr = ${jugend}, text = ${notizMitSpieler(alt.spieler, e.text)}
             where bid = ${bid} and datum = ${alt.datum}`;
   await wartelisteErledigt(tx, ich.benutzerId, s);
-  return `Buchung geändert: ${s.platz.name} am ${beschreibung(s)}.`;
+  const war = alt.jugend && !jugend ? ' Außerhalb der freigegebenen Trainingszeit kostet die Stunde den normalen Preis.' : '';
+  return `Buchung geändert: ${s.platz.name} am ${beschreibung(s)}${jugend ? ' – 0 € Stundenbeitrag (Trainingstermin)' : ''}.${war}`;
 }
 
 export async function einzelStornieren(tx: Db, ich: Ich, bid: string): Promise<string> {
@@ -610,7 +629,7 @@ export async function tagLesen(db: Db, datum: string, sicht: Ich | 'admin', sitz
       if (!istEigen(b, sicht)) return namen ? { ...zeit, eigen: false, bid: b.bid, art, kunde: b.kunde, text: b.text } : { ...zeit, eigen: false };
       return {
         ...zeit, eigen: true, bid: b.bid, art, text: b.text,
-        betrag: preisVon(p, b.datum, b.von, b.bis, art === 'Abo' ? '3' : '1', preise).betrag,
+        betrag: istJugendfrei(b) ? 0 : preisVon(p, b.datum, b.von, b.bis, art === 'Abo' ? '3' : '1', preise).betrag,
         aenderbar: b.quelle === QUELLE && art === 'Einzel' && b.assigned !== 'Y' && minutenBis(b.datum, b.von, j) >= p.storno_frist * 60,
       };
     })],
@@ -651,7 +670,7 @@ export async function meineLesen(db: Db, ich: Ich, zeitraum: 'kommend' | 'vergan
   const zuPlatz = (name: string | null) => plaetze.find((p) => namenVon(p).includes(gross(name)));
   const rows = await db`
     select b.bid, b.datum::text, to_char(b.time_start, 'HH24:MI') as von, to_char(b.time_ende, 'HH24:MI') as bis, b.status, b.platz,
-           b.quelle, coalesce(b.assigned, '') as assigned, coalesce(t.text, b.text) as text, b.benutzer_id::text, b.kunde,
+           b.quelle, coalesce(b.assigned, '') as assigned, coalesce(t.text, b.text) as text, b.benutzer_id::text, b.kunde, b.jugend_adrnr,
            coalesce(c.status_abw, '') = '1' as aboeinzel, c.festpreis::float8 as festpreis,
            exists (select 1 from tco.abo_wunsch w where w.abo_bid = b.bid) as abosaison
       from tco.bookings b
@@ -687,7 +706,7 @@ export async function meineLesen(db: Db, ich: Ich, zeitraum: 'kommend' | 'vergan
     einzel.push({
       bid: r.bid, datum: r.datum, von: r.von, bis: r.bis, platz: r.platz ?? '–', platz_id: p?.id ?? null,
       art: p ? ARTEN[p.art] : '', status: r.status,
-      preis: r.status === '2' ? { betrag: 0, kostenfrei: false, fehler: null, text: 'storniert', teile: [] } : preisVon(p, r.datum, von, minuten(r.bis), '1', preise),
+      preis: r.status === '2' ? { betrag: 0, kostenfrei: false, fehler: null, text: 'storniert', teile: [] } : istJugendfrei(r) ? JUGENDFREI : preisVon(p, r.datum, von, minuten(r.bis), '1', preise),
       aenderbar, aenderbar_bis: aenderbar && frist ? `${dat(fristEnde.toISOString().slice(0, 10))} ${fristEnde.toISOString().slice(11, 16)} Uhr` : null,
       quelle: r.quelle === QUELLE ? 'Portal' : 'EP3', text: r.text, abgerechnet: r.assigned === 'Y', vorkasse: vk,
     });
@@ -935,7 +954,7 @@ async function verwaltungsSlot(tx: Db, e: BuchungEingabe, ohneBid?: string): Pro
  * Buchungsregeln (Vorlauf, Dauer), aber ohne Überschneidung. Der Preis wird neu berechnet (vereinsintern bleibt ohne Rechnung).
  */
 export async function verwaltungAendern(tx: Db, bid: string, datumAlt: string, e: BuchungEingabe): Promise<string> {
-  const [b] = await tx`select bid, status, quelle, coalesce(assigned, '') as assigned, preis from tco.bookings where bid = ${bid} and datum = ${datumAlt}`;
+  const [b] = await tx`select bid, status, quelle, coalesce(assigned, '') as assigned, preis, jugend_adrnr from tco.bookings where bid = ${bid} and datum = ${datumAlt}`;
   if (!b) throw new BusinessError('Buchung nicht gefunden.', 404);
   // auch aus EP3 übernommene Buchungen (EP3 gibt es nicht mehr) – portal_geaendert schützt sie vor einem erneuten Import
   if (b.assigned === 'Y') throw new BusinessError('Die Buchung ist bereits abgerechnet.');
@@ -946,11 +965,13 @@ export async function verwaltungAendern(tx: Db, bid: string, datumAlt: string, e
     const [x] = await tx`select 1 from tco.bookings where bid = ${bid} and datum = ${s.datum}`;
     if (x) throw new BusinessError(`Die Serie hat am ${dat(s.datum)} bereits einen (ggf. stornierten) Termin – bitte stattdessen kopieren.`);
   }
-  const intern = istIntern(b);
-  const preis = intern ? b.preis : preisVon(s.platz, s.datum, s.von, s.bis, b.status === '3' ? '3' : '1', await preiseLesen(tx)).betrag;
+  // kostenfreie Ferienstunde eines Trainingskinds: gilt auch am neuen Termin nur in einer freigegebenen Trainingszeit
+  const kind = istJugendfrei(b) ? await einzelPreis(tx, s, b.jugend_adrnr) : null;
+  const intern = !kind && istIntern(b);
+  const preis = kind ? kind.preis.betrag : intern ? b.preis : preisVon(s.platz, s.datum, s.von, s.bis, b.status === '3' ? '3' : '1', await preiseLesen(tx)).betrag;
   await tx`update tco.bookings
               set datum = ${s.datum}, time_start = ${hhmm(s.von)}, time_ende = ${hhmm(s.bis)}, platz = ${s.platz.name}, description = ${beschreibung(s)},
-                  preis = ${preis}, assigned = ${intern || !s.platz.abrechnen ? 'X' : ''}, text = ${e.text?.trim() || null}, geaendert = ${jetzt().datum},
+                  preis = ${preis}, assigned = ${intern || !s.platz.abrechnen ? 'X' : ''}, jugend_adrnr = ${kind?.jugend ?? null}, text = ${e.text?.trim() || null}, geaendert = ${jetzt().datum},
                   portal_geaendert = now()
             where bid = ${bid} and datum = ${datumAlt}`;
   return `Termin geändert: ${s.platz.name} am ${beschreibung(s)}.`;
@@ -961,15 +982,17 @@ export async function verwaltungAendern(tx: Db, bid: string, datumAlt: string, e
  * (auch von Abo- und EP3-Terminen) auf Platz, Tag und Uhrzeit des Ziels.
  */
 export async function verwaltungKopieren(tx: Db, bid: string, datumAlt: string, e: BuchungEingabe): Promise<{ bid: string; text: string }> {
-  const [b] = await tx`select bid, status, kunde, benutzer_id, coalesce(assigned, '') as assigned, preis, text from tco.bookings where bid = ${bid} and datum = ${datumAlt}`;
+  const [b] = await tx`select bid, status, kunde, benutzer_id, coalesce(assigned, '') as assigned, preis, text, jugend_adrnr from tco.bookings where bid = ${bid} and datum = ${datumAlt}`;
   if (!b) throw new BusinessError('Buchung nicht gefunden.', 404);
   const s = await verwaltungsSlot(tx, e);
-  const intern = istIntern(b);
-  const preis = intern ? 0 : preisVon(s.platz, s.datum, s.von, s.bis, '1', await preiseLesen(tx)).betrag;
+  const kind = istJugendfrei(b) ? await einzelPreis(tx, s, b.jugend_adrnr) : null;
+  const intern = !kind && istIntern(b);
+  const preis = kind ? kind.preis.betrag : intern ? 0 : preisVon(s.platz, s.datum, s.von, s.bis, '1', await preiseLesen(tx)).betrag;
   const neu = await neueBid(tx);
-  await tx`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, text, platz, benutzer_id, quelle)
+  await tx`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, text, platz, benutzer_id, quelle, jugend_adrnr)
            values (${neu}, ${s.datum}, ${hhmm(s.von)}, ${hhmm(s.bis)}, ${b.kunde}, '1', ${beschreibung(s)}, ${preis}, ${jetzt().datum},
-                   ${intern || !s.platz.abrechnen ? 'X' : ''}, ${e.text === undefined ? b.text : e.text?.trim() || null}, ${s.platz.name}, ${b.benutzer_id}, ${QUELLE})`;
+                   ${intern || !s.platz.abrechnen ? 'X' : ''}, ${e.text === undefined ? b.text : e.text?.trim() || null}, ${s.platz.name}, ${b.benutzer_id}, ${QUELLE},
+                   ${kind?.jugend ?? null})`;
   return { bid: neu, text: `Kopie angelegt: ${condense(b.kunde ?? '')} – ${s.platz.name} am ${beschreibung(s)}.` };
 }
 

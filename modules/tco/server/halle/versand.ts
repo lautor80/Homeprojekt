@@ -88,7 +88,7 @@ export async function rechnungPdfErzeugen(db: Db, v: Verein, rgnr: string, w?: S
   // Lastschrift: Zahlart und angekündigter Einzug werden beim Druck festgeschrieben (Vorschau schreibt nichts)
   // online voll bezahlt (Vorkasse, „Jetzt bezahlen“): „bezahlt“ statt Zahlungsziel – und keine Zahlart festschreiben
   const bezahlt = await onlineBezahlt(db, rgnr);
-  const ls = bezahlt ? null : await rechnungZahlart(db, v, { ...k, adrnr }, w);
+  const ls = bezahlt || Math.abs(k.betrag) < 0.005 ? null : await rechnungZahlart(db, v, { ...k, adrnr }, w);
   const pdf = await rechnungPdf(v, k, kontakt, pos, ls, bezahlt);
   return { pdf, kopf: { ...k, adrnr }, kontakt, lastschrift: ls };
 }
@@ -181,7 +181,7 @@ export const rechnungDownload = (link: string) => `Deine Rechnung kannst du 30 T
  * (mailtexte.ts) setzt dort den Platzhalter {Download} ein.
  */
 export function mailTexte(v: Verein, vorname: string, rgnrs: string[], link?: string | null, download: string | null = link ? rechnungDownload(link) : null,
-  lastschrift = false) {
+  lastschrift = false, /** alle Rechnungen über 0 € (ohneZahlbetrag) */ nichts = false) {
   const mehrere = rgnrs.length > 1;
   const nr = rgnrs.join(', ');
   const anrede = vorname || 'zusammen';
@@ -189,7 +189,8 @@ export function mailTexte(v: Verein, vorname: string, rgnrs: string[], link?: st
   const text = [
     `Hallo ${anrede},`, '',
     `vielen Dank dass du die Tennishalle des TC Oberthal genutzt hast. ${mehrere ? 'Anbei erhältst du deine Abrechnungen mit den Rechnungsnummern' : 'Anbei erhältst du deine Abrechnung mit der Rechnungsnummer'} ${nr}`
-      + (lastschrift ? '. Der Betrag wird wie auf der Rechnung angekündigt per SEPA-Lastschrift von deinem Konto eingezogen – du musst nichts weiter tun.'
+      + (nichts ? '. Zu zahlen ist nichts, sie dient nur deiner Information.'
+        : lastschrift ? '. Der Betrag wird wie auf der Rechnung angekündigt per SEPA-Lastschrift von deinem Konto eingezogen – du musst nichts weiter tun.'
         : ' mit der Bitte um Überweisung auf unser Vereinskonto.'), '',
     ...(download ? [download, ''] : []),
     'Vielen Dank und beste Grüße',
@@ -198,12 +199,20 @@ export function mailTexte(v: Verein, vorname: string, rgnrs: string[], link?: st
   return { betreff, text };
 }
 
-export function whatsappText(v: Verein, vorname: string) {
+/** Rechnungen alle über 0 € (z. B. Trainingskinder in den Ferien, durch Gutschein ausgeglichen)? Dann bittet die Nachricht nicht um Überweisung. */
+export async function ohneZahlbetrag(db: Db, rgnrs: string[]): Promise<boolean> {
+  const [r] = await db`select count(*)::int as n, count(*) filter (where abs(coalesce(betrag, 0)) < 0.005)::int as nichts from tco.rgkopf where rgnr_txt = any(${rgnrs}::text[])`;
+  return r.n > 0 && r.n === r.nichts;
+}
+/** Zusatz zu einem eigenen Mailtext des Vereins, der um Überweisung bitten kann */
+export const NICHTS_ZU_ZAHLEN = 'PS: Auf dieser Rechnung ist nichts zu zahlen, du musst nichts überweisen.';
+
+export function whatsappText(v: Verein, vorname: string, nichts = false) {
   return [
     `Hallo ${vorname || 'zusammen'},`, '',
     'vielen Dank, dass du die Tennishalle des TC Oberthal genutzt hast. Deine Abrechnung kannst du 30 Tage lang über folgenden Link herunterladen:', '',
     '[LINKS]', '',
-    'Bitte überweise den Betrag auf unser Vereinskonto.', '',
+    nichts ? 'Zu zahlen ist nichts, die Abrechnung dient nur deiner Information.' : 'Bitte überweise den Betrag auf unser Vereinskonto.', '',
     'Viele Grüße',
     v.ansprechpartner ?? '',
   ].join('\n');

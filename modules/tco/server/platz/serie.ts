@@ -5,6 +5,7 @@ import { gruppenLesen } from '../gruppen/logik.js';
 import { abrechnungGesperrt, einzelSetzen } from './aboabrechnung.js';
 import { minuten, preiseLesen } from '../halle/preis.js';
 import { freieTage } from './belegungen.js';
+import { JUGENDFREI_TEXT, jugendfreiPruefen } from './jugendfrei.js';
 import {
   belegungLesen, hhmm, isoWochentag, jetzt, plaetzeLesen, preisVon, QUELLE, regelnPruefen, wochentagText, type Platz, type Preis,
 } from './logik.js';
@@ -274,6 +275,7 @@ export async function serieBuchen(tx: Db, e: SerienBuchung): Promise<{ bids: str
   const heute = jetzt().datum;
   const bids: string[] = [];
   let anzahl = 0;
+  let kostenfrei = false;
   // mehrere Wochentage: je Platz und Wochentag eine eigene Abo-Serie (eigene Nummer, eigener Abo-Preis)
   const jeWochentag = serienStarts(e).length > 1;
   const preise = jeWochentag ? await preiseLesen(tx) : null;
@@ -286,12 +288,15 @@ export async function serieBuchen(tx: Db, e: SerienBuchung): Promise<{ bids: str
     const bid = `9${String(n).padStart(9, '0')}`;
     // vereinsintern, Mannschaft oder kostenfreier Platz: ohne Rechnung
     const ohneRechnung = !!e.intern || gruppe !== null;
+    // einmalige Buchung für ein Trainingskind in einer wegen der Ferien freigegebenen Trainingszeit: 0 € (jugendfrei.ts)
+    const kind = status === '1' && e.adrnr && (await jugendfreiPruefen(tx, p, freieTermine[0].datum, von, bis, e.adrnr)).frei ? e.adrnr : null;
+    if (kind) kostenfrei = true;
     const assigned = ohneRechnung || !p.abrechnen ? 'X' : '';
     for (const t of freieTermine) {
-      await tx`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, text, platz, benutzer_id, quelle, gruppe_id)
+      await tx`insert into tco.bookings (bid, datum, time_start, time_ende, kunde, status, description, preis, erstellt, assigned, text, platz, benutzer_id, quelle, gruppe_id, jugend_adrnr)
                values (${bid}, ${t.datum}, ${hhmm(von)}, ${hhmm(bis)}, ${kunde}, ${status}, ${`${dat(t.datum)} von ${hhmm(von)} bis ${hhmm(bis)} Uhr`},
-                       ${ohneRechnung ? 0 : betrag}, ${heute}, ${assigned}, ${e.text?.trim() || null}, ${p.name}, ${benutzerId}, ${QUELLE},
-                       ${e.gruppe_id ?? null})`;
+                       ${ohneRechnung || kind ? 0 : betrag}, ${heute}, ${assigned}, ${e.text?.trim() || null}, ${p.name}, ${benutzerId}, ${QUELLE},
+                       ${e.gruppe_id ?? null}, ${kind})`;
       anzahl++;
     }
     if (e.einzel && status === '3' && assigned === '') {
@@ -307,6 +312,6 @@ export async function serieBuchen(tx: Db, e: SerienBuchung): Promise<{ bids: str
     text: `${anzahl} Buchung(en) für ${gruppe ? `die Mannschaft ${gruppe}` : condense(e.adrnr ? kunde : e.intern!)} angelegt: ${gewaehlt.map((p) => p.name).join(', ')}, `
       + `${v.rhythmus} ${hhmm(von)}–${hhmm(bis)} Uhr${status === '3' ? ` (${bids.length} Abo-Serie(n))` : ''}`
       + (belegt.length ? `, ${belegt.length} belegte Termin(e) ausgelassen` : '')
-      + (v.ausgelassen.length ? `, ${v.ausgelassen.length} Termin(e) in den Ferien ausgelassen` : '') + '.',
+      + (v.ausgelassen.length ? `, ${v.ausgelassen.length} Termin(e) in den Ferien ausgelassen` : '') + '.' + (kostenfrei ? ` ${JUGENDFREI_TEXT}.` : ''),
   };
 }

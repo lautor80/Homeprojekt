@@ -12,9 +12,10 @@ import { DB, type Db, type Verein } from '../verein.js';
 import { addTage } from '../format.js';
 import {
   aboAnlegen, aboBeenden, aboTermineLesen, aboTerminVerwaltungStornieren, massenAendern, abosLesen, aboVorschau, belegungLesen, benutzerListe, benutzerZuordnen, buchungsPersonen, einzelAendern, einzelAnlegen,
-  einzelStornieren, aboTerminStornieren, hhmm, ichLesen, jetzt, meineLesen, platzLesen, platzLoeschen, plaetzeLesen, platzSpeichern, preisVon, regelnPruefen,
+  einzelStornieren, aboTerminStornieren, hhmm, ichLesen, jetzt, meineLesen, platzLesen, platzLoeschen, plaetzeLesen, platzSpeichern, preisVon, regelnPruefen, spielerAdrnr, JUGENDFREI,
   tagLesen, verwaltungAendern, verwaltungKopieren, verwaltungStornieren, ARTEN, type Ich,
 } from './logik.js';
+import { jugendfreiPruefen } from './jugendfrei.js';
 import { minuten, preiseLesen, preiswoche, preiszonen } from '../halle/preis.js';
 import { RHYTHMEN, serieBuchen, serienGruppen, verfuegbarkeit } from './serie.js';
 import {
@@ -818,12 +819,17 @@ export async function platzRoutes(app: FastifyInstance) {
       const b = (await belegungLesen(DB, [p], e.datum, e.datum, req.sitzung, i.benutzerId)).find((x) => (x.reserviert || x.bid !== e.bid) && x.von < bis && x.bis > von);
       if (b) fehler = b.fest ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr: ${b.fest.bezeichnung}.` : b.abo ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr für ein Abo reserviert.` : b.warteliste ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr der Warteliste angeboten.` : b.reserviert ? `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr wird gerade von jemand anderem gebucht.` : `Von ${hhmm(b.von)} bis ${hhmm(b.bis)} Uhr bereits belegt.`;
     }
-    const preis = preisVon(p, e.datum, von, bis, '1', await preiseLesen(DB));
+    // Trainingskind in einer wegen der Ferien freigegebenen Trainingszeit: 0 €; beim Ändern zählt der Spieler der Buchung
+    const [alt] = e.bid ? await DB`select spieler from tco.bookings where bid = ${e.bid} and benutzer_id = ${i.benutzerId}` : [];
+    const person = e.bid ? await spielerAdrnr(DB, i, alt?.spieler) : (await buchungsPersonen(DB, i)).find((x) => x.adrnr === (e.fuer || i.adrnr))?.adrnr;
+    const jugend = await jugendfreiPruefen(DB, p, e.datum, von, bis, person);
+    const preis = jugend.frei ? JUGENDFREI : preisVon(p, e.datum, von, bis, '1', await preiseLesen(DB));
+    const hinweis = jugend.teil ? `Für Kinder im Jugendtraining ist an diesem Tag nur ${hhmm(jugend.teil.von)}–${hhmm(jugend.teil.bis)} Uhr frei. Liegt die Buchung ganz in dieser Zeit, kostet sie 0 €.` : null;
     // Vorkasse (#558): nur für eine neue Buchung – maßgeblich ist der Buchende, auch wenn er für jemanden aus der Familie bucht
     // (so legt /platz/buchungen sie auch an). Ohne Pflicht ggf. die Wahl „gleich online bezahlen“ (Einstellung, 27.12.2026).
     const vorkasse = !e.bid ? await vorkassePflicht(DB, i, p, preis.betrag) : null;
     const vorkasse_wahl = !e.bid && !vorkasse ? await vorkasseWahl(DB, p, preis.betrag) : null;
-    return { fehler, preis, vorkasse, vorkasse_wahl };
+    return { fehler, preis, hinweis, vorkasse, vorkasse_wahl };
   });
 
   app.post('/platz/buchungen', buchen, async (req) => {

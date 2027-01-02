@@ -4,7 +4,7 @@ teil: 2
 reihenfolge: 20
 apps: /tco/platz-buchen
 fuer: Mitglieder, Hallennutzer, Hallenwart
-stand: 2026-12-27
+stand: 2027-01-02
 ---
 Hier buchst du Plätze in der Halle und auf der Freianlage, siehst deine Buchungen und Rechnungen und setzt dich auf die Warteliste, wenn deine Wunschzeit belegt ist.
 
@@ -42,6 +42,19 @@ Für die Halle zeigt eine zweite Legende **Preis je Stunde (Farbe der Zeitspalte
 Ist die Zeit inzwischen von jemand anderem reserviert, zeigt der Dialog einen Hinweis – wähle eine andere Zeit. War deine Reservierung abgelaufen, holst du sie mit **Erneut reservieren** zurück.
 
 Du bekommst eine Bestätigung per E-Mail, mit dem Termin als Kalendereintrag im Anhang.
+
+### Halle in den Ferien: freie Trainingszeiten
+
+In den Schulferien, an Feiertagen und an trainingsfreien Samstagen fällt das Jugendtraining aus. Hat der Verein diese Hallenzeiten freigegeben, sind sie im Kalender frei und jeder kann sie buchen.
+
+- **Mitglieder und Gäste** zahlen den normalen Hallenpreis.
+- **Kinder im Jugendtraining** zahlen **0 € Stundenbeitrag**. Wähle unter **Für wen?** das Kind aus, oder das Kind bucht mit dem eigenen Zugang. Der Dialog zeigt den Preis, bevor du buchst.
+
+![Dialog „Platz buchen“: Ferienstunde für ein Kind im Jugendtraining mit 0 € Stundenbeitrag (Beispiel mit erfundenen Namen)](bilder/platz-buchen-ferienstunde.png)
+
+Nach der Buchung kommt wie immer die Bestätigung. Für die Stunde gibt es auch eine Rechnung, aber über 0 € und mit dem Hinweis **Buchung eines Trainingstermins**. Zu überweisen ist nichts.
+
+Das Kind ist dabei nicht an die eigene Trainingszeit gebunden: Es kann **jede** ausgefallene Stunde des Jugendtrainings buchen. Die 0 € gelten nur, wenn die Buchung ganz in diesen Zeiten liegt. Reicht sie darüber hinaus, kostet sie den normalen Preis. Der Dialog nennt dann die freie Zeit.
 
 ### Neu beim Verein: Hallenstunde gleich bezahlen (Vorkasse)
 
@@ -335,4 +348,5 @@ Jede Funktion der App mit Weg, Berechtigung und Folge. **Wer darf** nennt die ü
 | Meine Buchung ist storniert mit „Vorkasse nicht bezahlt“. | Die Zahlungsfrist war abgelaufen. Buche neu und bezahle gleich. Hast du trotzdem bezahlt, erstattet der Kassenwart den Betrag. |
 | Der Knopf **Speichern** fehlt. | Die Buchung wartet auf die Zahlung oder ist schon bezahlt. Bezahlen bzw. stornieren und neu buchen. |
 | Der Knopf zum Stornieren fehlt. | Die Stornofrist ist vorbei oder die Buchung ist schon abgerechnet. Sprich den Hallenwart an. |
+| Mein Kind ist im Jugendtraining, die Ferienstunde kostet trotzdem etwas. | Prüfe, ob unter **Für wen?** das Kind steht und die Buchung ganz in der ausgefallenen Trainingszeit liegt. Stimmt beides, melde dich beim Jugendwart: Dann fehlt der Vertrag Jugendtraining. |
 | Ich bekomme keine Push-Nachricht. | Push muss auf dem Gerät eingeschaltet sein, siehe [Startseite und Navigation](kapitel:tco-startseite). |

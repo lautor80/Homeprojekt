@@ -15,7 +15,7 @@ export async function preisteileAufbauen(db: Db): Promise<PreisteileErgebnis> {
   const p = await preiseLesen(db);
   const v = await vereinLesen(db);
   const rows = await db`
-    select b.bid, b.datum::text, b.time_start::text, b.time_ende::text, b.kunde, b.status, b.platz, c.status_abw,
+    select b.bid, b.datum::text, b.time_start::text, b.time_ende::text, b.kunde, b.status, b.platz, c.status_abw, b.jugend_adrnr is not null as jugendfrei,
            r.rgnr_txt, k.adrnr
       from tco.bookings b
       left join tco.bookings_ch c on c.bid = b.bid
@@ -34,7 +34,8 @@ export async function preisteileAufbauen(db: Db): Promise<PreisteileErgebnis> {
     pr.teile.forEach((t, i) => zeilen.push({
       bid: b.bid, datum: b.datum, teil: i + 1, art: status === '3' ? 'Abo' : 'Einzel', prod_key: t.prodKey, preisklasse: t.text,
       von: t.von, bis: t.bis === '24:00' ? '23:59:59' : t.bis, stunden: Math.round((t.minuten / 60) * 100) / 100, stundenpreis: t.stundenpreis,
-      betrag: t.betrag, kunde: b.kunde ?? null, rgnr_txt: b.rgnr_txt ?? null, adrnr: b.adrnr ?? null,
+      betrag: b.jugendfrei ? 0 : t.betrag, // kostenfreie Ferienstunde eines Trainingskinds: Stunden ja, Umsatz nein
+      kunde: b.kunde ?? null, rgnr_txt: b.rgnr_txt ?? null, adrnr: b.adrnr ?? null,
     }));
   }
   await db`delete from tco.halle_preisteile`;

@@ -213,7 +213,7 @@ test('Rechnung durch Guthaben auf 0 € ausgeglichen: mit dem Versand bezahlt, o
   await sql`update tco.rgkopf set status = '2', versendet = null, gedruckt = current_date where rgnr_txt = ${RG}`;
   let r = await admin('POST', `${H}/${RG}/status`, { aktion: 'versendet' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.match(r.body.text, /durch Guthaben auf 0 € ausgeglichen/);
+  assert.match(r.body.text, /0 €, nichts zu zahlen und damit abgeschlossen/);
   let [k] = await sql`select status, versendet::text as versendet, bezahlt::text as bezahlt from tco.rgkopf where rgnr_txt = ${RG}`;
   assert.deepEqual([k.status, !!k.versendet, !!k.bezahlt], ['4', true, true], 'bezahlt mit dem Versand – es fließt kein Geld');
 
@@ -227,7 +227,7 @@ test('Rechnung durch Guthaben auf 0 € ausgeglichen: mit dem Versand bezahlt, o
   await sql`update tco.rgkopf set betrag = 15 where rgnr_txt = ${RG}`;
   r = await admin('POST', `${H}/${RG}/status`, { aktion: 'versendet' });
   assert.equal(r.status, 200, JSON.stringify(r.body));
-  assert.doesNotMatch(r.body.text, /Guthaben/);
+  assert.doesNotMatch(r.body.text, /nichts zu zahlen/);
   [k] = await sql`select status, bezahlt from tco.rgkopf where rgnr_txt = ${RG}`;
   assert.deepEqual([k.status, k.bezahlt], ['3', null]);
   await sql`update tco.rgkopf set betrag = 0 where rgnr_txt = ${RG}`;
