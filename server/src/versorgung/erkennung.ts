@@ -4,9 +4,9 @@
  * (lokal, ohne KI), hier nur reine Mustererkennung. Erkannt wird, was eindeutig dasteht; alles andere bleibt leer.
  * Beträge sind brutto. Ein Grundpreis „pro Jahr“ wird in €/Monat umgerechnet.
  */
-import { zahlOder0 } from '../../../server/src/zahlen.js';
-import { plusTage } from './logik.js';
-import { plusMonate, type FristEinheit } from './versorgung.js';
+import { zahlOder0 } from '../zahlen.js';
+import { plusTage } from './zeitraum.js';
+import { plusMonate, type FristEinheit } from './vertrag.js';
 
 export interface Erkannt {
   anbieter?: string;

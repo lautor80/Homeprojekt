@@ -4,9 +4,9 @@ teil: 3
 reihenfolge: 40
 apps: /tco/zaehler
 fuer: Platzwart, Vorstand
-stand: 2026-12-25
+stand: 2027-01-02
 ---
-Hier erfasst du die Stände von Strom, Gas, Wasser, Wärme und Photovoltaik und siehst, wie sich der Verbrauch entwickelt.
+Hier erfasst du die Stände von Strom, Gas, Wasser, Wärme und Photovoltaik und siehst, wie sich der Verbrauch entwickelt. Zu jedem Zähler hinterlegst du den Versorgungsvertrag; daraus rechnet das Portal Kosten, Nachzahlung und Kündigungsfrist.
 
 Du findest die App im Menü unter **Instandhaltung → Zählerstände**.
 
@@ -31,6 +31,7 @@ Die Reiter:
 | --- | --- |
 | **Übersicht** | alle Zähler als Karten oder Liste |
 | **Auswertung** | Verbrauch oder Kosten mehrerer Zähler im Vergleich |
+| **Verträge** | Versorgungsvertrag je Zähler: Preise, Fristen, Hochrechnung, Tarifvergleich, Dokumente |
 | **Ablesungen** | alle erfassten Stände |
 | **Stammdaten** | Zähler anlegen und pflegen (nur Verwalter) |
 
@@ -105,15 +106,32 @@ Beim **Sichern** prüft das Portal den Stand („Wird geprüft …“). Ist der 
 
 Knöpfe: **Zählerstand erfassen**, **QR-Code** (zum Ausdrucken und Aufkleben) und **Stammdaten ändern** (nur Verwalter).
 
-![Detailseite eines Zählers: Kopf mit Fälligkeit und Preisen, Kennzahlen und Zählerstand-Verlauf (Testdaten)](bilder/zaehler-detail.png)
+![Detailseite eines Zählers: Kopf mit Fälligkeit und Versorgungsvertrag, Kennzahlen und Hochrechnung (Testdaten)](bilder/zaehler-detail.png)
 
 | Bereich | Inhalt |
 | --- | --- |
+| **Versorgungsvertrag** | laufender Anbieter mit Tarif; ein Klick öffnet den Reiter **Verträge**. Darunter steht, wenn du wegen einer Preiserhöhung oder Frist handeln solltest |
 | **Kennzahlen** | **Letzte Ablesung**, **Nächste Ablesung fällig**, **Ø Verbrauch je Tag**, **Laufendes Jahr**, **Vorjahr**, **Prognose Jahr**, **Kosten-Prognose Jahr**, **Jahresziel** (mit Warnung „Jahresziel wird voraussichtlich überschritten“) |
+| **Hochrechnung <Jahr>** | Verbrauch je Monat und was bis zum Jahresende zu erwarten ist, siehe unten |
 | **Zählerstand-Verlauf** | Stände über die Zeit (ab zwei Ablesungen) |
 | Verbrauch je Monat | die letzten 24 Monate; geschätzte Monate sind schraffiert |
 | **Jahresvergleich** | Verbrauch der Jahre nebeneinander |
 | **Ablesungen** | alle Stände des Zählers mit **Datum**, **Art**, **Erfasst von**, **Foto** (Kamera-Symbol öffnet das Foto) und **Notiz**; Stift-Symbol **Ändern**, Papierkorb **Löschen** (mit Rückfrage und Grund) |
+
+### Hochrechnung bis zum Jahresende
+
+Volle Balken sind Verbrauch laut Ablesungen. **Schraffierte Balken** sind hochgerechnet: der Rest des laufenden Monats und die kommenden Monate.
+
+![Hochrechnung: volle Balken bis August, schraffierte Balken von September bis Dezember, dazu errechnete Kurve, Vorjahr und Plan (Testdaten)](bilder/zaehler-hochrechnung.png)
+
+| Anzeige | Bedeutung |
+| --- | --- |
+| **errechnete Kurve** | was nach dem Vorjahr (sonst nach dem Plan) zu erwarten war, nach Jahreszeit verteilt |
+| **aktualisierte Schätzung** | zuschaltbar: die Kurve, angepasst an den bisherigen Verbrauch |
+| Ampel neben der Überschrift | ob der Plan (Jahresverbrauch im Vertrag, sonst das **Jahresziel**) voraussichtlich eingehalten wird |
+| **je Monat** / **aufgelaufen** | einzelne Monate oder Summe seit Januar |
+
+Das Portal kennt den üblichen Jahresverlauf: Gas braucht im Winter mehr, Strom etwas mehr. Je mehr vollständige Jahre du erfasst hast, desto stärker zählt dein eigener Verlauf. Mit nur einer Ablesung gibt es noch keine Hochrechnung.
 
 ## Auswertung
 
@@ -121,7 +139,43 @@ Filter: **Zähler** (mehrere wählbar), **Von (Monat)**, **Bis (Monat)**, **Rast
 
 ![Auswertung mehrerer Zähler: Verbrauch je Monat als Säulen und Tabelle mit Summe (Testdaten)](bilder/zaehler-auswertung.png)
 
-Je Einheit erscheint ein Säulendiagramm und darunter eine Tabelle mit einer Spalte je Zähler und der **Summe**. Messen die Zähler in verschiedenen Einheiten (kWh, m³), gibt es je Einheit ein Diagramm – zum Vergleich über alle Zähler wählst du **Kosten**. Für Zähler ohne Preise werden keine Kosten berechnet. Diagramme lassen sich in eine Präsentation übernehmen.
+Je Einheit erscheint ein Säulendiagramm und darunter eine Tabelle mit einer Spalte je Zähler und der **Summe**. Messen die Zähler in verschiedenen Einheiten (kWh, m³), gibt es je Einheit ein Diagramm – zum Vergleich über alle Zähler wählst du **Kosten**. Die Kosten kommen aus dem **Versorgungsvertrag** des Zählers, für Tage ohne Vertrag aus den Preisen der Stammdaten. Ohne beides werden keine Kosten berechnet. Diagramme lassen sich in eine Präsentation übernehmen.
+
+## Verträge
+
+Je Zähler ein Vertrag mit dem Versorger. Oben wählst du das **Jahr**, darunter steht je Zähler eine Karte. Sehen kannst du den Reiter mit dem Recht *Versorgungsverträge der Zähler ansehen*.
+
+![Reiter Verträge: Kacheln mit Verbrauch, Preis, Hochrechnung und Kündigungsfrist, Hinweise, Zeitstrahl, Vertragsliste, Tarifvergleich und Trend mit schraffierten Balken (Testdaten)](bilder/zaehler-vertraege.png)
+
+| Auf der Karte | Bedeutung |
+| --- | --- |
+| **Verbrauch letzte 12 Monate** | aus den Ablesungen, Grundlage für den Tarifvergleich |
+| **Aktueller Preis** | heute gültiger Arbeitspreis, Grundpreis und Abschlag |
+| **Hochrechnung <Jahr>** | erwartete Kosten und ob eine Nachzahlung oder ein Guthaben zu erwarten ist |
+| **Kündbar bis** | bis dahin muss die Kündigung beim Anbieter sein |
+| **Verbrauch gegen Plan** | Prognose gegen den geplanten Jahresverbrauch; Warnung ab 10 % darüber |
+| Ampel | grün **Fristen ok**, gelb = Frist in den nächsten acht Wochen, rot **Handeln** = Preiserhöhung oder Ende erreicht |
+| Zeitstrahl | Verträge der letzten Jahre, rote Linie = heute, gestrichelt = Preisänderung |
+| **Tarifvergleich** | laufender Vertrag gegen erfasste Angebote, im ersten Jahr mit Bonus und in den Folgejahren |
+| **Trend <Jahr>** | Verbrauch je Monat mit schraffierten Balken für die Hochrechnung |
+
+Solange ein Vertrag läuft, rechnen auch Übersicht, Detailseite und Auswertung mit seinen Preisen. **Gebucht wird dadurch nichts**; Rechnungen und Abschläge bleiben in der Buchhaltung.
+
+Bei **Gas** zählt der Zähler m³, der Preis gilt je kWh. Trage dafür in den Stammdaten den Faktor ein (Brennwert × Zustandszahl von der Gasrechnung) und als Verbrauchseinheit kWh. Fehlt das, erscheint ein Hinweis auf der Karte. Wasser rechnet in €/m³.
+
+### Ein Vertrag im Detail
+
+Ein Klick auf die Zeile oder den Balken im Zeitstrahl öffnet den Vertrag.
+
+![Vertrag im Detail: Laufzeit, Online-Zugang, Hinweise, Kosten des Jahres, Preise ab Stichtag und Anlagen (Testdaten)](bilder/zaehler-vertrag-detail.png)
+
+Hier stehen Laufzeit und Kündigungsfrist, der **Online-Zugang** zum Kundenportal, die Kosten des Jahres, alle **Preise** mit ihrem Stichtag und die **Anlagen**. Das Passwort ist verdeckt. Zeigen oder kopieren kann es nur, wer Verträge pflegen darf.
+
+### Vertrag anlegen oder ändern
+
+![Vertrag ändern: Zähler, Anbieter, Laufzeit, Abschlag, Plan, Online-Zugang und Anlagen (Testdaten)](bilder/zaehler-vertrag-aendern.png)
+
+Am schnellsten geht es mit dem Dokument: Ziehe die Auftrags- oder Vertragsbestätigung als PDF auf die Karte des Zählers. Anbieter, Preise, Laufzeit und Nummern sind dann vorbelegt. Vergleiche sie mit dem Dokument und klicke **Sichern**. Gelesen wird auf dem Portal-Server, ohne KI und ohne Kosten.
 
 ## Ablesungen
 
@@ -144,12 +198,12 @@ Nur wer die Instandhaltung verwaltet. **Zähler anlegen** bzw. Klick auf eine Ze
 | **Einheit (Ablesung)**, **Verbrauchseinheit**, **Faktor** | z. B. Gas: abgelesen in m³, Verbrauch in kWh mit Faktor |
 | **Vorkommastellen des Zählwerks** | damit das Portal einen Überlauf (999999 → 000000) erkennt |
 | **Ableseintervall (Tage)** | z. B. 30; daraus die Fälligkeit |
-| **Arbeitspreis**, **Grundpreis (€ je Monat, brutto)** | für Kosten und Kosten-Prognose |
+| **Arbeitspreis**, **Grundpreis (€ je Monat, brutto)** | für Kosten und Kosten-Prognose, solange kein Versorgungsvertrag gilt |
 | **Jahresziel** | Verbrauch je Kalenderjahr; Überschreiten wird gewarnt |
 | **Aktiv (wird abgelesen)** | inaktive Zähler fallen aus Ablesebogen und Fälligkeit |
 | **Notiz** | freier Text |
 
-Die Liste zeigt **Nummer**, **Bezeichnung**, **Medium**, **Standort**, **Einheit**, **Faktor**, **Intervall**, **Preise**, **Jahresziel** und **Status**. Je Zeile **Ändern** und **Löschen** (mit Rückfrage und Grund). Einen Zähler mit Ablesungen setzt du besser auf inaktiv, statt ihn zu löschen.
+Die Liste zeigt **Nummer**, **Bezeichnung**, **Medium**, **Standort**, **Einheit**, **Faktor**, **Intervall**, **Preise**, **Jahresziel** und **Status**. Je Zeile **Ändern** und **Löschen** (mit Rückfrage und Grund). Ein Zähler mit Ablesungen oder Verträgen lässt sich nicht löschen; setze ihn auf inaktiv.
 
 ## Stände aus einer CSV-Datei übernehmen
 
@@ -162,7 +216,7 @@ Die Liste zeigt **Nummer**, **Bezeichnung**, **Medium**, **Standort**, **Einheit
 
 ## Funktionen im Einzelnen
 
-Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Zählerstände ansehen …*, *Zählerstände erfassen …* und *Zähler pflegen …* unter **Administration → Rollen**. Änderungen stehen in den Änderungsbelegen.
+Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche Rolle; maßgeblich sind die Rechte *Zählerstände ansehen …*, *Zählerstände erfassen …*, *Zähler pflegen …* und *Versorgungsverträge der Zähler …* unter **Administration → Rollen**. Änderungen stehen in den Änderungsbelegen.
 
 ![Dialog „Zählerstand erfassen“ mit Zähler, Datum, Stand, Art, Notiz und Foto (Testdaten)](bilder/zaehler-erfassen.png)
 
@@ -201,6 +255,41 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - **Wer darf:** Verwalter mit *Zähler pflegen*.
 - **Danach:** Faktor, Preise und Jahresziel wirken sofort auf Verbrauch, Kosten und Warnungen, auch rückwirkend in den Auswertungen.
 
+### Versorgungsvertrag anlegen / ändern
+- **So geht es:** Reiter **Verträge** → **Vertrag anlegen** (oder **Vertrag** auf der Karte) → Zähler, Anbieter, Lieferbeginn, Preise, Laufzeit → **Sichern**. Ändern: Vertrag anklicken → **Ändern**.
+- **Wer darf:** wer Zähler pflegt, mit *Versorgungsverträge der Zähler pflegen*.
+- **Danach:** Kosten, Prognose und Fristen rechnen mit dem Vertrag. Läuft schon ein Vertrag, fragt das Portal, ob er am Vortag endet.
+
+### Preisänderung erfassen
+- **So geht es:** Vertrag anklicken → **Neuer Preis ab Stichtag** → **Gültig ab**, Arbeitspreis, Grundpreis, Abschlag → **Preis sichern**. Stift ändert, Papierkorb löscht einen Preis.
+- **Wer darf:** wie Vertrag anlegen.
+- **Danach:** Bis zum Stichtag gilt der alte Preis. Liegt eine Erhöhung in der Zukunft, zeigt das Portal das Sonderkündigungsrecht.
+
+### Folgevertrag anlegen
+- **So geht es:** auf der Karte **Folgevertrag**, oder im Angebot **Als Folgevertrag abschließen** → Angaben prüfen → **Sichern**.
+- **Wer darf:** wie Vertrag anlegen.
+- **Danach:** Der laufende Vertrag endet am Vortag, der neue wird am Startdatum von selbst der laufende. Gekündigt wird dadurch nicht; meist übernimmt das der neue Anbieter.
+
+### Angebot erfassen und Tarife vergleichen
+- **So geht es:** auf der Karte **Angebot** → Anbieter, Preise, Bonus → **Sichern**. Angebote mit Vorkasse blendest du mit **Angebote mit Vorkasse zeigen** ein.
+- **Wer darf:** wie Vertrag anlegen.
+- **Danach:** Der Tarifvergleich zeigt die Jahreskosten bei deinem Verbrauch und den Unterschied zum laufenden Vertrag.
+
+### Vertragsdokument ablegen
+- **So geht es:** Datei auf die Seite, die Karte oder in **Anlagen** ziehen (auch Strg+V oder **Scannen**), oder **Link verknüpfen** / **Paperless-Dokument verknüpfen**.
+- **Wer darf:** wie Vertrag anlegen.
+- **Danach:** Die Datei liegt in Paperless. Passt der Anbieter zum laufenden Vertrag, landet sie dort; sonst öffnet sich ein neuer Vertrag mit vorbelegten Angaben.
+
+### Online-Zugang ansehen
+- **So geht es:** Vertrag anklicken → **Online-Zugang** → Auge zeigt, Kopier-Symbol kopiert das Passwort.
+- **Wer darf:** nur wer Verträge pflegt; andere sehen „hinterlegt“.
+- **Danach:** nichts wird geändert. In den Änderungsbelegen ist das Passwort unkenntlich.
+
+### Versorgungsvertrag löschen
+- **So geht es:** Vertrag anklicken → **Löschen** → Grund → **Löschen**.
+- **Wer darf:** wie Vertrag anlegen.
+- **Danach:** Vertrag und Preise sind weg, die Dokumente bleiben in Paperless. Einem beendeten Vertrag gibst du besser ein **Ende**, damit frühere Jahre weiter richtig rechnen.
+
 ### Deaktivieren / Wieder aktivieren
 - **So geht es:** Stammdaten-Menü **Deaktivieren** bzw. **Wieder aktivieren**.
 - **Wer darf:** wie Zähler anlegen.
@@ -208,7 +297,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 
 ### Zähler löschen
 - **So geht es:** Stammdaten-Menü **Löschen** → Grund → **Löschen**.
-- **Wer darf:** wie Zähler anlegen; nur Zähler ohne Ablesungen (sonst deaktivieren).
+- **Wer darf:** wie Zähler anlegen; nur Zähler ohne Ablesungen und ohne Verträge (sonst deaktivieren).
 - **Danach:** Der Zähler ist entfernt.
 
 ## Gut zu wissen
@@ -216,7 +305,7 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 - Ist ein Stand kleiner als der letzte oder liegt das Datum in der Zukunft, lässt sich nicht sichern.
 - Wird ein Zähler getauscht, erfasst du den Endstand des alten als **Ausbau** und den Anfangsstand des neuen als **Einbau**. Der Verbrauch läuft dann korrekt weiter.
 - Monate, deren Verbrauch auf einer Schätzung beruht, sind in den Diagrammen schraffiert.
-- Überfällige Ablesungen stehen im Arbeitsvorrat.
+- Überfällige Ablesungen stehen im Arbeitsvorrat, ebenso Kündigungsfristen in den nächsten acht Wochen, Preiserhöhungen, ein Zähler ohne Folgevertrag und die Ablesung zum Vertragswechsel.
 
 ## Wenn etwas nicht klappt
 
@@ -227,4 +316,5 @@ Jede Funktion mit Weg, Berechtigung und Folge. **Wer darf** nennt die übliche R
 | „Der Zähler aus dem QR-Code ist nicht (mehr) vorhanden“. | Wähle den Zähler unten aus und lass den QR-Code neu drucken. |
 | Der Stand aus dem Foto ist falsch. | Korrigiere ihn im Feld. Bei Anzeigen mit Strichziffern und bei Ziffern, die gerade weiterrollen, passiert das am ehesten. |
 | Das Foto wählt keinen Zähler aus. | In den Stammdaten fehlt die Zählernummer, oder sie ist auf dem Foto nicht zu lesen. |
-| Keine Kosten sichtbar. | Im Zähler fehlen Arbeits- oder Grundpreis. |
+| Keine Kosten sichtbar. | Der Zähler hat weder einen Versorgungsvertrag noch Preise in den Stammdaten. |
+| Keine schraffierten Balken. | Es braucht zwei Ablesungen und entweder einige Monate aus dem Vorjahr oder einen geplanten Jahresverbrauch im Vertrag. |

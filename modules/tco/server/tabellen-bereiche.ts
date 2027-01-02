@@ -73,7 +73,7 @@ export const TCO_TABELLEN: TabellenBereich[] = [
   { bereich: 'Instandhaltung', app: 'Schadensmeldungen', tabellen: ['ih_*'] },
   { bereich: 'Instandhaltung', app: 'Inventar', tabellen: ['inv_*'] },
   { bereich: 'Mein Bereich', app: 'Ausleihe', tabellen: ['verleih_*'] },
-  { bereich: 'Instandhaltung', app: 'Zählerstände', tabellen: ['zaehler*'] },
+  { bereich: 'Instandhaltung', app: 'Zählerstände', tabellen: ['zaehler*', 'versorgung*'] },
   // Vorstand
   { bereich: 'Vorstand', app: 'Vorstandssitzungen', tabellen: ['vs_*'] },
   { bereich: 'Vorstand', app: 'Checklisten', tabellen: ['cl_*'] },

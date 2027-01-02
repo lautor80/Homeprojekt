@@ -4,8 +4,8 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { STANDARD, anteilBis, monateAusAblesungen, monateAusTagen, profilArt, trendRechnen, trendSchaetzer } from '../../modules/miete/server/trend.js';
-import { planStand } from '../../modules/miete/web/planStand.js';
+import { STANDARD, anteilBis, monateAusAblesungen, monateAusTagen, profilArt, trendRechnen, trendSchaetzer } from '../src/versorgung/trend.js';
+import { planStand } from '../../web/src/components/zaehler/planStand.js';
 import { hochrechnung, type Versorgung } from '../../modules/miete/server/versorgung.js';
 
 const nah = (a: number | null, b: number, tol = 0.5) => assert.ok(a !== null && Math.abs(a - b) <= tol, `${a} ≉ ${b}`);
@@ -116,6 +116,16 @@ test('Errechnete Kurve aus einem teilweise abgelesenen Vorjahr: hochgerechnet, P
   // zu wenig Vorjahr (Dezember) oder gar keins: keine Kurve
   assert.equal(kurve([{ datum: '2024-11-30', stand: 0 }, { datum: '2025-06-30', stand: 700 }]).erwartet, null);
   assert.equal(kurve([{ datum: '2025-01-31', stand: 0 }, { datum: '2025-06-30', stand: 700 }]).erwartetAus, null);
+});
+
+test('Balken am Jahresanfang: Vorjahr endet im September – hochgerechnet wird nach der errechneten Kurve', () => {
+  // 01.01.–30.09.2025 = 900 gleichmäßig → 1.200 im Jahr; Januar 2026, noch keine Ablesung
+  const t = trendRechnen(monateAusAblesungen([{ datum: '2024-12-31', stand: 0 }, { datum: '2025-09-30', stand: 900 }], STANDARD.gleich)!, 'gleich', 2026);
+  assert.equal(t.prognose, null);
+  for (const m of t.monate) { assert.equal(m.ist, null); nah(m.prognose, 100, 1e-6); }
+  // Jahr vor dem Einbau des Zählers: keine Balken, auch nicht aus dem Plan
+  const davor = trendRechnen(monateAusAblesungen([{ datum: '2025-01-01', stand: 0 }, { datum: '2025-09-30', stand: 900 }], STANDARD.gleich)!, 'gleich', 2024, { plan: 1200 });
+  assert.ok(davor.monate.every((m) => m.prognose === null));
 });
 
 test('Ampel: Schätzung gegen den Plan, ohne Plan gegen die errechnete Kurve', () => {

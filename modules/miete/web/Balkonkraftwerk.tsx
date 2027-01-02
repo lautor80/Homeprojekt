@@ -16,7 +16,7 @@ import { toast } from '@core/toast';
 import { dat, eur, M, monatText, Tabelle, type Spalte } from './util';
 import { HausAuswahl, hausText, mitHaus, useHaus } from './haus';
 import { Ansichten } from './Ansichten';
-import { TrendDiagramm, type Trend } from './TrendDiagramm';
+import { TrendDiagramm, type Trend } from '@core/components/zaehler/TrendDiagramm';
 import { PvAnkerDialog, type AnkerStand } from './PvAnker';
 import { PvKombiDiagramm } from './PvKombiDiagramm';
 import { PvNetzDiagramm } from './PvNetzDiagramm';

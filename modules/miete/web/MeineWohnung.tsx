@@ -11,7 +11,7 @@ import { StandErfassenDialog } from '@core/components/zaehler/StandErfassung';
 import { toast } from '@core/toast';
 import { useCan } from '@core/session';
 import { HausAuswahl, hausParam, mitHaus } from './haus';
-import { TrendDiagramm, type Trend } from './TrendDiagramm';
+import { TrendDiagramm, type Trend } from '@core/components/zaehler/TrendDiagramm';
 import { AuswahlFeld, dat, eur, M, Tabelle } from './util';
 import { ADRESSEN, ARTEN } from './ZaehlerErfassen';
 

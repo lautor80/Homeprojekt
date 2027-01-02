@@ -15,7 +15,7 @@ import { HausAuswahl, mitHaus, useEigen, useHaus } from './haus';
 import { ZaehlerFotos } from './ZaehlerFotos';
 import { ZaehlerImportDialog } from './ZaehlerImport';
 import { ShellyEinrichten, ShellyVerlauf, ShellyZeile, type ShellyKurz } from './Shelly';
-import { TrendDiagramm, trendZeigen, type Trend } from './TrendDiagramm';
+import { TrendDiagramm, trendZeigen, type Trend } from '@core/components/zaehler/TrendDiagramm';
 import { DIALOG_BREITE } from '@core/geraet';
 import { AusgeblendeteSchalter, ZaehlerAktionen, ZaehlerLoeschen } from './ZaehlerAktionen';
 import { Navigate, useNavigate } from 'react-router-dom';

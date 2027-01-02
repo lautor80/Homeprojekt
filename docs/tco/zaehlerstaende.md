@@ -16,4 +16,16 @@ Detailseite mit Kennzahlen, Diagrammen **Stand-Verlauf** (Zählerwechsel markier
 - Stammdaten: Kamera-Symbol neben der Zählernummer (`NummerFeld`).
 - Erprobt mit 28 **nachgestellten** Fotos (Rollen, Siebensegment, Gas, Wasser; schräg, dunkel, unscharf): Nummer 28 von 28, Stand 25 von 28. Mit 7 echten Fotos (digitale Zweirichtungszähler, Drehstromzähler mit Rollen) nachgebessert: Nummer 7 von 7, Stand vorher 3, jetzt 7 von 7. Die Regeln sind an diesen Fotos entstanden, neue Zählertypen können also schlechter abschneiden. Schwach bleibt eine Anzeige im Schatten auf kleinen oder dunklen Bildern. Echte Fotos und Nummern gehören nicht ins (öffentliche) Repository. Tests `server/test/zaehlerfoto.test.ts`.
 
+**Versorgungsverträge** (02.01.2027, Torsten: „Beide sollen die gleichen Funktionen erhalten“): Reiter *Verträge* mit denselben Funktionen wie in der Vermietung ([Versorgungsverträge](../vermietung.md#versorgungsverträge)).
+- **Ein Code für beide Apps:** Rechenkern und Routen `server/src/versorgung/` (`zeitraum`, `vertrag`, `trend`, `auswertung`, `preis`, `erkennung`, `anlagen`, `routes`), Oberfläche `web/src/components/zaehler/Versorgung.tsx` und `TrendDiagramm.tsx`. Der Verein ergänzt nur `zaehler/vertraege.ts` (Tabellen, Umrechnung, Kennzahlen) und `web/zaehler/Vertraege.tsx`.
+- **Daten:** Migration `295_zaehler_vertraege.sql`: `tco.versorgung`, `tco.versorgung_preise`, `tco.versorgung_anlagen`. Rechte `tco.versorgung:display` (vorbelegt für Rollen mit `tco.zaehler:display`) und `:edit` (Rollen mit `tco.zaehler:admin`). Keine eigene Kachel. Das Passwort des Kundenportals ist verschlüsselt gespeichert, steht nie in Listen und ist im Änderungsbeleg maskiert.
+- **Stichtag:** Eine Ablesung gilt hier zu **Tagesbeginn** (Vermietung: Tagesende). `verbrauchStaende` schiebt die Reihe für den gemeinsamen Kern um einen Tag zurück. Zählerwechsel, Überlauf und Faktor sind schon eingerechnet.
+- **Preise:** je kWh, bei Wasser je m³. Gas braucht Faktor und Verbrauchseinheit kWh in den Stammdaten, sonst warnt die Karte.
+- **Kosten:** Tage mit Vertrag rechnen mit dessen Preisen, die übrigen mit denen der Stammdaten (`monatKosten`), in Übersicht, Detail und Auswertung. Gebucht wird nichts.
+- **Hochrechnung** auf der Detailseite: wie in der Vermietung, Plan = Jahresverbrauch im Vertrag, sonst Jahresziel.
+- **Paperless:** Ablagekontext *Versorgungsvertrag (Zähler)* (`zaehler.vertrag`) im Vereins-Paperless.
+- **Arbeitsvorrat:** Kündigungsfrist, Preisgarantie, Preiserhöhung, Lücke ohne Vertrag, Ablesung zum Wechsel.
+- **Bewusst nur in der Vermietung:** Unterzähler je Wohnung und Übernahme in die Nebenkosten. Shelly folgt, wenn im Verein ein Gerät hängt.
+- Tests `server/test/tco_zaehler_vertraege.test.ts`.
+
 **Arbeitsvorrat:** überfällige Ablesungen je Zähler (Ziel: Erfassungsseite) und überschrittene Jahresziele. Kachel mit Anzahl überfälliger Ablesungen. Tests `server/test/tco_zaehler.test.ts`, `tco_zaehler_web.test.ts`.

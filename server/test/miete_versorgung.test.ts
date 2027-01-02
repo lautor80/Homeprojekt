@@ -9,7 +9,7 @@ import {
   fristen, hochrechnung, jahresKosten, monatsKosten, kostenMitVersorgung, kuendigungsTermin, monatsAnteil, plusMonate, pruefen, ueberschneidung,
   verbrauchLetzte12, versorgungKosten, type Versorgung,
 } from '../../modules/miete/server/versorgung.js';
-import { vertragErkennen } from '../../modules/miete/server/versorgung-erkennung.js';
+import { vertragErkennen } from '../src/versorgung/erkennung.js';
 
 const vertrag = (o: Partial<Versorgung> = {}): Versorgung => ({
   id: 1, zaehler_id: 4, kostenart_id: 30, status: 'aktiv', anbieter: 'Süwag', tarif: 'SmartLine Wärmepumpe', beginn: '2025-01-01', ende: null,

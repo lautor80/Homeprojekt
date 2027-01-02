@@ -98,6 +98,13 @@ export const K = {
       { name: 'betrag', text: 'Betrag', beispiel: 38.5 }, { name: 'datum', text: 'Belegdatum', beispiel: '2026-11-30' }, PH.heute, PH.benutzer, PH_DOKID],
     standard: { titel: 'Verzehr {rgnr}', korrespondent: '{person}', dokumenttyp: 'Verzehrbeleg', speicherpfad: 'Buchhaltung', datum: '{datum}', felder: { Betrag: '{betrag}', DOKID: '{rgnr}' } },
   },
+  zaehlerVertrag: {
+    id: 'zaehler.vertrag', text: 'Versorgungsvertrag (Strom, Gas, Wasser)',
+    beschreibung: 'Vertrags- und Auftragsbestätigungen, Preisänderungen und Kündigungen, die unter „Zählerstände → Verträge“ zu einem Vertrag abgelegt werden. Die Verknüpfung speichert das Portal zusätzlich selbst.',
+    platzhalter: [PH.datei, { name: 'anbieter', text: 'Anbieter (Korrespondent)', beispiel: 'Stadtwerke' }, { name: 'tarif', text: 'Tarif', beispiel: 'Gas Gewerbe' },
+      { name: 'zaehler', text: 'Zähler', beispiel: 'Gas Halle' }, { name: 'beginn', text: 'Vertragsbeginn', beispiel: '2027-02-01' }, PH.heute, PH.benutzer, PH_DOKID],
+    standard: { titel: 'Versorgungsvertrag {zaehler} – {anbieter} {tarif}', korrespondent: '{anbieter}', datum: '{heute}', tags: 'Versorgungsvertrag' },
+  },
   clubhaus: {
     id: 'clubhaus.abrechnung', erzeugt: true, text: 'Clubhausabrechnung (Forderungsliste)',
     platzhalter: [{ name: 'titel', text: 'Titel laut Abrechnung', beispiel: 'Clubhausabrechnung 2026_10' }, { name: 'jahr', text: 'Jahr', beispiel: 2026 }, { name: 'monat', text: 'Monat', beispiel: 10 },

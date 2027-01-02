@@ -606,7 +606,7 @@ derselben Reihenfolge wie das Diagramm, also aufsteigend nach Uhrzeit bzw. Datum
 ## Trend (Prognose mit Saisonprofil)
 
 Stand 25.12.2026 (Torsten, Mockup `Konzepte/trend/`). Zeigt je Zähler (Apps *Zähler* und *Versorgungsverträge*) und für das Balkonkraftwerk, wie sich
-das Jahr voraussichtlich entwickelt. Rechenkern `modules/miete/server/trend.ts`, Diagramm `modules/miete/web/TrendDiagramm.tsx`.
+das Jahr voraussichtlich entwickelt. Rechenkern `server/src/versorgung/trend.ts`, Diagramm `web/src/components/zaehler/TrendDiagramm.tsx` (gemeinsam mit den Zählerständen des Vereins).
 
 - **Eigene Erfahrung zuerst**: Saisonprofil (Anteil je Monat) aus den vollständigen eigenen Jahren, gemischt mit einem
   **Standardprofil** (eigene Jahre × n/(n+1) + Standard × 1/(n+1)); ohne eigenes Jahr gilt nur der Standard:
@@ -627,6 +627,9 @@ das Jahr voraussichtlich entwickelt. Rechenkern `modules/miete/server/trend.ts`,
   Gibt es weder ein volles Vorjahr noch einen Plan, wird ein nur teilweise abgelesenes Vorjahr nach dem Saisonprofil auf das ganze Jahr
   hochgerechnet, sofern die Ablesungen mindestens ein Viertel des üblichen Jahresverbrauchs abdecken. Das gilt nur für die Kurve;
   Prognose, Hochrechnung und Kosten bleiben davon unberührt.
+- **Hochgerechnete Balken** (02.01.2027, Torsten): Der Rest des laufenden Monats und die kommenden Monate stehen als **schraffierte Balken** im
+  Diagramm, aufgelaufen auf den letzten Stand gesetzt. Grundlage ist die Prognose des Jahres. Am Jahresanfang ohne volles Vorjahr folgen sie
+  der errechneten Kurve, bei einem neuen Zähler ohne Vorjahr dem bisher abgelesenen Anteil. Prognose und Kosten ändern sich dadurch nicht.
 - **Wirkung**: Diagramm *Trend <Jahr>* je Zählerkarte (je Monat / aufgelaufen, Vorjahr, Plan nach Saison verteilt); die
   **Hochrechnung** der Kosten schätzt den Rest des Jahres nach dem Trend statt gleichmäßig; **Verbrauch gegen Plan** vergleicht die
   Prognose des Jahres mit dem geplanten Jahresverbrauch (Warnung ab 10 %, von Torsten bestätigt). Balkonkraftwerk: Kennzahl
@@ -688,6 +691,8 @@ eingrenzende Ablesungen verteilt die Abrechnung nach Wohnfläche und zeigt einen
 ## Versorgungsverträge
 
 Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die Nebenkosten, Strom und Wärmepumpe reichen.
+Seit 02.01.2027 hat der Verein dieselben Verträge ([Zählerstände](tco/zaehlerstaende.md)): gemeinsamer Kern `server/src/versorgung/`, gemeinsame Seite
+`web/src/components/zaehler/Versorgung.tsx`. Änderungen dort wirken in beiden Apps; Wasserzähler rechnen mit €/m³.
 
 - **Vertrag**: Zähler, Status (*aktiv*, *gekündigt*, *beendet*, *Angebot*), Anbieter, Tarif, Vertrags-/Kundennummer, Marktlokation,
   Lieferbeginn/Ende, Mindestlaufzeit, Kündigungsfrist (Tage/Wochen/Monate), Verlängerung danach (0 = jederzeit kündbar),
@@ -696,9 +701,9 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
   Benutzername und Passwort – im Dialog *Ändern* unten. Im Detail Abschnitt *Online-Zugang*: Adresse öffnet in neuem Tab,
   Benutzername mit *Kopieren*, Passwort verdeckt mit *Anzeigen* (Auge) und *Kopieren*. Schutz: das Passwort steht **nie in der
   Vertragsliste**, es wird nur auf Abruf geladen (`GET /api/m/miete/versorgung/:id/zugang`) und nur mit Pflegerecht
-  (`miete.versorgung:edit`) – wer nur ansehen darf, sieht „hinterlegt“. In den Änderungsbelegen ist es maskiert. Gespeichert
-  ist es in der Datenbank im Klartext (wie die übrigen Zugangsdaten des Portals, z. B. Verbindungen) – Sicherungen daher
-  verschlüsselt anlegen. Passwort leeren und sichern = löschen.
+  (`miete.versorgung:edit`) – wer nur ansehen darf, sieht „hinterlegt“. In den Änderungsbelegen ist es maskiert, in der
+  Datenbank verschlüsselt, sobald `PORTAL_SCHLUESSEL` gesetzt ist ([Sitzungen und Geheimnisse](portal/sicherheit-anmeldung-sitzungen.md)).
+  Passwort leeren und sichern = löschen.
 - **Preise ab Stichtag** (brutto): Arbeitspreis ct/kWh, Grundpreis €/Monat, Abschlag €/Monat. Preisänderung = neue Zeile.
   Jede Zeile lässt sich ändern (Stift), auch *Gültig ab*. Wird der Lieferbeginn im Vertrag verschoben, wandert der erste
   Preis mit, wenn er ab dem alten Beginn galt oder erst nach dem neuen beginnt (z. B. Grundversorgung rückwirkend ab Wechsel).
@@ -797,10 +802,10 @@ Stand 19.12.2026 (Torsten): ein Vertrag je Zähler, Kosten gehen direkt in die N
 | `modules/miete/server/migrations/005_abrechnungszeitraum.sql` | Tabelle `abrechnungszeitraeume` (Jahr, von, bis; ohne Eintrag Kalenderjahr); 2026 ab 01.02., wenn ein Mietverhältnis an diesem Tag beginnt |
 | `modules/miete/server/migrations/006_versorgungsvertraege.sql` | Tabellen `versorgung`, `versorgung_preise`, `versorgung_anlagen`; Rechte aus dem Zählerrecht vorbelegt |
 | `modules/miete/server/migrations/007_versorgung_zugang.sql` | Online-Zugang je Vertrag (`zugang_url`, `zugang_benutzer`, `zugang_passwort` – im Änderungsbeleg maskiert) |
-| `modules/miete/server/versorgung.ts` | Rechenlogik Versorgungsverträge: Kosten, Fristen, letzte 12 Monate, Hochrechnung, Tarifvergleich, Prüfungen, Übernahme in die Nebenkosten |
-| `modules/miete/server/versorgung-erkennung.ts` | Vorbelegung aus Auftrags-/Vertragsbestätigung (Mustererkennung, ohne KI) |
+| `server/src/versorgung/*.ts` | Gemeinsam mit dem Verein: Kosten, Fristen, letzte 12 Monate, Hochrechnung, Tarifvergleich (`vertrag.ts`, `auswertung.ts`), Trend (`trend.ts`), Preiseinheit (`preis.ts`), Erkennung aus PDF ohne KI (`erkennung.ts`), Anlagen, Routen (`routes.ts`) |
+| `modules/miete/server/versorgung.ts` | Nur Vermietung: Gas-Umrechnung, Übernahme in die Nebenkosten |
 | `modules/miete/server/versorgung-routes.ts` | Routen `/api/m/miete/versorgung…`, Arbeitsvorrat |
-| `modules/miete/web/Versorgung.tsx`, `AblageZiel.tsx` | *Kosten → Verträge*; Zählerkarte als Ablageziel |
+| `web/src/components/zaehler/Versorgung.tsx`, `TrendDiagramm.tsx`, `web/src/components/AblageZiel.tsx` | Gemeinsame Seite der Verträge, Diagramm, Zählerkarte als Ablageziel; `modules/miete/web/Versorgung.tsx` stellt sie für *Kosten → Verträge* ein |
 | `modules/miete/server/migrations/009_gas_umrechnung.sql` | `zaehler.brennwert`, `zaehler.zustandszahl`; Umrechnung `kwhFaktor`/`preisStaende` in `versorgung.ts` |
 | `modules/miete/web/ZaehlerAktionen.tsx` | Zähler ausblenden/einblenden, löschen und Schalter *Ausgeblendete anzeigen* – gemeinsam für *Zähler* und *Versorgungsverträge*; Routen `POST /zaehler/:id/aktiv`, `DELETE /zaehler/:id` |
 | `server/test/miete_versorgung.test.ts`, `miete_versorgung_db.test.ts` | Logik und Erkennung; Durchlauf mit Datenbank (Wechsel, Übernahme in die Abrechnung) |

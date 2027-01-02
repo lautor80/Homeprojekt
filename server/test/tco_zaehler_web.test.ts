@@ -78,7 +78,7 @@ test('Zählerstände: Foto mit Kamera, im Browser auf höchstens 1600 px als JPE
 test('Zählerstände: Reiter mit Stammdaten zuletzt (nur Admin), Import über Funktionsschalter, Kernbausteine', () => {
   const s = lesen(`${W}/Zaehlerstaende.tsx`);
   const reiter = [...s.matchAll(/<Tab data-key="(\w+)" text="([^"]+)"/g)].map((m) => m[2]);
-  assert.deepEqual(reiter, ['Übersicht', 'Auswertung', 'Ablesungen', 'Stammdaten']);
+  assert.deepEqual(reiter, ['Übersicht', 'Auswertung', 'Verträge', 'Ablesungen', 'Stammdaten']);
   assert.match(s, /\{admin && \(\s*<Tab data-key="stammdaten"/);
   assert.match(s, /funktion\('tco\.zaehler\.import'\)/);
   for (const b of ['AppPage', 'Filters', 'HeaderKpi', 'ImportDialog', 'ImportKnopf', 'PdfDialog', 'ConfirmDialog', 'askReason']) assert.ok(s.includes(b), b);
