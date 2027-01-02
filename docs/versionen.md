@@ -8,7 +8,7 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 | Version | Zeitraum | Kalenderwoche | Änderungen | davon Fehlerbehebungen | neue Apps |
 | --- | --- | --- | ---: | ---: | ---: |
-| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 02.01.2027 | KW 53 | 67 | 15 | 0 |
+| [0.9](#version-09-in-arbeit) (in Arbeit) | 28.12.2026 – 02.01.2027 | KW 53 | 68 | 16 | 0 |
 | [0.8](#version-08) | 21.12.2026 – 27.12.2026 | KW 52 | 147 | 19 | 7 |
 | [0.7](#version-07) | 14.12.2026 – 20.12.2026 | KW 51 | 163 | 13 | 16 |
 | [0.6](#version-06) | 07.12.2026 – 13.12.2026 | KW 50 | 175 | 13 | 10 |
@@ -20,9 +20,9 @@ Im Portal: Benutzermenü → *Version …* zeigt dieselbe Übersicht samt neuer 
 
 ## Version 0.9 (in Arbeit)
 
-28.12.2026 – 02.01.2027 · KW 53 · 67 Änderungen
+28.12.2026 – 02.01.2027 · KW 53 · 68 Änderungen
 
-Schwerpunkte: TC Oberthal 59 · Euroflex 6 · Portalbasis 2
+Schwerpunkte: TC Oberthal 60 · Euroflex 6 · Portalbasis 2
 
 ### TC Oberthal
 
@@ -90,6 +90,7 @@ Schwerpunkte: TC Oberthal 59 · Euroflex 6 · Portalbasis 2
 - 01.01.2027 [#1120](https://github.com/lautor80/Homeprojekt/pull/1120) fix(fi): Kontoauszug mit Wertstellung „30.02.“ ablegen – es gilt der Buchungstag
 - 01.01.2027 [#1123](https://github.com/lautor80/Homeprojekt/pull/1123) fix(fi): Jahreswechsel – überholter Endbestand verdrängt die Buchungen nicht mehr
 - 01.01.2027 [#1131](https://github.com/lautor80/Homeprojekt/pull/1131) fix(clubhaus): Vortrag aus dem Vorjahr im Diagramm und beim ersten Berechnen des Jahres
+- 02.01.2027 [#1133](https://github.com/lautor80/Homeprojekt/pull/1133) fix(handy): Auswahllisten passen ins Bild, Abbrechen über der Tastatur und wirksam
 
 ### Euroflex
 
