@@ -257,7 +257,8 @@ Stand 20.12.2026 (Torsten). Recht `miete.zaehler:edit`, auf beiden Seiten *Zähl
   unverändert. Einzelne **Verträge** löscht *Löschen* im Vertragsdetail oder im Dialog *Vertrag ändern*.
 - **Zählerstände je Jahr**: Im Reiter *Zähler* stehen die Ablesungen jedes Zählers nach Jahren getrennt. Alle Jahre sind zugeklappt, auch das
   neueste (26.12.2026, Torsten); ein Klick öffnet sie. Die Jahreszeile zeigt Anzahl, **Verbrauch** (Summe *seit Vorablesung*, also ab der letzten Ablesung des
-  Vorjahres) und den Zeitraum dazu.
+  Vorjahres) und den Zeitraum dazu. In der Tabelle steht neben dem Verbrauch seit Vorablesung der **Ø je Tag**: Verbrauch geteilt durch die
+  Tage seit der Vorablesung (02.01.2027, Torsten); leer bei der ersten Ablesung und bei zwei Ablesungen am selben Tag.
 
 ![Reiter Zähler: Fotofeld, Diagramm und eingeklappte Jahre](miete/bilder/zaehler-jahre.png)
 
