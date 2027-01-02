@@ -79,8 +79,8 @@ export interface ForderungenStand {
   gegner: ForderungGegner[]; liste: ForderungZeile[];
 }
 /** belegte Hallenzeit, die sich gerade bestätigen lässt */
-export interface HallenZeit { id: string; platz: string; von: string; bis: string; art: string }
-export interface HalleScanStand { spieler: string | null; zeiten: HallenZeit[]; tag: string; woche: number; hoechstens: number; /** heute schon bestätigt */ bestaetigt: boolean }
+export interface HallenZeit { id: string; /** Spieltag */ tag: string; platz: string; von: string; bis: string; art: string }
+export interface HalleScanStand { spieler: string | null; zeiten: HallenZeit[]; woche: number; hoechstens: number; /** für den Spieltag schon bestätigt */ bestaetigt: boolean }
 /** Aushang für die Halle (Recht tco.tour:pflege) */
 export interface HalleAushang { portal_fehlt: boolean; seit: string | null; von: string | null; link: string | null; /** SVG als Data-URL */ qr: string | null }
 /** Zeile der Pflege: Forderung mit beiden Spielernamen */

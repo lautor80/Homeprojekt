@@ -17,16 +17,16 @@ import { berlinTag, berlinUhrzeit, plusTage } from './regeln.js';
  *
  * Gezählt wird nur, wer scannt – auch beim Abo: Der Inhaber gilt nicht von selbst als Teilnehmer (Torsten, 01.01.2027).
  *  - Nur während die Halle belegt ist (Abo, Einzelbuchung, Mannschaft, Jugend- und Schnuppertraining), von 15 Minuten
- *    vor Beginn bis 30 Minuten nach Ende. Sperrzeiten und Veranstaltungen zählen nicht.
+ *    vor Beginn bis 2 Stunden nach Ende, auch über Mitternacht. Sperrzeiten und Veranstaltungen zählen nicht.
  *  - Je Abo- oder Einzelstunde bis zu 8 Bestätigungen; Training und Mannschaften ohne Grenze.
- *  - Je Mitglied einmal am Tag, zusammen mit Buchungen und Trainerstunden höchstens `ECHT_WOCHE` je Woche, nie doppelt für
+ *  - Je Mitglied einmal am Tag (Spieltag), zusammen mit Buchungen und Trainerstunden höchstens `ECHT_WOCHE` je Woche, nie doppelt für
  *    dieselbe Zeit (die Gegenrichtung prüft echt.ts).
  * Der Code beweist nicht, dass jemand gespielt hat – er ist ein Hinweis, mehr braucht das Spiel nicht. Ein weitergegebener
  * Code wird mit „Neuer Code“ ungültig. Namen anderer Personen gibt diese Datei nie heraus.
  */
-export const HALLE_VOR = 15, HALLE_NACH = 30, HALLE_MAX = 8;
+export const HALLE_VOR = 15, HALLE_NACH = 120, HALLE_MAX = 8;
 export type HallenArt = 'Abo' | 'Einzelstunde' | 'Mannschaft' | 'Training';
-export interface HallenZeit { /** Tag|Platz|von|bis */ id: string; platz: string; von: string; bis: string; art: HallenArt }
+export interface HallenZeit { /** Tag|Platz|von|bis */ id: string; /** Spieltag */ tag: string; platz: string; von: string; bis: string; art: HallenArt }
 
 const GRUPPE = /TRAINING|MANNSCHAFT/i;
 const min = (t: string) => Number(t.slice(0, 2)) * 60 + Number(t.slice(3, 5));
@@ -75,20 +75,23 @@ export async function codeAusFoto(bild: Buffer): Promise<string> {
 // ---------- Hallenzeiten ----------
 /** belegte Hallenzeiten, die gerade zum Bestätigen offen sind */
 export async function hallenZeiten(db: Db, jetzt: Date): Promise<HallenZeit[]> {
-  const tag = berlinTag(jetzt), m = min(berlinUhrzeit(jetzt));
+  const heute = berlinTag(jetzt), gestern = plusTage(heute, -1), m = min(berlinUhrzeit(jetzt));
   const hallen = (await plaetzeLesen(db, true)).filter((p) => p.art === 'HALLE');
   if (!hallen.length) return [];
-  const offen = (await belegungLesen(db, hallen, tag, tag)).filter((b) => !b.reserviert && m >= b.von - HALLE_VOR && m <= b.bis + HALLE_NACH
-    && (b.fest ? b.fest.art === 'TRAINING' || b.fest.art === 'SCHNUPPER' : b.status === '1' || b.status === '3'));
+  const offen = (await belegungLesen(db, hallen, gestern, heute)).filter((b) => {
+    const j = b.datum === gestern ? m + 1440 : m; // die Stunde von gestern Abend bleibt nach Mitternacht offen
+    return !b.reserviert && j >= b.von - HALLE_VOR && j <= b.bis + HALLE_NACH
+    && (b.fest ? b.fest.art === 'TRAINING' || b.fest.art === 'SCHNUPPER' : b.status === '1' || b.status === '3');
+  });
   const bids = offen.filter((b) => b.bid).map((b) => b.bid);
-  const gruppen = new Set(bids.length ? (await db`select distinct bid from tco.bookings where bid = any(${bids}::text[]) and datum = ${tag}::date and gruppe_id is not null`).map((r) => r.bid as string) : []);
+  const gruppen = new Set(bids.length ? (await db`select distinct bid from tco.bookings where bid = any(${bids}::text[]) and datum between ${gestern}::date and ${heute}::date and gruppe_id is not null`).map((r) => r.bid as string) : []);
   const je = new Map<string, HallenZeit>();
   for (const b of offen) {
-    const von = hhmm(b.von), bis = hhmm(b.bis), id = `${tag}|${b.platzId}|${von}|${bis}`;
+    const tag = b.datum, von = hhmm(b.von), bis = hhmm(b.bis), id = `${tag}|${b.platzId}|${von}|${bis}`;
     const art: HallenArt = b.fest || /TRAINING/i.test(b.kunde) ? 'Training' : gruppen.has(b.bid) || GRUPPE.test(b.kunde) ? 'Mannschaft' : b.status === '3' ? 'Abo' : 'Einzelstunde';
-    if (!je.has(id)) je.set(id, { id, platz: b.platz || hallen.find((p) => p.id === b.platzId)?.name || 'Halle', von, bis, art });
+    if (!je.has(id)) je.set(id, { id, tag, platz: b.platz || hallen.find((p) => p.id === b.platzId)?.name || 'Halle', von, bis, art });
   }
-  return [...je.values()].sort((a, b) => a.von.localeCompare(b.von) || a.platz.localeCompare(b.platz));
+  return [...je.values()].sort((a, b) => a.tag.localeCompare(b.tag) || a.von.localeCompare(b.von) || a.platz.localeCompare(b.platz));
 }
 /** überschneidet die Hallenzeit `quelle` (Tag|Platz|von|bis) den Termin von–bis am selben Tag? */
 export function ueberschneidet(quelle: string, tag: string, von: string, bis: string): boolean {
@@ -101,26 +104,34 @@ async function stand(db: Db, spielerId: string, tag: string) {
   const woche = montag(new Date(`${tag}T00:00:00Z`));
   const l = await db`select art, quelle, tag::text as tag from tco.tour_echt where spieler_id = ${spielerId} and art in ('buchung', 'trainer', 'halle')
                       and tag >= ${woche}::date and tag < ${plusTage(woche, 7)}::date`;
-  return { woche: l.length, heute: l.filter((z) => z.tag === tag) as unknown as { art: string; quelle: string }[] };
+  return { woche: l.length, amTag: l.filter((z) => z.tag === tag) as unknown as { art: string; quelle: string }[] };
 }
 export async function scanLesen(code: string, spieler: { id: string; name: string } | null, jetzt: Date, db: Db = DB) {
   await codePruefen(db, code);
-  const [zeiten, s] = await Promise.all([hallenZeiten(db, jetzt), spieler ? stand(db, spieler.id, berlinTag(jetzt)) : null]);
-  return { spieler: spieler?.name ?? null, zeiten, tag: berlinTag(jetzt), woche: s?.woche ?? 0, hoechstens: ECHT_WOCHE, bestaetigt: !!s?.heute.some((z) => z.art === 'halle') };
+  const alle = await hallenZeiten(db, jetzt), heute = berlinTag(jetzt);
+  // gezählt wird am Spieltag: kurz nach Mitternacht kann das noch gestern sein (und in der Nacht zum Montag die alte Woche)
+  const tage = new Map<string, Awaited<ReturnType<typeof stand>>>();
+  if (spieler) for (const tag of new Set([...alle.map((z) => z.tag), heute])) tage.set(tag, await stand(db, spieler.id, tag));
+  const fertig = (tag: string) => !!tage.get(tag)?.amTag.some((z) => z.art === 'halle');
+  const zeiten = alle.filter((z) => !fertig(z.tag));
+  return {
+    spieler: spieler?.name ?? null, zeiten, woche: tage.get((zeiten[0] ?? alle[0])?.tag ?? heute)?.woche ?? 0, hoechstens: ECHT_WOCHE,
+    bestaetigt: !zeiten.length && [...tage.keys()].some(fertig),
+  };
 }
 export async function scanBestaetigen(tx: Db, code: string, spielerId: string, zeitId: string, jetzt: Date): Promise<{ woche: number; hoechstens: number }> {
   await codePruefen(tx, code);
   const z = (await hallenZeiten(tx, jetzt)).find((x) => x.id === zeitId);
-  if (!z) throw new BusinessError(`Diese Hallenzeit lässt sich nicht (mehr) bestätigen. Das geht von ${HALLE_VOR} Minuten vor Beginn bis ${HALLE_NACH} Minuten nach dem Ende.`);
-  const tag = berlinTag(jetzt);
+  if (!z) throw new BusinessError(`Diese Hallenzeit lässt sich nicht (mehr) bestätigen. Das geht von ${HALLE_VOR} Minuten vor Beginn bis ${HALLE_NACH / 60} Stunden nach dem Ende.`);
+  const tag = z.tag;
   // erst die Hallenzeit, dann der Spieler: zwei gleichzeitige Bestätigungen überschreiten weder die 8 noch den Deckel je Woche
   await tx`select pg_advisory_xact_lock(hashtext(${`tco.tour.halle|${z.id}`}))`;
   const [da] = await tx`select 1 from tco.tour_spieler where id = ${spielerId} for update`;
   if (!da) throw new BusinessError('Lege zuerst deinen Tour-Spieler an.');
   const s = await stand(tx, spielerId, tag);
-  if (s.heute.some((x) => x.art === 'halle')) throw new BusinessError('Du hast heute schon bestätigt. Der QR-Code zählt einmal am Tag.');
+  if (s.amTag.some((x) => x.art === 'halle')) throw new BusinessError('Du hast für diesen Tag schon bestätigt. Der QR-Code zählt einmal am Tag.');
   // Buchung (BID|Tag|von) und Trainerstunde (Tag|von) enden mit dem Beginn: liegt er in dieser Hallenzeit, ist sie schon gutgeschrieben
-  if (s.heute.some((x) => { const v = x.quelle.split('|').pop()!; return v >= z.von && min(v) < (min(z.bis) || 1440); })) throw new BusinessError('Diese Stunde ist dir schon gutgeschrieben.');
+  if (s.amTag.some((x) => { const v = x.quelle.split('|').pop()!; return v >= z.von && min(v) < (min(z.bis) || 1440); })) throw new BusinessError('Diese Stunde ist dir schon gutgeschrieben.');
   if (s.woche >= ECHT_WOCHE) throw new BusinessError(`Du hast diese Woche schon alle ${ECHT_WOCHE} Punkte aus echtem Tennis. Ab Montag zählt es wieder.`);
   if (z.art === 'Abo' || z.art === 'Einzelstunde') {
     const [n] = await tx`select count(*)::int as n from tco.tour_echt where art = 'halle' and quelle = ${z.id}`;
