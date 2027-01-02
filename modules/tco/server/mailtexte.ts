@@ -103,6 +103,17 @@ const AUFGABE_PLATZHALTER: Record<string, string> = {
   Link: 'persönlicher Link (ohne Anmeldung)',
 };
 
+/** Erinnerung an die Rückgabe des Hallenschlüssels – eine von drei Vorlagen, im Dialog vor dem Senden wählbar und änderbar */
+const schluesselErinnerung = (art: 'ausgetreten' | 'hallennutzer' | 'inaktiv', name: string, anlass: string): MailtextDef => ({
+  schluessel: `schluessel.erinnerung.${art}`, bereich: 'Hallenschlüssel', name: `Erinnerung an die Rückgabe: ${name}`,
+  wann: 'Hallenschlüssel → Vorgang → An Rückgabe erinnern (Vorbelegung im Dialog, dort noch änderbar)',
+  platzhalter: { Vorname: 'Vorname', Pfandsatz: 'Satz zum Pfand mit Betrag – leer, wenn kein Pfand hinterlegt ist', Absender: 'Vorname der Person, die die E-Mail sendet' },
+  standard: () => ({
+    betreff: 'Dein Hallenschlüssel',
+    text: `Hallo {Vorname},\n\n${anlass} Brauchst du ihn noch oder möchtest du ihn zurückgeben?\n\nSchreib mir einfach kurz. {Pfandsatz}\n\nSportliche Grüße\n{Absender}\nTC Oberthal`,
+  }),
+});
+
 export const MAILTEXTE: MailtextDef[] = [
   // (Namen und Standardtexte bewusst erst beim Aufruf ermittelt – das Verzeichnis hängt an keinem Ladezeitpunkt anderer Dateien)
   unterlage('1', 'Aufnahmebestätigung', 'Mitglieder → Unterlagen versenden; Übernahme eines Mitgliedsantrags'),
@@ -434,6 +445,9 @@ export const MAILTEXTE: MailtextDef[] = [
     }),
   },
   rahmen('schluessel.rahmen', 'Hallenschlüssel', 'Hallenschlüssel: Benachrichtigungen an Mitglied und Schlüsselwart zu Antrag, Ausgabe und Rückgabe'),
+  schluesselErinnerung('ausgetreten', 'ausgetretene Mitglieder', 'bei der Bearbeitung deiner Kündigung ist uns aufgefallen, dass du noch einen Schlüssel von unserer Tennishalle hast.'),
+  schluesselErinnerung('hallennutzer', 'Hallennutzer', 'du hast schon länger keine Hallenstunde mehr bei uns gebucht, hast aber noch einen Hallenschlüssel.'),
+  schluesselErinnerung('inaktiv', 'inaktive Mitglieder', 'wir haben uns lange nicht mehr auf dem Platz gesehen, ich hoffe, dir geht es gut! Du hast noch einen Schlüssel von unserer Tennishalle.'),
   rahmen('instandhaltung.rahmen', 'Instandhaltung', 'Schaden melden und Instandhaltung: Benachrichtigungen an Melder und Zuständige'),
   // ---- Verzehr (verzehr/beleg.ts)
   {

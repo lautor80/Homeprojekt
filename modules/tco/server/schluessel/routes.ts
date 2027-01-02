@@ -13,12 +13,13 @@ import { kandidaten } from '../halle/sammel.js';
 import { belegeZuordnen } from '../fi/buchen.js';
 import { ADRNR_ZU_BENUTZER } from '../platz/schluessel.js';
 import { abgleichAnlegen, abgleichKontenSichern, abgleichLesen, abgleichLoesen, abgleichVerknuepfen, nachbuchen, nachbuchenLesen } from './abgleich.js';
+import { erinnerungEmpfaenger, erinnerungLesen } from './erinnerung.js';
 import { belegAblegen, belegPdf, type BelegDaten } from './beleg.js';
 import {
   P_SCHL, altdatenPruefen, altdatenUebernehmen, ausgabe, bestandAbleiten, cfgLesen, cfgSichern, detailLesen, empfangBestaetigen, inhaberAendern, linkErneuern, listeLesen,
   mailQuittung, mailRueckgabe, meineOffenen, personenAlle, pfandLesen, protokollLesen, quittieren, quittungInfo, rueckgabe, stornieren, vorgangLesen, type Mail,
 } from './logik.js';
-import { ART, SPALTEN_TEXT, STATUS, ZUSTAND, type Zustand } from './regeln.js';
+import { ART, ERINNERUNG, SPALTEN_TEXT, STATUS, ZUSTAND, type ErinnerungArt, type Zustand } from './regeln.js';
 import { protokoll, type Ich } from './vorgang.js';
 
 export { P_SCHL };
@@ -211,6 +212,23 @@ export async function schluesselRoutes(app: FastifyInstance) {
     const { id } = pId.parse(req.params);
     const b = z.object({ adrnr: txt(20).min(1, 'Bitte den neuen Inhaber wählen.'), grund: txt(300).min(3, 'Bitte kurz begründen, warum der Schlüssel den Inhaber wechselt.') }).parse(req.body);
     return change(req, (tx) => inhaberAendern(tx, id, b, ich(req)), { action: 'SCHLUESSEL_INHABER', reason: b.grund });
+  });
+
+  /** An die Rückgabe erinnern: Vorbelegung (drei Vorlagen, Pfand geprüft) und Versand des im Dialog angepassten Texts */
+  app.get('/schluessel/:id/erinnerung', schreiben, async (req) => erinnerungLesen(DB, await vereinLesen(), pId.parse(req.params).id, ich(req).name));
+  app.post('/schluessel/:id/erinnerung', schreiben, async (req) => {
+    const { id } = pId.parse(req.params);
+    const b = z.object({
+      vorlage: z.enum(Object.keys(ERINNERUNG) as [ErinnerungArt, ...ErinnerungArt[]]),
+      betreff: txt(200).min(1, 'Bitte einen Betreff angeben.'), text: txt(5000).min(1, 'Bitte einen Text angeben.'),
+    }).parse(req.body);
+    const wer = ich(req);
+    const e = await erinnerungEmpfaenger(DB, id);
+    // persönlich: Absender ist der angemeldete Benutzer, damit die Antwort bei ihm ankommt
+    const r = await mailSenden(await vereinLesen(), { modus: 'senden', anwendung: 'Hallenschlüssel', objekt: e.nummer, an: e.an, benutzer: wer.name, anhaenge: [], betreff: b.betreff, text: b.text });
+    if (r.status !== 'gesendet') throw new BusinessError(`Die E-Mail an ${e.an} wurde nicht gesendet${r.fehler ? `: ${r.fehler}` : '.'}`);
+    await change(req, (tx) => protokoll(tx, id, wer, 'ERINNERUNG', `An die Rückgabe erinnert – an ${e.an}: ${b.betreff} (Vorlage „${ERINNERUNG[b.vorlage]}“)`), { action: 'SCHLUESSEL_ERINNERUNG', reason: String(id) });
+    return { text: `Erinnerung an ${e.person} gesendet.` };
   });
 
   app.get('/schluessel/:id/beleg.pdf', lesen, async (req, reply) => {

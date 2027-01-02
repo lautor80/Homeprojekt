@@ -27,7 +27,7 @@ export const P_SCHL = { display: 'tco.schluessel:display', edit: 'tco.schluessel
 
 export const AKTIONEN: Record<string, string> = {
   ANGELEGT: 'Angelegt', RECHNUNG: 'Hallenrechnung', QUITTUNG: 'Quittung', EMPFANG: 'Empfang bestätigt', BELEG: 'Beleg', MAIL: 'E-Mail',
-  STORNO: 'Storno', IMPORT: 'Übernahme', BUCHUNG: 'FI-Buchung', LINK: 'Quittungslink', INHABER: 'Inhaberwechsel',
+  STORNO: 'Storno', IMPORT: 'Übernahme', BUCHUNG: 'FI-Buchung', LINK: 'Quittungslink', INHABER: 'Inhaberwechsel', ERINNERUNG: 'Erinnerung',
 };
 
 export interface Mail { an: string; betreff: string; text: string; objekt: string; vorgang_id: number }
