@@ -29,7 +29,7 @@ Bereiche lassen sich auf- und zuklappen. Offene Aufgaben stehen nicht hier, sond
 
 | Anzeige | Was zählt |
 | --- | --- |
-| **Forderungen** | Verkaufswert der eingekauften Getränke abzüglich Reinigung und Provision im gewählten Jahr; darunter der **Vortrag** aus dem Vorjahr |
+| **Forderungen** | der **aktuelle Stand** einschließlich Vortrag und Einzahlungen, bei früheren Jahren der Stand zum 31.12.; ein Minusbetrag ist ein **Guthaben** der Wirtin. Darunter, was im gewählten Jahr **gestellt** wurde (Verkaufswert der eingekauften Getränke abzüglich Reinigung und Provision), und der **Vortrag** aus dem Vorjahr |
 | **Einzahlungen** | was in den FI-Belegen auf dem Konto der Clubhaus-Einzahlungen gebucht ist, immer mit dem heutigen Stand; darunter der aktuell **offene** Betrag und zu wessen Gunsten |
 | **Rohertrag** | Verkaufswert abzüglich Einkauf, Reinigung und Provision; ein Klick zeigt die Monate |
 

@@ -110,9 +110,10 @@ test('Dashboard: Bereiche, Kennzahlen und Diagrammdaten', async () => {
   assert.equal(kpi('MTG_JUBILAEUM').value, '1');
   assert.equal(kpi('MTG_JUBILAEUM').hasDetail, true);
 
-  // Clubhaus: Forderung 380, Rohertrag 800-300-40-80 = 380
-  assert.equal(kpi('CLUB_FORD').value, '380,00');
-  assert.equal(kpi('CLUB_FORD').details, `2 Monate · dazu Vortrag ${J - 1}: 0,00 EUR`);
+  // Clubhaus: offen 380 - 600 = -220 (Guthaben der Wirtin), Rohertrag 800-300-40-80 = 380
+  assert.equal(kpi('CLUB_FORD').value, '-220,00');
+  assert.equal(kpi('CLUB_FORD').subtitle, 'aktuell · Guthaben Frau Kopp');
+  assert.equal(kpi('CLUB_FORD').details, `gestellt ${J}: 380,00 · Vortrag ${J - 1}: 0,00`);
   // Die gespeicherte Liste kennt nur 250 €, in FI stehen 600 € auf dem Konto der Einzahlungen – es zählt FI
   assert.equal(kpi('CLUB_EINZ').value, '600,00');
   assert.equal(kpi('CLUB_EINZ').details, 'offen: 220,00 EUR zugunsten der Wirtin');
